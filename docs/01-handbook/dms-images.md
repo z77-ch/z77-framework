@@ -10,7 +10,7 @@ Consumer guide for client projects: how to define **image sizes** for DMS upload
 The workflow in one line:
 
 ```text
-define profiles (config, once)  →  assign a profile to a folder (Drive, click)
+define profiles (config, once)  →  give them to folders (types: config; old profiles: Drive)
   →  upload images (Drive)      →  render them (mediaUrl / mediaImage / mediaSrcset in templates)
 ```
 
@@ -113,11 +113,6 @@ weight: about 40 % of a variant's bytes. A profile switches it off for all its v
 
 ### Image types (`format`)
 
-> **Status 2026-12-27: config only.** The keys below are read and checked, but the upload does not
-> compute image types yet — until the image tool is built (build plan
-> `docs/03-development/image-tool-bauplan.md`, stage 3) such a profile is computed like a profile
-> without `format`. Do not set `format` in a live project before then.
-
 A profile that names an output `format` is an **image type**: its sizes are written in that format
 (JPG, WebP or PNG), cropped to the type's aspect and sharpened in one of four steps. Everything
 above about quality and sharpening applies to profiles WITHOUT `format` only; they stay exactly as
@@ -166,7 +161,40 @@ Quality and sharpening come from three levels — the lower wins:
 > 13–47 % heavier than a commercial optimiser at the same level, WebP is on par — so `webp` is the
 > usual `format`.
 
-### Assigning a profile to a folder
+### Assigning image types and video types to folders (`folderTypesConfig`)
+
+A type is assigned in the config, by the folder's path. The file lies beside the other two:
+
+```text
+<project>/override/z77/module/dms/src/App/Config/folderTypesConfig.inc.php
+```
+
+```php
+return [
+    'front' => [                              // the partition, as in imageProfilesConfig
+        'projekte/*/kachel' => ['kachel-hoch', 'kachel-quer', 'kachel-video'],
+        'projekte/*/bilder' => ['projektbild'],
+        'inhalte/*'         => ['inhaltsbild'],
+        'inhalte/shop'      => ['shopbild'],  // the written-out name beats the *
+    ],
+];
+```
+
+- The path is the folders' slugs below the partition; `*` stands for exactly one folder. Subfolders
+  inherit the list, an entry of their own replaces it.
+- The names are image types (`imageProfilesConfig`, with `format`) and video types
+  (`videoTypesConfig`) of the same partition. A profile without `format`, `default` and `admin`
+  cannot be listed; every mistake stops with an error naming the path.
+- **What is not in the list is refused** in that folder, also a PDF, an SVG or a GIF. The type of a
+  file is chosen by the server: a picture by its shape (upright, landscape, square, then the nearest
+  aspect), a film by its orientation and the sizes it passes.
+- **The path is the key.** A folder that holds files is not renamed or moved when it would get another
+  list by that; `projekte/haus-am-see` can be renamed, its `kachel` cannot. An empty folder is free.
+- Changing the list later is allowed: entries whose type is gone carry «Typ passt nicht zum Ordner»,
+  pictures follow with the command below.
+- A folder without a list takes every file, as always.
+
+### Assigning a profile without `format` to a folder
 
 In the Drive (backend → Dokumente): edit the folder → field **"Bildprofil"** → pick the profile
 → save. The assignment **inherits to all subfolders** (like the delivery mode), so one
@@ -200,14 +228,17 @@ php vendor/z77/module-dms/bin/dms-rebuild-variants.php --id=42    one document o
 ```
 
 - Every live image is recomputed from its stored original by the rules as they stand now: the
-  folder's profile, the quality, progressive JPEG. Originals, addresses and access stay.
+  folder's types or profile, the quality, progressive JPEG. Originals, addresses and access stay.
 - It compares bytes: a second `--apply` reports every image as `unchanged` and writes nothing.
 - The public address of a variant keeps its path; its `?v=` token changes when — and only when —
   the variant's bytes changed, so a browser that cached the old file for a year fetches the new one.
 - Not recomputed: the poster variants of a video, and an image too large for the memory limit of
   the PHP that runs the command (listed as `skipped`; its variants stay as they are).
 - Run it once after the framework update that introduced progressive JPEG, and after every change
-  of `imageVariantQuality`, of a profile's sizes, `q` or `sharpen`, or of a folder's profile.
+  of `imageVariantQuality`, of a profile's sizes, `q` or `sharpen`, of `folderTypesConfig`, or of a folder's profile.
+- The trial run also lists folders whose stored profile names a type the config does not give them,
+  with the line to write into `folderTypesConfig.inc.php`. Settle those before `--apply`: without the
+  line their pictures are recomputed without the type's sizes.
 
 **After editing the config:** in dev with `debug: true` it applies immediately; otherwise clear
 the cache (any DMS write does it, or the backend cache tool).
@@ -288,7 +319,7 @@ texts, the size of `src`. Use it for content images in project templates.
 - Signature: `mediaSrcset(string $path): ?array` — `$path` as for `mediaUrl()` (names the original).
 - Returns `{src, srcset, width, height, alt, caption}`. `srcset` is the `<url> <w>w` list, `src`
   the largest candidate, `width`/`height` its own. `sizes` is yours — the template knows its layout.
-- **Image type** (the folder's profile names a `format`): the srcset is the type's sizes, cropped
+- **Image type** (a profile with `format`, recorded on the image): the srcset is the type's sizes, cropped
   to the slot, in the type's output format (`.webp`); the Drive previews are left out.
 - **Profile without `format`**: the variants with the original's proportions, as the content block
   — so a template can move to `mediaSrcset()` before its folder becomes an image type.
@@ -319,8 +350,8 @@ slug paths to the template AS IS (no re-sort by name); the template stays on `me
 
 ### `mediaVideo()` — a display video
 
-For a video in a folder with a **video type** (`videoTypesConfig.inc.php`, one finished MP4 per
-configured size). A video in any other folder is a plain file: use `mediaUrl()`.
+For a video in a folder that lists a **video type** (`videoTypesConfig.inc.php`, one finished MP4 per
+configured size; assigned as above). A video in a folder without a list is a plain file: use `mediaUrl()`.
 
 ```php
 <?php if ($v = mediaVideo('front/slider/see.mp4')): ?>

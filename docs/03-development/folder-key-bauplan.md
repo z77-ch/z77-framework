@@ -1,7 +1,7 @@
 # Bauplan — the folder is the key (types by folder path, several types per folder, picker with two ways)
 
-**Status:** `[PLAN]` — 2026-12-29. Stage 1 (config and resolver) is built, see §7 «As built»; no save
-path, gate or screen reads it yet. Recorded in
+**Status:** `[PLAN]` — 2026-12-29. Stages 1 (config and resolver) and 2 (the save path on lists) are
+built, see §7 «As built»; the screens (3a–4) are not. §12: Q1 and Q2 answered, Q3 and Q4 open. Recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-FOLDER-KEY-001.
 **Refines** (does not overturn): [`image-tool-bauplan.md`](image-tool-bauplan.md) (owner decision 4),
 [`video-type-bauplan.md`](video-type-bauplan.md) (owner decision 1, board decisions D3, D10, D11, the
@@ -171,7 +171,7 @@ twice in one list; a name that is neither an image type (a profile WITH `format`
 that partition; a legacy profile (no `format`), `default` or `admin` in a list. A list with one image
 type and no video type is the common case and fine.
 
-### 2.6 `Folder::$profile` and the folder dialog — proposed (§12 Q1)
+### 2.6 `Folder::$profile` and the folder dialog (§12 Q1 = A)
 
 - Types are assigned in the config **only**. `FolderService::setProfile()` refuses the name of an
   image type or a video type («Bild- und Videotypen werden in der Konfiguration dem Ordnerpfad
@@ -218,9 +218,10 @@ Decided on the server from the file's content, never from a request field:
    anpassen»:** a select «Bildtyp» with the folder's image types, shown only when there are several;
    the server accepts only a name of the folder's list, the frame takes the new aspect, «Übernehmen»
    computes that type.
-3. **Among several video types — by what the files pass:** the type that takes the most files of the
-   run (`VideoType::suggest()`), a tie to the earlier name. The window shows the type as a select
-   when more than one takes them.
+3. **Among several video types — by orientation, then by what the files pass** (owner 2026-12-29):
+   first the type in which the most files find a size of their own orientation, then the one that
+   takes the most files of the run (`VideoType::suggest()`), a tie to the earlier name. The window
+   shows the type as a select «Videotyp» when several speak for the files equally well.
 4. A stored entry **keeps its type** while that name is in its folder's list.
 
 ### 3.2 Refused = not in the folder's list
@@ -249,7 +250,7 @@ overwritten through an ordinary upload.
 **A folder without a list refuses nothing** — also not through the partition's `default` profile
 (this keeps the point «only an assigned type refuses, not `default`» of the video plan).
 
-### 3.3 Moves, renames, a changed config — proposed (§12 Q2)
+### 3.3 Moves, renames, a changed config (§12 Q2 = A)
 
 The path is the key, so a folder's rename or move can change its list. The simplest safe rule:
 
@@ -517,7 +518,7 @@ Size = lines touched in `src`, templates and scripts, rough; tests apart (§6.3)
 | Gate — the CLI rebuild skips a slot | **change** | skips a display video | ~5 |
 | Stage 4 — `VideoMarks`, `DocumentService::videoMarks()` | **change** | second argument, label | ~15 |
 | Stage 5 — `MediaVideo`, `VideoSize::standIn()`, `mediaVideo()` | **keep, untouched** | — | 0 |
-| «A folder that holds videos does not change its video type» (D11, built) | **survives, widened** | the rule of §3.3 for all types — if the owner takes Q2 = A | (in the rewrite) |
+| «A folder that holds videos does not change its video type» (D11, built) | **survives, widened** | the rule of §3.3 for all types (Q2 = A) | (in the rewrite) |
 | «Assumed and built, awaiting confirmation» (five points) | **none needs a confirmation any more** | 1 (folder with videos below an image type): replaced by §3.3. 2 (image type assigned to a folder with videos; restore): the first half cannot happen, restore stays free. 3 (`default` refuses nothing): stays, §3.2. 4 (importers refused): stays, by the list rule — the CHANGELOG note is reworded. 5 (D11 covers a move and the loss of the type): is Q2 | — |
 | Stage 6 (NOT built) | **built on this plan** (stages 3c, 4) | valid: D1, D2, D3 (both halves), D4, D5, D6, D8, D9, the `contain` rule. Changed: D10 (no dialog field), D11 (Q2); `accept` `video` / `file` on the field is not needed for a slot | — |
 
@@ -588,9 +589,41 @@ principle of the config shape on that example. Points the plan left open or that
   are not mirrored it goes to the nearer one, not to the earlier.
 - **Two `cover` video types, upright and landscape:** a film large enough passes both, so the count of
   §3.1 is a tie and the earlier name wins, whatever the film's orientation. Built as §3.1 says; to be
-  looked at with the window's select (stage 3c).
+  looked at with the window's select (stage 3c). **Changed in stage 2 (owner 2026-12-29):** the
+  orientation decides first.
 - An entry written twice with the same path cannot be refused: PHP keeps the last of two equal array
   keys before the registry sees them.
+
+**As built — stage 2 (2026-12-29).** The seven harnesses the owner approved are green:
+`dms-folder-types` 149/0 (A–G), `dms-image-types` 194/0, `dms-image-adjust` 98/0, `dms-video-types` 281/0,
+`dms-video-delivery` 80/0, `dms-video-poster` 38/0, `dms-variant-quality` 104/0 with its file unchanged (the
+legacy path). What a later stage builds on, and where the build differs from the plan:
+
+- **The resolver is its own service.** `Types\FolderRules::of($folderId)` answers a `Types\FolderRule`
+  (`ident`, `list` or `profile`, `imageProfileFor($doc)`, `videoTypeFor($doc)`, `slugIgnoresExt()`);
+  `resolveProfile()` kept the request's side only, `effectiveProfile()`, `effectiveVideoType()` and
+  `chainInfoOf()` are gone. A controller asks `FolderRules::create()->of($id)->list`: `label()`,
+  `imageTypes`, `videoTypes`, `takes()`.
+- **The selects.** `ImageAdjustService::state($id, ?$type)` returns `types`; `preview()` and `apply()`
+  take the chosen name as their last argument. `VideoTypeService::state($folder, $uploads, ?$type)` and
+  `stateOf($doc, $uploads, ?$type)` return `types`, the candidates; more than one = a select. A change of
+  the select asks again with the name. A name the list does not have is refused.
+- **A partition whose `default` is an image type** still computes pictures as that type in folders without
+  a list and refuses nothing (§3.2); so the slug predicate is «has a list, or that `default`», and the slug
+  resolution after a folder move stays for that case alone.
+- **An overwrite keeps the entry's type** while the list has it (§3.1.4), also when the new picture has
+  another shape. New bytes for a file the list does not take (a plain video from before) are refused.
+- **`begin` of a chunked upload** refuses what the name alone makes certain; the rest is refused at the end.
+- **`dms-video-poster`** needed a change after all: its folder of image types, two sentences, and the
+  overwrite above. `VideoType::label()` went with the two sentences (`FolderTypeList::label()`).
+- **Not guarded:** `FolderService::setKey()` on a partition changes its ident, and with it the config
+  block that applies (super-user only; outside the wording of Q2).
+- **Left for 3b, visible until then:** the dialog's «Bildprofil» still offers image types (refused by the
+  server), the upload line names the first image type of a list, the help's wording of the mark, the two
+  dead triggers of «Neu rechnen».
+- **Owed for the merge** (not run): `dms-media-invalidate`, `dms-activity`, `dms-chunked-upload`,
+  `dms-media-picker` (the fixture «Kacheln» needs a list), `content-media-blocks`, `content-media-editor`,
+  `upload-component`, `dms-image-metadata`; then the group `dms` once.
 
 **Side by side.** 0 ‖ 1. Stage 2 alone: it owns the services every later stage reads. Then
 **3a ‖ 3b ‖ 3c** — their file lists do not overlap: `DriveControllerTrait::storeUpload()` is called by
@@ -676,9 +709,11 @@ reworded after Q3.
 
 ## 12. Open questions for the owner
 
-In the order in which the answers unblock stages. Stage 1 needs none.
+In the order in which the answers unblock stages. Q1 and Q2 are answered; Q3 and Q4 are open, and nothing
+that depends on them is built.
 
-**Q1 — Types in the config only? (before stage 2)**
+**Q1 — Types in the config only? (before stage 2) — answered 2026-12-29: A.** The dialog shows the types
+read-only (stage 3b); the field stays for profiles without `format`.
 Today a folder gets its image profile in the folder dialog. From now on the assignment stands in the
 config, at the folder's path.
 
@@ -690,7 +725,8 @@ config, at the folder's path.
 Recommendation **A**: one single place that says what a folder takes. With B the question «why does
 this folder refuse my file» has two possible answers.
 
-**Q2 — Renaming or moving a folder when that changes its types (before stage 2)**
+**Q2 — Renaming or moving a folder when that changes its types (before stage 2) — answered 2026-12-29: A.**
+Owner: a fixed hierarchy is not torn apart. The refusal says why.
 The path is the key. If `kachel` is renamed, or a project is moved to an area without a matching
 entry, the folder would have other types or none.
 
