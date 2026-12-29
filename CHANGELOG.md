@@ -16,6 +16,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-dms — video types in the config (first part, no screen yet).** A project may define display videos in
+  `videoTypesConfig.inc.php` beside `imageProfilesConfig.inc.php`: per partition a type with its sizes (`w`, `h`, a CSS `media`
+  condition per size, one base without) and an optional `fit`. The file is checked strictly at load; a name must not be an image
+  profile of the same partition. `FolderService::setProfile()` accepts a video type for an empty folder and refuses it while the
+  folder or an inheriting subfolder holds files. Without the file nothing changes. Upload checks, window and delivery follow.
 - **module-dms, module-backend — the media picker's upload is equipped like the Drive's (image tool).** Into a folder with an image
   type the picker's upload shows «Bildtyp: …», warns of a smaller picture and refuses a transparent one into a JPG type before
   sending, and offers «Bilder einzeln anpassen»: after the upload «Bild anpassen» opens over the picker for the new pictures in

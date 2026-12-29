@@ -27,6 +27,8 @@ use Z77\Module\Dms\Images\UploadTypes;
 use Z77\Module\Dms\Images\VariantSpec;
 use Z77\Module\Dms\Entities\Document;
 use Z77\Module\Dms\ValueObjects\ActivityEvent;
+use Z77\Module\Dms\Videos\VideoType;
+use Z77\Module\Dms\Videos\VideoTypeRegistry;
 use Z77\Shared\Libraries\Convention\Naming;
 use Z77\Shared\ValueObjects\UploadedFile;
 
@@ -95,6 +97,8 @@ final class SaveService
         // reads their config or touches var/lib/dms.
         private ?ImageTypeRenderer $renderer = null,
         private ?ComputationLock $lock = null,
+        // Read on first use too: the public delivery builds this service and never asks for a video type.
+        private ?VideoTypeRegistry $videoTypes = null,
     ) {}
 
     public static function create(): self
@@ -928,10 +932,32 @@ final class SaveService
      * The folder's effective image profile as the save path resolves it for a new upload: the
      * folder's own or inherited assignment, else the partition's `default`, else none. The marks
      * ({@see \Z77\Module\Dms\Images\ImageMarks}) and a move compare the document's `profile` with it.
+     * Null in a video slot ({@see effectiveVideoType()}), without the fallback to `default`.
      */
     public function effectiveProfile(?int $folderId): ?ImageProfile
     {
         return $this->resolveProfile(new SaveRequest(originalName: '', mimeType: '', folderId: $folderId));
+    }
+
+    /**
+     * The video type of a folder — its own or the nearest inherited assignment names one — or null:
+     * the folder is no video slot (DMS-VIDEO-TYPE-001).
+     */
+    public function effectiveVideoType(?int $folderId): ?VideoType
+    {
+        [$ident, $folderProfile] = $this->chainInfoOf($folderId);
+
+        return $this->videoTypeOf($ident, $folderProfile);
+    }
+
+    private function videoTypeOf(?string $ident, ?string $folderProfile): ?VideoType
+    {
+        if ($ident === null || $folderProfile === null) {
+            return null;
+        }
+        $this->videoTypes ??= VideoTypeRegistry::fromConfig($this->profiles);
+
+        return $this->videoTypes->get($ident, $folderProfile);
     }
 
     /**
@@ -1452,7 +1478,8 @@ final class SaveService
      * `Folder::$profile`, else the nearest ancestor's — the `deliveryMode` inheritance
      * pattern) decides, else the partition's `default` profile, else no project profile
      * (only the `admin` derivatives). Lenient by design: a stale folder assignment (the
-     * config lost the profile later) falls back instead of failing the upload.
+     * config lost the profile later) falls back instead of failing the upload. An assignment
+     * that names a VIDEO type is no stale one: no image profile applies, `default` neither.
      *
      * Returns null when no project profile applies (the `admin` set is always added by
      * {@see legacySpecs} regardless).
@@ -1475,7 +1502,7 @@ final class SaveService
             return $profile;
         }
 
-        if ($ident === null) {
+        if ($ident === null || $this->videoTypeOf($ident, $folderProfile) !== null) {
             return null;
         }
         $profile = $folderProfile !== null ? $this->profiles->get($ident, $folderProfile) : null;

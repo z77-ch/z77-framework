@@ -9,6 +9,7 @@ use Z77\Module\Dms\Entities\Folder;
 use Z77\Module\Dms\Images\ImageProfileRegistry;
 use Z77\Module\Dms\Repositories\FolderRepository;
 use Z77\Module\Dms\ValueObjects\ActivityEvent;
+use Z77\Module\Dms\Videos\VideoTypeRegistry;
 use Z77\Shared\Libraries\Convention\Naming;
 use Z77\Shared\Tree\TreeService;
 
@@ -204,14 +205,20 @@ final class FolderService
     }
 
     /**
-     * Assign (or clear) a folder's image profile — the name of a profile of the folder's
-     * PARTITION in the project's DMS `imageProfilesConfig` (partition-namespaced, project
-     * override). Uploads into the subtree resolve it via inheritance at save time
-     * (`SaveService`); clearing (`null`/`''`) restores inheritance from the parent chain.
+     * Assign (or clear) a folder's profile — the name of an image profile or a video type of the
+     * folder's PARTITION in the project's DMS `imageProfilesConfig` / `videoTypesConfig`
+     * (partition-namespaced, project override; a name is unique across both). Uploads into the
+     * subtree resolve it via inheritance at save time (`SaveService`); clearing (`null`/`''`)
+     * restores inheritance from the parent chain.
      * Gate: effective `manage` (like {@see rename}); the drive root never carries a
      * profile. No re-materialization — profiles do not change URLs or bytes.
      *
-     * @throws \InvalidArgumentException unknown profile for the partition / `admin` / drive root
+     * A folder becomes a video slot only while it is empty (owner 2026-12-29, DMS-VIDEO-TYPE-001):
+     * refused when it or a subfolder that inherits the type holds a live document — also when the
+     * slot comes from CLEARING the own profile below a folder with a video type.
+     *
+     * @throws \InvalidArgumentException unknown profile for the partition / `admin` / drive root /
+     *                                   a video type for a folder that is not empty
      */
     public function setProfile(int $id, ?string $profile): Folder
     {
@@ -223,19 +230,33 @@ final class FolderService
 
         $profile = $profile !== null ? trim($profile) : null;
         $profile = $profile === '' ? null : $profile;
-        if ($profile !== null) {
-            // `admin` is framework-fixed (always generated) and never an assignment;
-            // anything else must exist in the partition's config block.
-            $ident = $this->documents->partitionIdentOf($id);
-            if (
-                $profile === ImageProfileRegistry::ADMIN
-                || $ident === null
-                || !ImageProfileRegistry::fromConfig()->has($ident, $profile)
-            ) {
-                throw new \InvalidArgumentException(
-                    "Das Bildprofil '{$profile}' ist für diesen Bereich nicht definiert."
-                );
-            }
+        $ident   = $this->documents->partitionIdentOf($id);
+        $images  = ImageProfileRegistry::fromConfig();
+        $videos  = VideoTypeRegistry::fromConfig($images);
+        // `admin` is framework-fixed (always generated) and never an assignment;
+        // anything else must exist in the partition's block of one of the two configs.
+        if ($profile !== null && (
+            $profile === ImageProfileRegistry::ADMIN
+            || $ident === null
+            || !($images->has($ident, $profile) || $videos->has($ident, $profile))
+        )) {
+            throw new \InvalidArgumentException(
+                "Das Bildprofil '{$profile}' ist für diesen Bereich nicht definiert."
+            );
+        }
+
+        $parent    = $this->folders->find($folder->getParentId());
+        $effective = $profile ?? ($parent instanceof Folder ? $this->documents->effectiveFolderProfile($parent) : null);
+        if (
+            $effective !== null && $ident !== null
+            && $effective !== $this->documents->effectiveFolderProfile($folder)
+            && $videos->has($ident, $effective)
+            && $this->hasDocumentsUnderProfile($id)
+        ) {
+            throw new \InvalidArgumentException(
+                "Der Videotyp '{$effective}' braucht einen leeren Ordner: Dieser Ordner oder ein Unterordner, der den Typ übernimmt, "
+                . 'enthält noch Dateien. Bitte zuerst verschieben oder löschen.'
+            );
         }
 
         $folder->setProfile($profile);
@@ -243,6 +264,34 @@ final class FolderService
         $this->em->flush();
 
         return $folder;
+    }
+
+    /**
+     * Whether the folder, or a subfolder that inherits its profile (no own assignment on the way
+     * down), holds a live document.
+     */
+    private function hasDocumentsUnderProfile(int $id): bool
+    {
+        $heirs = [];
+        foreach ($this->folders->findAll() as $folder) {
+            if ($folder->getId() !== null && $folder->getParentId() !== null && $folder->getProfile() === null) {
+                $heirs[$folder->getParentId()][] = (int) $folder->getId();
+            }
+        }
+        $queue = [$id];
+        $seen  = [];
+        while (($current = array_shift($queue)) !== null) {
+            if (isset($seen[$current])) {
+                continue;
+            }
+            $seen[$current] = true;
+            if ($this->documents->listByFolder($current) !== []) {
+                return true;
+            }
+            array_push($queue, ...($heirs[$current] ?? []));
+        }
+
+        return false;
     }
 
     /**
