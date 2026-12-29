@@ -58,6 +58,7 @@ trait DriveControllerTrait
     use ChunkedUploadTrait;
     use ZipBundleTrait;
     use ImageAdjustTrait;
+    use VideoAssignTrait;
 
     /** Namespace that owns the fragment's templates/JS/CSS (ADR-018). */
     private const DMS_NS = 'Z77\\Module\\Dms';
@@ -183,7 +184,7 @@ trait DriveControllerTrait
         'html'    => ['text',     'i-text'],
         'archive' => ['archive',  'i-archive'],
         'audio'   => ['audio',    'i-audio'],
-        'video'   => ['video',    'i-audio'],
+        'video'   => ['video',    'i-video'],
         'file'    => ['document', 'i-doc'],   // allowed by extension (dmsConfig extraUploadTypes)
     ];
 
@@ -276,6 +277,19 @@ trait DriveControllerTrait
         }
 
         return $commands;
+    }
+
+    /** A staged MP4 opens «Video zuordnen» once the run is over ({@see VideoAssignTrait}); `doc` = it was dropped into the window of a stored video. */
+    protected function chunkStageCommands(array $file): array
+    {
+        $request = DI::getRequest();
+
+        return [$this->videoCommand(
+            $file['id'],
+            $file['folderId'],
+            (int) $request->getPostParameter('doc') ?: null,
+            self::adjustRegion($request->getPostParameter('region')),
+        )];
     }
 
     /**
@@ -428,7 +442,7 @@ trait DriveControllerTrait
         $shownRow = $shown !== null ? $options[array_search($shown, array_column($options, 'id'), true)] : null;
         $response = $this->html([
             'uploadPolicy'   => $this->driveUploadPolicy($chunks->maxBytes()),
-            'chunkTransport' => $this->driveChunkTransport($chunks),
+            'chunkTransport' => $this->driveChunkTransport($chunks) + $this->videoTransport($options),
             'folderId'       => $target,
             'folderOptions'  => $options,
             'targetDelivery' => $targetDelivery,
@@ -453,6 +467,10 @@ trait DriveControllerTrait
         // «Bild anpassen» script (stage 5) — loaded now, so it stands when the run ends.
         $response->addCommand('load-script', [
             'src' => $this->layoutManager->resolveJsPath('documents/image-adjust', self::DMS_NS),
+        ]);
+        // «Video zuordnen» for the MP4 files of a folder with a video type (`dms-video`), loaded for the same reason.
+        $response->addCommand('load-script', [
+            'src' => $this->layoutManager->resolveJsPath('documents/video-assign', self::DMS_NS),
         ]);
         $response->addCommand('bind-upload', ['selector' => '[data-z77-popup-body]']);
 
@@ -1303,6 +1321,8 @@ trait DriveControllerTrait
             'chunk'    => $type === 'document' ? $this->chunkedDownload($this->readableDoc($id)) : null,
             // «Bild anpassen …» (stage 5): an image of an image-type folder, with `manage`.
             'adjustUrl' => $type === 'document' ? $this->adjustUrlOf($this->readableDoc($id)) : null,
+            // «Video anpassen …»: a display video, with `manage`.
+            'videoUrl'  => $type === 'document' ? $this->videoUrlOf($this->readableDoc($id)) : null,
             // Current drive selection, so the inline active switch refreshes that view.
             'folder'   => $this->folderParam(),
             'doc'      => $this->docParam(),
@@ -1886,8 +1906,8 @@ trait DriveControllerTrait
             // (ADR-016 addendum 2026-12-26). The row checks the format only and makes no copy.
             'publicHint'   => $svc->publicOriginalWithheld($doc, build: false) ? self::PUBLIC_WITHHELD_HINT : null,
             // Image type marks (DMS-IMAGE-OUT-001): derived from the record and the folder's
-            // image type, never stored; empty outside image-type folders.
-            'imageMarks'   => array_values($svc->imageMarks($doc)),
+            // image type, never stored; empty outside image-type folders. A display video has its own.
+            'imageMarks'   => array_values($svc->imageMarks($doc) + $svc->videoMarks($doc)),
             'isActive'     => $id === $selectedDoc,
             'sortToken'    => DI::getCsrfService()->generateEntityToken('document', $id), // drag & drop → sortAction
         ];
@@ -1931,15 +1951,16 @@ trait DriveControllerTrait
             // The preview also names a file the stripper judged malformed (it makes the public
             // copy when missing, as the first public hit would).
             'publicHint'   => $svc->publicOriginalWithheld($doc) ? self::PUBLIC_WITHHELD_HINT : null,
-            'imageMarks'   => array_values($svc->imageMarks($doc)),
+            'imageMarks'   => array_values($svc->imageMarks($doc) + $svc->videoMarks($doc)),
             // The image type and what was computed (board 2026-12-28: «Bildtyp» · «Fassungen»).
             'imageType'    => $type !== null ? $this->imageTypeLine($type) : null,
             'imageOutput'  => $type !== null ? $this->imageOutputLine($doc, $type) : null,
             'adjustUrl'    => $this->adjustUrlOf($doc),
+            'videoUrl'     => $this->videoUrlOf($doc),
             'previewUrl'   => $this->groupBase() . '/document/preview?id=' . $id,
             'downloadUrl'  => $this->groupBase() . '/document/download?id=' . $id,
             'chunk'        => $this->chunkedDownload($doc),
-        ];
+        ] + $this->videoDetails($doc);
     }
 
     /** The «Bild anpassen …» dialog of a document, or null where it is not offered. */

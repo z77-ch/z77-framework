@@ -16,6 +16,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-dms, module-backend — «Video zuordnen» and «Video anpassen …» in the Drive (video types).** An MP4 uploaded into a folder
+  with a video type opens a window after the upload: one select per size with the files that fit, dimensions and file size, a missing size
+  with the one that stands in, the files that fit nowhere with the reason, the name, the posters. «Poster ändern» plays the film as the
+  website crops it; the slider is the poster of all sizes. Nothing is stored before «Übernehmen»; a taken name asks «Überschreiben».
+  «Video anpassen …» (⋮ and details) opens the same window for a stored display video. New Drive actions `chunk-stage`,
+  `video`, `video-frame`, `video-apply`, `video-discard`, all ADMIN in `backendConfig`. New harness
+  `tests/dms-video-assign.php` (group `dms`). No migration. Ctrl+F5 for `upload.min.js`, `chunk-upload.min.js`, `image-adjust.min.js`, `dms.css`.
+- **kernel (upload component) — a command may ask to run after a partly refused run.** `always: true` on an envelope command: it runs
+  for the files that arrived although another one was refused. Without the mark nothing changes.
 - **module-dms — the types of a folder stand in the config, by its path; a folder may allow several.** A third file beside
   `imageProfilesConfig.inc.php` and `videoTypesConfig.inc.php`: `folderTypesConfig.inc.php`, partition →
   `'projekte/*/kachel' => ['kachel-hoch', 'kachel-quer', 'kachel-video']`; `*` stands for exactly one folder level, a literal beats it,

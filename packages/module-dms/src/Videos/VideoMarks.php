@@ -14,7 +14,7 @@ use Z77\Module\Dms\Entities\Document;
  *    other marks with;
  *  - «Grösse Mobile fehlt» — sizes of the type without a file (a missing one falls back at delivery);
  *  - «Kleiner als Videotyp» — a stored file no longer passes the check of its size (the config grew);
- *  - «Standbild fehlt» — a stored file of a configured size without a poster.
+ *  - «Poster fehlt» — a stored file of a configured size without a poster.
  */
 final class VideoMarks
 {
@@ -58,7 +58,7 @@ final class VideoMarks
                 default => 'Grössen ' . implode(', ', $missing) . ' fehlen',
             },
             self::SMALLER => $smaller ? 'Kleiner als Videotyp' : null,
-            self::POSTER  => $bare ? 'Standbild fehlt' : null,
+            self::POSTER  => $bare ? 'Poster fehlt' : null,
         ]);
     }
 }

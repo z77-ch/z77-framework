@@ -42,13 +42,17 @@ use Z77\Core\DI,
  *                      → {ok:false, status:"duplicate", data:{message}, error}   (200, identical bytes there)
  *                      → {ok:false, status:"conflict",  data:{message}, error}   (409, upload kept —
  *                        finish again with overwrite=1, no bytes re-sent)
+ *   POST chunk-stage   upload_id — the end of a file for a VIDEO TYPE instead of chunk-finish: checked,
+ *                      nothing stored, it waits for the window «Video zuordnen» ({@see VideoAssignTrait})
+ *                      → {ok:true,  status:"success",   data:{id:<upload_id>, name}, commands?}; may be repeated
  *   POST chunk-abort   upload_id → {ok:true}
  *
  *   Any refusal: {ok:false, status:"error", error:"<German message>", data:{message}} with
  *   400 / 403 / 404 / 409 / 413 / 415 / 429 / 500 / 507 — never a stack trace.
  *
  * A host may add envelope commands to a successful finish by overriding
- * {@see chunkUploadCommands()} (the Drive refreshes its panes and closes the modal).
+ * {@see chunkUploadCommands()} (the Drive refreshes its panes and closes the modal), and to a staged
+ * video by overriding {@see chunkStageCommands()} (the Drive opens the window).
  *
  * The using class MUST provide `json()` (AbstractBaseController).
  */
@@ -143,6 +147,18 @@ trait ChunkedUploadTrait
     }
 
     #[Fetch, HttpMethod('POST')]
+    protected function chunkStageAction(): JsonResponse
+    {
+        return $this->chunkAnswer(function (): array {
+            $file     = ChunkedUploadService::create()->stage($this->chunkUploadId());
+            $answer   = ['ok' => true, 'status' => 'success', 'data' => ['id' => $file['id'], 'name' => $file['name']]];
+            $commands = $this->chunkStageCommands($file);
+
+            return $commands !== [] ? $answer + ['commands' => $commands] : $answer;
+        });
+    }
+
+    #[Fetch, HttpMethod('POST')]
     protected function chunkAbortAction(): JsonResponse
     {
         return $this->chunkAnswer(function (): array {
@@ -160,6 +176,17 @@ trait ChunkedUploadTrait
      * @return list<array<string, mixed>>
      */
     protected function chunkUploadCommands(Document $doc): array
+    {
+        return [];
+    }
+
+    /**
+     * Envelope commands a staged video carries; none by default, the host with the window overrides it.
+     *
+     * @param array{id: string, folderId: int, name: string, bytes: int, info: \Z77\Module\Dms\Videos\VideoInfo, frame: bool} $file
+     * @return list<array<string, mixed>>
+     */
+    protected function chunkStageCommands(array $file): array
     {
         return [];
     }

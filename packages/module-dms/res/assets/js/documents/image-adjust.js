@@ -411,22 +411,40 @@
     _Z77.scriptInit = _Z77.scriptInit || {};
     _Z77.scriptInit['dms-image-adjust'] = init;
 
-    /* The upload runs its commands once at the end, one after the other: the first `dms-adjust`
-     * starts the queue, the rest join it, and the dialog is asked for after the last one. */
-    var queue = null;
+    /* The upload runs its commands once at the end, one after the other: the first command of an
+     * address starts a run, the rest join it, and ONE window is asked for after the last one with
+     * all ids (`param=`). A run of pictures AND films leaves two: the second waits until the
+     * first is closed. Shared with `video-assign.js`. */
+    _Z77.dms = _Z77.dms || {};
+    if (!_Z77.dms.collect) _Z77.dms.collect = (function () {
+        var runs = [], open = false;
+
+        function next() {
+            if (open || !runs.length) return;
+            var run = runs.shift();
+            open = true;
+            _Z77.core.fetch.get(run.url + (run.url.indexOf('?') === -1 ? '?' : '&') + run.param + '=' + run.ids.join(',')).then(function (env) {
+                var dialog = document.querySelector('[data-z77-popup]');
+                if (!env || env.status !== 'html' || !dialog || !dialog.open) { open = false; next(); return; }
+                dialog.addEventListener('close', function () { open = false; next(); }, { once: true });
+            });
+        }
+
+        return function (url, param, id) {
+            var run = runs.filter(function (r) { return r.url === url && r.param === param; })[0];
+            if (!run) {
+                run = { url: url, param: param, ids: [] };
+                runs.push(run);
+                setTimeout(next, 0);
+            }
+            if (run.ids.indexOf(id) === -1) run.ids.push(id);
+        };
+    }());
+
     if (_Z77.core && _Z77.core.fetch && _Z77.core.fetch.registerCommand) {
         _Z77.core.fetch.registerCommand('dms-adjust', function (cmd) {
             var id = parseInt(cmd && cmd.id, 10);
-            if (!(id > 0) || typeof cmd.url !== 'string') return;
-            if (queue === null) {
-                queue = { url: cmd.url, ids: [] };
-                setTimeout(function () {
-                    var q = queue;
-                    queue = null;
-                    _Z77.core.fetch.get(q.url + (q.url.indexOf('?') === -1 ? '?' : '&') + 'ids=' + q.ids.join(','));
-                }, 0);
-            }
-            if (queue.ids.indexOf(id) === -1) queue.ids.push(id);
+            if (id > 0 && typeof cmd.url === 'string') _Z77.dms.collect(cmd.url, 'ids', id);
         });
     }
 }());

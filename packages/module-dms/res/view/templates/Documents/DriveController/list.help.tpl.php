@@ -82,6 +82,8 @@
 <p><strong>Neu rechnen:</strong> Wird ein Bild in einen Ordner mit anderem Bildtyp verschoben, ein Ordner verschoben oder der Bildtyp eines Ordners geändert, rechnet die Ablage die Fassungen der betroffenen Bilder neu, eines nach dem anderen in einem Fenster («12 von 200»). Das <strong>×</strong> hält an; die übrigen Bilder behalten die Markierung <strong>Bildtyp des Ordners geändert</strong>, und über der Liste steht «… Bilder warten auf neue Fassungen» mit <strong>Neu rechnen</strong>.</p>
 <p>Gibt es im Zielordner mit Bildtyp schon ein Bild mit derselben Adresse (z.B. <code>foto.jpg</code> und <code>foto.png</code>), bekommt das verschobene eine neue: <code>foto-2</code>, wie beim Hochladen. Seine Adresse ändert sich durch das Verschieben ohnehin.</p>
 
+<?= $this->partial('Documents/DriveController/video.help', [], 'Z77\\Module\\Dms') ?>
+
 <h3>Mehrere Dateien auf einmal</h3>
 <p>Das Kästchen an einer Zeile wählt die Datei aus; darauf erscheint eine Leiste mit Anzahl, <strong>Alle</strong>, <strong>Keine</strong>, <strong>Verschieben</strong> und <strong>Löschen</strong> (höchstens 500 Dateien, nur Dateien, keine Ordner). Dateien, für die dir das Recht fehlt, werden übersprungen und in der Meldung genannt.</p>
 

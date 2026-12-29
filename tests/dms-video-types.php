@@ -610,7 +610,7 @@ $phone2 = TestMp4::bytes(800, 1400);
 $service()->applyTo($sid, 'slider-video', ['desktop' => 'stored:desktop', 'mobile' => $again], $seen($sid), 'Solo neu');
 $now2 = $row($sid);
 check('E. a size replaced: only its row, its poster went with the old file', $blob($sid, 'mobile.mp4') === $phone2 && $now2['variants']['mobile']['sum'] !== $now['variants']['mobile']['sum'] && !isset($now2['variants']['poster-mobile']) && !in_array('poster-mobile.jpg', $blobs($sid), true) && $now2['checksum'] === $first['checksum']);
-check('E. … the new display name, the address as it was', $now2['display_name'] === 'Solo neu' && $now2['slug'] === $first['slug'] && $docs()->videoMarks($docs()->get($sid)) === ['poster' => 'Standbild fehlt']);
+check('E. … the new display name, the address as it was', $now2['display_name'] === 'Solo neu' && $now2['slug'] === $first['slug'] && $docs()->videoMarks($docs()->get($sid)) === ['poster' => 'Poster fehlt']);
 $path = "{$site}/public/media/front/slot/innen/{$first['slug']}";
 check('E. … the static copies follow', file_get_contents("{$path}.mobile.mp4") === $phone2 && !is_file("{$path}.poster-mobile.jpg") && is_file("{$path}.poster-desktop.jpg"));
 
@@ -665,16 +665,16 @@ $raw    = ChunkedUploadService::create()->begin(3, 'offen.mp4', 100);
 $before = [$rows(), glob($site . '/data/blobs/0/*')];
 $apply  = static fn (array $assignment, string $type = 'slider-video', int $folderId = 3) => static fn () => $service()->apply($folderId, $type, 'Prüfung', $assignment, null, false, 9);
 $cases  = [
-    'no file at all'                             => [$apply(['desktop' => '', 'mobile' => null]), 'refused invalid', 'mindestens einer Fassung'],
+    'no file at all'                             => [$apply(['desktop' => '', 'mobile' => null]), 'refused invalid', 'mindestens einer Grösse'],
     'an id that is no id'                        => [$apply(['desktop' => '../../etc/passwd']), 'ChunkUploadException 404', ''],
     'an id nobody knows'                         => [$apply(['desktop' => str_repeat('a', 32)]), 'ChunkUploadException 404', ''],
     'an id that is an array'                     => [$apply(['desktop' => [$good]]), 'refused invalid', ''],
     'an upload that is not complete'             => [$apply(['desktop' => $raw]), 'ChunkUploadException 409', ''],
     'an upload begun for another folder'         => [$apply(['desktop' => $far]), 'refused invalid', 'anderen Ordner'],
     'a stored file where there is none'          => [$apply(['desktop' => 'stored:desktop']), 'refused invalid', ''],
-    'a size the type does not have'              => [$apply(['desktop' => $good, 'riesig' => $tall]), 'refused invalid', 'Fassung gibt es'],
-    'a size name with a path'                    => [$apply(['../orig' => $good]), 'refused invalid', 'Fassung gibt es'],
-    'one file for two sizes'                     => [$apply(['desktop' => $good, 'mobile' => $good]), 'refused invalid', 'nur eine Fassung'],
+    'a size the type does not have'              => [$apply(['desktop' => $good, 'riesig' => $tall]), 'refused invalid', 'Grösse gibt es'],
+    'a size name with a path'                    => [$apply(['../orig' => $good]), 'refused invalid', 'Grösse gibt es'],
+    'one file for two sizes'                     => [$apply(['desktop' => $good, 'mobile' => $good]), 'refused invalid', 'nur eine Grösse'],
     'a file that does not fit ITS size'          => [$apply(['desktop' => $good, 'mobile' => $good === '' ? '' : $tall, 'x' => '']), 'refused invalid', ''],
     'a file too small for the size it is put in' => [$apply(['desktop' => $tall]), 'refused invalid', 'Desktop: 720 × 1280, verlangt mindestens 1920 × 800'],
     'another type than the folder has'           => [$apply(['desktop' => $good], 'tile-video'), 'refused stale', 'inzwischen geändert'],
