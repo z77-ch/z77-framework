@@ -6,6 +6,7 @@ use Z77\Core\DI;
 use Z77\Module\Dms\Images\DocumentKind;
 use Z77\Module\Dms\Images\UploadTypes;
 use Z77\Module\Dms\Entities\Document;
+use Z77\Module\Dms\Videos\VideoSet;
 use Z77\Shared\ValueObjects\UploadedFile;
 
 /**
@@ -214,7 +215,10 @@ final class UploadService
         bool $isHttpUpload,
         bool $adjustEach = false,
     ): Document {
-        [$kind, $mime] = $this->classify($file);
+        // In a folder with a video type the probe decides, not the sniffed MIME (some cameras' MP4 reads as
+        // audio): SaveService probes the file and refuses what is no fitting MP4.
+        $slot         = $this->saveService->effectiveVideoType($folderId) !== null;
+        [$kind, $mime] = $slot ? [DocumentKind::Video, VideoSet::MIME] : $this->classify($file);
 
         // The upload original is MOVED into the blob (never read into memory). Only an IMAGE
         // original is decoded in RAM (GD needs the pixels), so the memory pre-check applies
@@ -260,6 +264,10 @@ final class UploadService
                     t('dms.upload.duplicate', ['name' => $file->originalName])
                 );
             }
+            if ($existing->isDisplayVideo()) {
+                // No «überschreiben?»: the byte replace would take its other sizes away.
+                throw new \RuntimeException(SaveService::displayVideoRefusal($existing->getDisplayName()));
+            }
             if (!$overwrite) {
                 throw new NameConflictException(
                     t('dms.upload.conflict', ['name' => $file->originalName])
@@ -272,7 +280,9 @@ final class UploadService
         $doc = $this->saveService->saveFromUpload($file, $request, $checksum, $isHttpUpload);
         // An image landing in a public folder gets its public copy now, not at the first visit
         // (ADR-016 addendum 2026-12-26); best effort, never fails the upload.
-        DocumentService::create()->ensurePublicOriginal($doc);
+        $docs = DocumentService::create();
+        $docs->ensurePublicOriginal($doc);
+        $docs->ensurePublicVideo($doc);
 
         return $doc;
     }

@@ -33,6 +33,9 @@ final class ActivityEvent
     /** «Bild anpassen» applied: crop or format, quality, sharpening of an image-type picture (stage 5). */
     public const DOCUMENT_IMAGE_ADJUSTED = 'document.image-adjusted';
 
+    /** The files or posters of a display video changed: a size added, replaced or removed, the whole set overwritten. */
+    public const DOCUMENT_VIDEO_CHANGED = 'document.video-changed';
+
     public const FOLDER_CREATED = 'folder.created';
     public const FOLDER_RENAMED = 'folder.renamed';
     public const FOLDER_MOVED   = 'folder.moved';

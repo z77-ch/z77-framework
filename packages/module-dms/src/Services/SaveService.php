@@ -27,6 +27,9 @@ use Z77\Module\Dms\Images\UploadTypes;
 use Z77\Module\Dms\Images\VariantSpec;
 use Z77\Module\Dms\Entities\Document;
 use Z77\Module\Dms\ValueObjects\ActivityEvent;
+use Z77\Module\Dms\Videos\Mp4Probe;
+use Z77\Module\Dms\Videos\VideoFile;
+use Z77\Module\Dms\Videos\VideoSet;
 use Z77\Module\Dms\Videos\VideoType;
 use Z77\Module\Dms\Videos\VideoTypeRegistry;
 use Z77\Shared\Libraries\Convention\Naming;
@@ -63,6 +66,13 @@ use Z77\Shared\ValueObjects\UploadedFile;
  * extension (§9, Q8). Every other file of the folder (GIF, SVG, animated, a video's poster) gets
  * the full `admin` ladder, as without a project profile. Without `format` none of this runs —
  * byte for byte as before.
+ *
+ * **Video types** (DMS-VIDEO-TYPE-001, video-type-bauplan §8): a folder with a video type takes display
+ * videos only. The gate sits here, before anything is stored, on all four byte paths: a new file is
+ * probed and stored as a set of one ({@see saveSingleVideo()}) or refused; an existing document is
+ * never replaced through them, because they empty the whole blob directory ({@see assertReplaceable()}).
+ * A NEW video into a folder with an assigned image type is refused ({@see assertNoNewVideo()}).
+ * Sets of several files: {@see saveVideoSet()}, {@see changeVideoSet()}.
  *
  * Not a DI singleton (placement decision B): the consumer builds it once via
  * {@see create()}; the constructor stays explicit for isolated testing.
@@ -137,11 +147,22 @@ final class SaveService
     {
         $this->assertFolderTarget($req->folderId);
 
+        $slot = $this->effectiveVideoType($req->folderId);
+        if ($slot !== null) {
+            $copy = $this->tempCopy($bytes);
+            try {
+                return $this->saveSingleVideo($slot, new UploadedFile($req->originalName, $copy, strlen($bytes)), $req, null, false);
+            } finally {
+                @unlink($copy);
+            }
+        }
+
         $ext  = strtolower(pathinfo($req->originalName, PATHINFO_EXTENSION));
         $kind = $this->types->kindFor($req->mimeType, $ext);
         if ($kind === null) {
             throw new \RuntimeException("SaveService: file type '{$req->mimeType}' is not allowed.");
         }
+        $this->assertNoNewVideo($kind, $req->folderId);
         $profile = $this->resolveProfile($req);
         $type    = $kind->hasImageVariants() ? $this->imageTypeOf($profile, $req->mimeType) : null;
         if ($type === null) {
@@ -246,11 +267,17 @@ final class SaveService
     {
         $this->assertFolderTarget($req->folderId);
 
+        $slot = $this->effectiveVideoType($req->folderId);
+        if ($slot !== null) {
+            return $this->saveSingleVideo($slot, $file, $req, $checksum, $isHttpUpload);
+        }
+
         $ext  = strtolower(pathinfo($req->originalName, PATHINFO_EXTENSION));
         $kind = $this->types->kindFor($req->mimeType, $ext);
         if ($kind === null) {
             throw new \RuntimeException("SaveService: file type '{$req->mimeType}' is not allowed.");
         }
+        $this->assertNoNewVideo($kind, $req->folderId);
         $profile = $this->resolveProfile($req);
         $type    = $kind->hasImageVariants() ? $this->imageTypeOf($profile, $req->mimeType) : null;
         if ($type === null) {
@@ -355,10 +382,14 @@ final class SaveService
      */
     public function replaceFromUpload(Document $doc, UploadedFile $file, SaveRequest $req, ?string $checksum = null, bool $isHttpUpload = true): Document
     {
+        $this->assertReplaceable($doc);
         $ext  = $doc->getExt();
         $kind = $this->types->kindFor($req->mimeType, $ext);
         if ($kind === null) {
             throw new \RuntimeException("SaveService: file type '{$req->mimeType}' is not allowed.");
+        }
+        if ($doc->getKind() !== DocumentKind::Video->value) {
+            $this->assertNoNewVideo($kind, $doc->getFolderId());
         }
         $profile = $this->resolveProfile($req);
         $type    = $kind->hasImageVariants() ? $this->imageTypeOf($profile, $req->mimeType) : null;
@@ -515,10 +546,14 @@ final class SaveService
      */
     public function replace(Document $doc, string $bytes, SaveRequest $req): Document
     {
+        $this->assertReplaceable($doc);
         $ext  = $doc->getExt();
         $kind = $this->types->kindFor($req->mimeType, $ext);
         if ($kind === null) {
             throw new \RuntimeException("SaveService: file type '{$req->mimeType}' is not allowed.");
+        }
+        if ($doc->getKind() !== DocumentKind::Video->value) {
+            $this->assertNoNewVideo($kind, $doc->getFolderId());
         }
         $profile = $this->resolveProfile($req);
         $type    = $kind->hasImageVariants() ? $this->imageTypeOf($profile, $req->mimeType) : null;
@@ -671,6 +706,11 @@ final class SaveService
         $kind = DocumentKind::tryFrom($doc->getKind());
         if ($kind === null || !$kind->hasImageVariants()) {
             return $result(self::REBUILD_NOT_IMAGE);
+        }
+        if ($this->effectiveVideoType($doc->getFolderId()) !== null) {
+            // A picture that got into a video slot past the gate: it keeps its sizes, no image
+            // profile applies there and the Drive ladder would take them away.
+            return $result(self::REBUILD_SKIPPED, [], 'in a folder with a video type');
         }
         $profile = $this->effectiveProfile($doc->getFolderId());
 
@@ -993,6 +1033,447 @@ final class SaveService
         $this->videoTypes ??= VideoTypeRegistry::fromConfig($this->profiles);
 
         return $this->videoTypes->get($ident, $folderProfile);
+    }
+
+    /**
+     * The image type a folder is ASSIGNED, its own or the nearest inherited one, or null. The
+     * partition's `default` does not count: it would leave no folder for a plain video.
+     */
+    private function assignedImageType(?int $folderId): ?ImageProfile
+    {
+        [$ident, $folderProfile] = $this->chainInfoOf($folderId);
+
+        return $this->imageTypeNamed($ident, $folderProfile);
+    }
+
+    private function imageTypeNamed(?string $ident, ?string $name): ?ImageProfile
+    {
+        $profile = $ident !== null && $name !== null ? $this->profiles->get($ident, $name) : null;
+
+        return $profile !== null && $profile->isImageType() ? $profile : null;
+    }
+
+    /** @throws \RuntimeException a new video for a folder with an image type (owner 2026-12-29) */
+    private function assertNoNewVideo(DocumentKind $kind, ?int $folderId): void
+    {
+        if ($kind === DocumentKind::Video && ($type = $this->assignedImageType($folderId)) !== null) {
+            throw new \RuntimeException(self::imageFolderRefusal($type));
+        }
+    }
+
+    private static function imageFolderRefusal(ImageProfile $type): string
+    {
+        return 'Dieser Ordner hat den Bildtyp «' . ucfirst($type->name) . '» und nimmt keine Videos auf. Bitte einen Ordner mit Videotyp oder ohne Typ wählen.';
+    }
+
+    /**
+     * The byte replace of a document empties its whole blob directory: a display video would lose every
+     * other size, and in a video slot nothing but a display video may come to lie.
+     *
+     * @throws \RuntimeException
+     */
+    private function assertReplaceable(Document $doc): void
+    {
+        if ($doc->isDisplayVideo()) {
+            throw new \RuntimeException(self::displayVideoRefusal($doc->getDisplayName()));
+        }
+        $slot = $this->effectiveVideoType($doc->getFolderId());
+        if ($slot !== null) {
+            throw new \RuntimeException($slot->refusal());
+        }
+    }
+
+    /** What an ordinary overwrite of a display video answers. */
+    public static function displayVideoRefusal(string $name): string
+    {
+        return "«{$name}» ist ein Video mit Videotyp. Seine Dateien werden über «Video zuordnen» ersetzt.";
+    }
+
+    /**
+     * Why a stored document may not come to lie in a folder, or null: a video slot takes display
+     * videos only, a folder with an assigned image type no video. `$arrives` false = it lay there
+     * before (a restore from the trash): then the image type refuses nothing, videos that were
+     * there stay (owner 2026-12-29).
+     */
+    public function folderRefusal(Document $doc, ?int $folderId, bool $arrives = true): ?string
+    {
+        $slot = $this->effectiveVideoType($folderId);
+        if ($slot !== null) {
+            return $doc->isDisplayVideo() ? null : $slot->refusal();
+        }
+        $type = $arrives && $doc->getKind() === DocumentKind::Video->value ? $this->assignedImageType($folderId) : null;
+
+        return $type !== null ? self::imageFolderRefusal($type) : null;
+    }
+
+    /**
+     * Why a folder may not move below another one, or null: its own documents and those of its
+     * subfolders come under the types resolved THERE, and what {@see folderRefusal()} refuses for one
+     * document it refuses for the folder. A folder whose resolved type stays the same is not looked at.
+     */
+    public function folderMoveRefusal(\Z77\Module\Dms\Entities\Folder $folder, \Z77\Module\Dms\Entities\Folder $target): ?string
+    {
+        // Below the drive root the folder becomes a partition of its own.
+        [$ident, $inherited] = $target->getParentId() === null
+            ? [$folder->getKey() ?? ($folder->getSlug() !== '' ? $folder->getSlug() : null), null]
+            : $this->chainInfoOf($target->getId());
+
+        $children = [];
+        foreach ($this->em->getRepository(\Z77\Module\Dms\Entities\Folder::class)->findAll() as $each) {
+            $children[(int) $each->getParentId()][] = $each;
+        }
+        $queue = [[$folder, $inherited]];
+        $seen  = [];
+        while (($next = array_shift($queue)) !== null) {
+            [$current, $above] = $next;
+            $id = (int) $current->getId();
+            if (isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $name      = $current->getProfile() ?? $above;
+            foreach ($children[$id] ?? [] as $child) {
+                $queue[] = [$child, $name];
+            }
+            if ([$ident, $name] === $this->chainInfoOf($id)) {
+                continue;
+            }
+            $slot  = $this->videoTypeOf($ident, $name);
+            $image = $slot === null ? $this->imageTypeNamed($ident, $name) : null;
+            if ($slot === null && $image === null) {
+                continue;
+            }
+            foreach ($this->em->getRepository(Document::class)->findByFolder($id) as $doc) {
+                if ($doc->isDeleted()) {
+                    continue;
+                }
+                $where = " Im Ordner «{$current->getName()}» liegt «{$doc->getDisplayName()}».";
+                if ($slot !== null && !$doc->isDisplayVideo()) {
+                    return $slot->refusal() . $where;
+                }
+                if ($image !== null && $doc->getKind() === DocumentKind::Video->value) {
+                    return self::imageFolderRefusal($image) . $where;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * One file into a video slot without the window (no script, an importer, a module): probed, and
+     * stored as the largest size it passes, without a poster. The probe decides, not the sniffed MIME.
+     *
+     * @throws \RuntimeException no MP4, or it fits no size (nothing stored)
+     */
+    private function saveSingleVideo(VideoType $slot, UploadedFile $file, SaveRequest $req, ?string $checksum, bool $isHttpUpload): Document
+    {
+        if (strtolower(pathinfo($req->originalName, PATHINFO_EXTENSION)) !== VideoSet::EXT) {
+            throw new \RuntimeException($slot->refusal());
+        }
+        $info = Mp4Probe::probe($file->tmpPath);
+        $size = array_key_first($slot->suggest([$info]));
+        if ($size === null) {
+            throw new \RuntimeException($slot->refusal($slot->reasons($info)));
+        }
+
+        return $this->saveVideoSet($slot, [$size => VideoFile::of($file, $info, $checksum, null, $isHttpUpload)], $req);
+    }
+
+    /**
+     * Store a NEW display video (video-type-bauplan §6): one document, the file with the most pixels as
+     * its original, every other size as a variant, the posters computed. The files are MOVED. The
+     * caller has judged every file for its size and checked the frames ({@see VideoTypeService}). When a
+     * write fails the record goes again and the files return to where they waited.
+     *
+     * @param array<string, VideoFile> $files size of the type => its file, at least one
+     * @param SaveRequest $req folder, display name, owner, source …; its file name, MIME, profile and poster are not read
+     * @param float|null $posterAt the second the frames were taken at
+     * @throws \Z77\Module\Dms\Images\ComputationBusy
+     */
+    public function saveVideoSet(VideoType $type, array $files, SaveRequest $req, ?float $posterAt = null): Document
+    {
+        $this->assertFolderTarget($req->folderId);
+        $leading = self::leadingOf($files);
+
+        return $this->lock()->run(function () use ($type, $files, $req, $posterAt, $leading): Document {
+            $lead    = $files[$leading];
+            $posters = $this->renderVideoPosters($type, $files, $leading);
+            $name    = $req->displayName !== '' ? $req->displayName : $lead->name;
+            $now     = gmdate('c');
+
+            $doc = new Document();
+            $doc->setFolderId($req->folderId);
+            $doc->setDisplayName($name);
+            $doc->setSource($req->source);
+            $doc->setRetentionUntil($req->retentionUntil);
+            $doc->setMeta($req->meta);
+            $doc->setOwnerId($req->ownerId ?? $req->createdBy);
+            $doc->setActive($req->active);
+            $doc->setSortKey($this->em->getRepository(Document::class)->nextSortKey($req->folderId));
+            // The name is a person's text («Version 2.1»): only a real file extension is dropped from it.
+            $doc->setSlug($this->uniqueSlug(preg_replace(['/\.mp4$/iD', '#[/\\\\]#'], ['', ' '], $name) . '.' . VideoSet::EXT, $req->folderId, VideoSet::EXT));
+            $doc->setCreatedBy($req->createdBy);
+            $doc->setCreatedAt($now);
+            $doc->setUpdatedAt($now);
+            $this->describeLeadingFile($doc, $lead);
+            $variants = array_map(static fn ($pv): array => $pv->toMeta(), $posters);
+            foreach ($files as $size => $file) {
+                if ($size !== $leading) {
+                    $variants[$size] = self::videoRow($file);
+                }
+            }
+            $doc->setVariants($variants);
+            $doc->setProfile($type->name);
+            $doc->setVideo([
+                'leading'  => $leading,
+                'names'    => array_map(static fn (VideoFile $file): string => $file->name, $files),
+                'posterAt' => $posters !== [] ? $posterAt : null,
+                'by'       => $req->createdBy,
+                'at'       => self::editStamp(),
+            ]);
+            $this->em->persist($doc);
+            $this->em->flush();
+            $id = (int) $doc->getId();
+
+            $moved = [];
+            try {
+                foreach ($posters as $variant => $pv) {
+                    $this->blob->put($id, (string) $variant, $pv->ext, $pv->bytes);
+                }
+                foreach ($files as $size => $file) {
+                    $variant = $size === $leading ? BlobStorage::ORIGINAL : (string) $size;
+                    $this->blob->putFile($id, $variant, VideoSet::EXT, $file->path, $file->isHttpUpload);
+                    $moved[$variant] = $file->path;
+                }
+            } catch (\Throwable $e) {
+                foreach ($moved as $variant => $path) {
+                    $stored = $this->blob->path($id, $variant, VideoSet::EXT);
+                    if ($stored !== null && !is_file($path)) {
+                        @rename($stored, $path);
+                    }
+                }
+                $this->blob->delete($id);
+                $this->em->remove($doc);
+                throw $e;
+            }
+
+            ActivityLog::document($req->source === 'generated' ? ActivityEvent::DOCUMENT_GENERATED : ActivityEvent::DOCUMENT_UPLOADED, $id, $req->folderId);
+
+            return $doc;
+        });
+    }
+
+    /**
+     * Change the files of a stored display video (video-type-bauplan §6): afterwards the set is exactly
+     * `$assignment`. A stored file is named by the size it fills now and stays, or changes its size
+     * name; a {@see VideoFile} is added or takes the place of what was there; a size that is not named
+     * goes with its poster. Identity, slug and access stay.
+     *
+     * The leading file never goes away silently: `$leading` is the size the stored original fills
+     * from now on, or the size whose NEW file replaces it in place. The caller has judged every file,
+     * asked for the right, compared the stamp under the lock and passes the size.
+     *
+     * @param array<string, VideoFile|string> $assignment size => a new file, or the stored size it is taken from
+     * @param \Closure(Document): void $beforeWrite drops the static copies BEFORE the variant map changes
+     * @throws \RuntimeException a stored file is missing (nothing written)
+     */
+    public function changeVideoSet(Document $doc, VideoType $type, array $assignment, string $leading, ?float $posterAt, ?int $by, \Closure $beforeWrite): void
+    {
+        $set = VideoSet::of($doc);
+        if ($set === null || !isset($assignment[$leading])
+            || (is_string($assignment[$leading]) && $assignment[$leading] !== $set->leading)
+            || (!is_string($assignment[$leading]) && in_array($set->leading, $assignment, true))) {
+            throw new \LogicException('SaveService: the leading file of a video set must stay or be replaced.');
+        }
+
+        $this->lock()->run(function () use ($doc, $set, $type, $assignment, $leading, $posterAt, $by, $beforeWrite): void {
+            $id      = (int) $doc->getId();
+            $old     = $doc->getVariants();
+            $new     = array_filter($assignment, 'is_object');
+            $posters = $this->renderVideoPosters($type, $new, $leading);
+            $metas   = [];
+            $moves   = []; // [from, to, ext] of stored blobs whose size gets another name
+            $names   = [];
+            foreach ($assignment as $size => $source) {
+                if (is_object($source)) {
+                    $names[$size] = $source->name;
+                    if ($size !== $leading) {
+                        $metas[$size] = self::videoRow($source);
+                    }
+                    continue;
+                }
+                $names[$size] = $set->files[$source]['name'];
+                $blobs = [VideoSet::POSTER_PREFIX . $source => VideoSet::POSTER_PREFIX . $size];
+                if ($size !== $leading) {
+                    $blobs[$source] = $size;
+                }
+                foreach ($blobs as $from => $to) {
+                    if (!isset($old[$from])) {
+                        continue;
+                    }
+                    $metas[$to] = $old[$from];
+                    if ($from !== $to) {
+                        $ext = (string) ($old[$from]['ext'] ?? VideoSet::EXT);
+                        if ($this->blob->path($id, (string) $from, $ext) === null) {
+                            throw new \RuntimeException("SaveService: the stored file '{$from}' of document {$id} is missing.");
+                        }
+                        $moves[] = [(string) $from, (string) $to, $ext];
+                    }
+                }
+            }
+            // The Drive previews show the leading file: they stay with it.
+            if (is_string($assignment[$leading])) {
+                $metas += array_intersect_key($old, [ImageProfileRegistry::ADMIN_THUMB => true, ImageProfileRegistry::ADMIN_PREVIEW => true]);
+            }
+
+            $beforeWrite($doc);
+            // Two sizes may exchange their files: first all aside (no size name holds an underscore), then in place.
+            foreach ($moves as [$from, $to, $ext]) {
+                $this->blob->putFile($id, '_' . $to, $ext, (string) $this->blob->path($id, $from, $ext), false);
+            }
+            foreach ($moves as [, $to, $ext]) {
+                $this->blob->putFile($id, $to, $ext, (string) $this->blob->path($id, '_' . $to, $ext), false);
+            }
+            foreach ($new as $size => $file) {
+                $this->blob->putFile($id, $size === $leading ? BlobStorage::ORIGINAL : (string) $size, VideoSet::EXT, $file->path, $file->isHttpUpload);
+            }
+            foreach ($posters as $variant => $pv) {
+                $this->blob->put($id, (string) $variant, $pv->ext, $pv->bytes);
+                $metas[$variant] = $pv->toMeta();
+            }
+
+            if (isset($new[$leading])) {
+                $this->describeLeadingFile($doc, $new[$leading]);
+            }
+            $hasPoster = array_filter(array_keys($metas), static fn ($name): bool => str_starts_with((string) $name, VideoSet::POSTER_PREFIX)) !== [];
+            $doc->setVariants($metas);
+            $doc->setProfile($type->name);
+            $doc->setVideo([
+                'leading'  => $leading,
+                'names'    => $names,
+                'posterAt' => $posters !== [] ? $posterAt : ($hasPoster ? $set->posterAt : null),
+                'by'       => $by,
+                'at'       => self::editStamp(),
+            ]);
+            $this->saveChangedVideo($doc, $old);
+        });
+    }
+
+    /**
+     * Another poster for ONE stored size of a display video; for the leading size the Drive previews
+     * follow. The caller has checked the frame against the stored file, asked for the right and
+     * compared the stamp under the lock.
+     *
+     * @param \Closure(Document): void $beforeWrite as in {@see changeVideoSet()}
+     * @return bool false = the picture could not be computed; nothing was written
+     */
+    public function replaceVideoPoster(Document $doc, VideoType $type, string $size, string $frame, ?float $posterAt, ?int $by, \Closure $beforeWrite): bool
+    {
+        return $this->lock()->run(function () use ($doc, $type, $size, $frame, $posterAt, $by, $beforeWrite): bool {
+            $posters = $this->renderFrame($type, $size, $frame, $size === ($doc->getVideo()['leading'] ?? null));
+            if ($posters === []) {
+                return false;
+            }
+            $beforeWrite($doc);
+            $old   = $doc->getVariants();
+            $metas = $old;
+            foreach ($posters as $variant => $pv) {
+                $this->blob->put((int) $doc->getId(), (string) $variant, $pv->ext, $pv->bytes);
+                $metas[$variant] = $pv->toMeta();
+            }
+            $doc->setVariants($metas);
+            $doc->setVideo(['posterAt' => $posterAt, 'by' => $by, 'at' => self::editStamp()] + $doc->getVideo());
+            $this->saveChangedVideo($doc, $old);
+
+            return true;
+        });
+    }
+
+    /** @param array<string, array<string, mixed>> $old the variant rows before the change */
+    private function saveChangedVideo(Document $doc, array $old): void
+    {
+        $doc->setUpdatedAt(gmdate('c'));
+        $this->em->persist($doc);
+        $this->em->flush();
+        $this->removeStaleBlobs((int) $doc->getId(), VideoSet::EXT, $old, $doc->getVariants());
+        ActivityLog::document(ActivityEvent::DOCUMENT_VIDEO_CHANGED, (int) $doc->getId(), $doc->getFolderId());
+    }
+
+    /**
+     * The file that becomes the original of a new set: the most pixels, then the most bytes.
+     *
+     * @param array<string, VideoFile> $files
+     */
+    public static function leadingOf(array $files): string
+    {
+        $leading = null;
+        foreach ($files as $size => $file) {
+            $rank = [$file->info->width * $file->info->height, $file->bytes];
+            if ($leading === null || $rank > $best) {
+                [$leading, $best] = [(string) $size, $rank];
+            }
+        }
+
+        return $leading ?? throw new \InvalidArgumentException('SaveService: a video set needs at least one file.');
+    }
+
+    /** The document's own fields describe its original, for a display video the leading file. */
+    private function describeLeadingFile(Document $doc, VideoFile $file): void
+    {
+        $doc->setOriginalName($file->name);
+        $doc->setExt(VideoSet::EXT);
+        $doc->setMimeType(VideoSet::MIME);
+        $doc->setKind(DocumentKind::Video->value);
+        $doc->setSizeBytes($file->bytes);
+        $doc->setChecksum($file->sha256);
+        $doc->setWidth($file->info->width);
+        $doc->setHeight($file->info->height);
+    }
+
+    /** @return array{w: int, h: int, bytes: int, ext: string, sum: string} the variant row of a size file */
+    private static function videoRow(VideoFile $file): array
+    {
+        return [
+            'w'     => $file->info->width,
+            'h'     => $file->info->height,
+            'bytes' => $file->bytes,
+            'ext'   => VideoSet::EXT,
+            'sum'   => substr($file->sha256, 0, 8),
+        ];
+    }
+
+    /**
+     * @param array<string, VideoFile> $files
+     * @return array<string, \Z77\Module\Dms\Images\ProcessedVariant> variant name => poster; a file without a usable frame has none
+     */
+    private function renderVideoPosters(VideoType $type, array $files, string $leading): array
+    {
+        $posters = [];
+        foreach ($files as $size => $file) {
+            if ($file->poster !== null) {
+                $posters += $this->renderFrame($type, (string) $size, $file->poster, $size === $leading);
+            }
+        }
+
+        return $posters;
+    }
+
+    /**
+     * The poster of one size, as wide as its frame but at most twice the configured width, and from the
+     * leading file's frame the Drive previews. [] when the picture cannot be computed.
+     *
+     * @return array<string, \Z77\Module\Dms\Images\ProcessedVariant>
+     */
+    private function renderFrame(VideoType $type, string $size, string $frame, bool $leading): array
+    {
+        $dim = @getimagesizefromstring($frame);
+        if ($dim === false || $dim[0] < 1) {
+            return [];
+        }
+        $specs = [new VariantSpec(VideoSet::POSTER_PREFIX . $size, min($dim[0], 2 * $type->sizes[$size]->width))];
+
+        return $this->imageProcessor->generate($frame, 'jpg', $leading ? [...$specs, ...$this->adminPreviewSpecs()] : $specs);
     }
 
     /**

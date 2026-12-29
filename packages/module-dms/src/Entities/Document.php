@@ -97,6 +97,17 @@ class Document
      */
     private array $image = [];
 
+    /**
+     * The record of a display video (DMS-VIDEO-TYPE-001, video-type-bauplan §6) — server-controlled, no
+     * `#[Clean]`; empty = no display video (every other document, a plain video included). Shape:
+     * `leading` (the configured size the ORIGINAL fills; it has no variant row), `names` (size =>
+     * file name as uploaded, one entry per stored size), `posterAt` (second the frames were taken
+     * at, null = none), `by` / `at` (who changed the set last; the stale-edit stamp). `profile` holds the
+     * type's name, `width` / `height` the original's display size. Written by `SaveService` only, read
+     * through {@see \Z77\Module\Dms\Videos\VideoSet} and nowhere else.
+     */
+    private array $video = [];
+
     /** Module-specific free data (e.g. invoice number) — avoids schema churn. */
     private array $meta = [];
 
@@ -117,7 +128,7 @@ class Document
     /** URL-safe identifier within the folder; basis of the materialization path (R4). */
     private string $slug = '';
 
-    /** Original image dimensions in px (images only); null otherwise. Server-controlled. */
+    /** Dimensions in px: an image's original, a display video's leading file, a plain video's poster; null otherwise. Server-controlled. */
     private ?int $width = null;
     private ?int $height = null;
 
@@ -168,6 +179,8 @@ class Document
     public function showOriginal(): bool { return $this->showOriginal; }
     public function getVariants(): array { return $this->variants; }
     public function getImage(): array { return $this->image; }
+    public function getVideo(): array { return $this->video; }
+    public function isDisplayVideo(): bool { return $this->video !== []; }
     public function getMeta(): array { return $this->meta; }
     public function getAltMap(): array { return $this->alt; }
     public function getCaptionMap(): array { return $this->caption; }
@@ -208,6 +221,7 @@ class Document
     public function setShowOriginal(bool $showOriginal): void { $this->showOriginal = $showOriginal; }
     public function setVariants(mixed $variants): void { $this->variants = is_array($variants) ? $variants : []; }
     public function setImage(mixed $image): void { $this->image = is_array($image) ? $image : []; }
+    public function setVideo(mixed $video): void { $this->video = is_array($video) ? $video : []; }
     public function setMeta(mixed $meta): void { $this->meta = is_array($meta) ? $meta : []; }
     public function setAlt(mixed $alt): void { $this->alt = is_array($alt) ? $alt : []; }
     public function setCaption(mixed $caption): void { $this->caption = is_array($caption) ? $caption : []; }

@@ -69,6 +69,45 @@ final class VideoInfo
         return new self($reason, $detail, codec: $codec, profile: $profile);
     }
 
+    /**
+     * The facts of an accepted file as plain values, for the server's own record of a staged upload;
+     * {@see fromFacts()} reads them back.
+     *
+     * @return array<string, mixed>
+     */
+    public function facts(): array
+    {
+        return [
+            'width'       => $this->width,
+            'height'      => $this->height,
+            'codedWidth'  => $this->codedWidth,
+            'codedHeight' => $this->codedHeight,
+            'rotation'    => $this->rotation,
+            'duration'    => $this->duration,
+            'codec'       => $this->codec,
+            'profile'     => $this->profile,
+            'level'       => $this->level,
+            'hints'       => array_map(static fn (VideoHint $hint): string => $hint->value, $this->hints),
+        ];
+    }
+
+    /** @param array<string, mixed> $facts what {@see facts()} wrote */
+    public static function fromFacts(array $facts): self
+    {
+        return self::accepted(
+            (int) $facts['width'],
+            (int) $facts['height'],
+            (int) $facts['codedWidth'],
+            (int) $facts['codedHeight'],
+            (int) $facts['rotation'],
+            $facts['duration'] === null ? null : (float) $facts['duration'],
+            (string) $facts['codec'],
+            (int) $facts['profile'],
+            (int) $facts['level'],
+            array_map(static fn (string $hint): VideoHint => VideoHint::from($hint), $facts['hints']),
+        );
+    }
+
     public function isAccepted(): bool
     {
         return $this->refusal === null;

@@ -61,6 +61,12 @@ final class VideoSize
         }
     }
 
+    /** The name as the Drive shows it: a size has no label of its own. */
+    public function label(): string
+    {
+        return ucfirst($this->name);
+    }
+
     /** Build a size from its config block; a missing, wrongly typed or unknown key throws. */
     public static function fromConfig(string $name, array $cfg, ?string $fit): self
     {

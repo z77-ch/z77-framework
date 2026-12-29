@@ -16,7 +16,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
-- **module-dms — a header probe for MP4 files (video types, stage 2; not used by any upload yet).** `Videos\Mp4Probe::probe($path)`
+- **module-dms — a header probe for MP4 files (video types, stage 2).** `Videos\Mp4Probe::probe($path)`
   reads display size, turn, duration, picture codec and H.264 profile in pure PHP, by seeking (a file of several GB costs a few
   small reads), and refuses with a typed reason what browsers do not play everywhere — HEVC and other codecs with the hint to
   export as H.264. It reads what the file declares; it decodes nothing.
@@ -24,7 +24,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   `videoTypesConfig.inc.php` beside `imageProfilesConfig.inc.php`: per partition a type with its sizes (`w`, `h`, a CSS `media`
   condition per size, one base without) and an optional `fit`. The file is checked strictly at load; a name must not be an image
   profile of the same partition. `FolderService::setProfile()` accepts a video type for an empty folder and refuses it while the
-  folder or an inheriting subfolder holds files. Without the file nothing changes. Upload checks, window and delivery follow.
+  folder or an inheriting subfolder holds files. Without the file nothing changes.
+- **module-dms — display videos are checked and stored as one document (video types, stage 4; no screen yet).**
+  `Services\VideoTypeService` stores one MP4 per configured size with its posters (`apply()`, `applyTo()`, `poster()`, for importers
+  `store()`); files wait in the chunk staging area and nothing is stored before `apply`. A folder with a video type takes only an MP4
+  that passes one of its sizes, on every way in: upload, generated file, move, folder move, restore. Such a document is changed as
+  a set; an ordinary overwrite of it is refused. New activity action `document.video-changed`, new field `Document.video`
+  (absent = a plain file). Window, picker and `mediaVideo()` follow. No migration.
 - **module-dms, module-backend — the media picker's upload is equipped like the Drive's (image tool).** Into a folder with an image
   type the picker's upload shows «Bildtyp: …», warns of a smaller picture and refuses a transparent one into a JPG type before
   sending, and offers «Bilder einzeln anpassen»: after the upload «Bild anpassen» opens over the picker for the new pictures in
@@ -244,6 +250,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-dms — a new video is refused in a folder with an image type.** Uploading, generating or moving a video into a folder whose
+  own or inherited profile is an image type (a profile with `format`) is refused with a hint to use a folder with a video type or
+  without a type; the same holds for moving a folder that contains videos below one. Videos already there stay, and overwriting
+  one by its name works as before. Profiles without `format` refuse nothing. **Upgrade:** a module or importer that writes videos into
+  such a folder must use another folder.
 - **module-backend, module-newsletter, module-article — the action cell's split button is gone; a click on a picker only opens its menu.**
   The five split buttons became one picker each: «+ Newsletter ▾», «↓ Sicherung ▾», «+ Lagerbewegung ▾», «+ Eintrag ▾» (Übersetzungen),
   «+ Datensatz ▾» (Marketing-Datensätze); the everyday kind stands first in the menu. Nothing starts by a click on the button itself

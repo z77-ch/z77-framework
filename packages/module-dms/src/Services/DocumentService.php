@@ -27,6 +27,8 @@ use Z77\Shared\Mail\Message;
 use Z77\Module\Dms\Repositories\AccessControlEntryRepository;
 use Z77\Module\Dms\Repositories\DocumentRepository;
 use Z77\Module\Dms\Repositories\FolderRepository;
+use Z77\Module\Dms\Videos\VideoMarks;
+use Z77\Module\Dms\Videos\VideoSet;
 use Z77\Shared\Libraries\Convention\Naming;
 
 /**
@@ -680,6 +682,31 @@ final class DocumentService
     }
 
     /**
+     * Makes the static copies of a display video right after its files changed, when the document is
+     * publicly delivered as it stands: the first copy of a film of several hundred MB belongs into the
+     * person's request, not into the first visitor's (video-type-bauplan §12). Best effort, as
+     * {@see ensurePublicOriginal()}; nothing for every other document. The Drive previews are not public
+     * content and wait for a hit.
+     */
+    public function ensurePublicVideo(Document $doc): void
+    {
+        try {
+            $set = VideoSet::of($doc);
+            if ($set === null || !$this->isPubliclyDelivered($doc)) {
+                return;
+            }
+            foreach ($set->files as $file) {
+                $this->materialize($doc, $file['variant'] ?? BlobStorage::ORIGINAL);
+                if ($file['poster'] !== null) {
+                    $this->materialize($doc, $file['poster']);
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('[dms] static copies of video ' . (int) $doc->getId() . ': ' . $e->getMessage());
+        }
+    }
+
+    /**
      * For the Drive: is this image's original withheld from `/media` although its folder delivers
      * publicly? An image format without a public copy, or (with `$build`) a file the stripper
      * judged malformed. `$build` false checks the format only — a list of many rows makes no copy;
@@ -843,7 +870,7 @@ final class DocumentService
         return (is_array($meta) && !empty($meta['ext'])) ? (string) $meta['ext'] : $docExt;
     }
 
-    /** Best-effort MIME for a served image derivative, by extension; `$fallback` otherwise. */
+    /** Best-effort MIME for a served variant (an image derivative, a size of a display video), by extension; `$fallback` otherwise. */
     private static function mimeForExt(string $ext, string $fallback): string
     {
         return match (strtolower($ext)) {
@@ -852,6 +879,7 @@ final class DocumentService
             'webp'        => 'image/webp',
             'gif'         => 'image/gif',
             'avif'        => 'image/avif',
+            'mp4'         => 'video/mp4',
             default       => $fallback,
         };
     }
@@ -1277,6 +1305,7 @@ final class DocumentService
     {
         $doc = $this->saveService->saveGenerated($bytes, $req); // nothing materialized yet — lazy fill
         $this->ensurePublicOriginal($doc);                      // an image into a public folder: its public copy now
+        $this->ensurePublicVideo($doc);
 
         return $doc;
     }
@@ -1440,7 +1469,7 @@ final class DocumentService
      * exist — a document always lives in a folder (option A); a public one is re-materialized.
      *
      * @throws NotFoundException   the document is unknown or not soft-deleted
-     * @throws \RuntimeException    the original folder no longer exists
+     * @throws \RuntimeException    the original folder no longer exists, or takes display videos only now
      */
     public function restore(int $id): void
     {
@@ -1452,6 +1481,10 @@ final class DocumentService
         $folderId = $doc->getFolderId();
         if ($folderId === null || !$this->folders->find($folderId) instanceof Folder) {
             throw new \RuntimeException('Der ursprüngliche Ordner existiert nicht mehr. Wiederherstellen nicht möglich.');
+        }
+        // The folder may have become a video slot meanwhile: the trash does not block the assignment.
+        if (($refusal = $this->saveService->folderRefusal($doc, $folderId, arrives: false)) !== null) {
+            throw new \RuntimeException($refusal);
         }
 
         $doc->setDeletedAt(null);
@@ -1505,8 +1538,13 @@ final class DocumentService
      * documents recomputes one request per document ({@see recomputeImage()}); until then the
      * document carries the mark «Bildtyp des Ordners geändert».
      *
+     * A folder with a video type takes display videos only, one with an assigned image type no video
+     * (owner 2026-12-29, {@see SaveService::folderRefusal()}). A display video keeps its files and its
+     * type wherever it goes: nothing can be recomputed, the mark says so ({@see videoMarks()}).
+     *
      * @throws NotFoundException on an unknown document or target folder
-     * @throws \RuntimeException when a non-admin would take it out of a sealed area
+     * @throws \RuntimeException when a non-admin would take it out of a sealed area, or the target
+     *                           folder's type does not take the document
      */
     public function move(int $id, ?int $folderId, bool $recompute = true): void
     {
@@ -1532,8 +1570,12 @@ final class DocumentService
         $this->authz->require('folder', $folderId, 'write');
         $this->assertMayLeaveSeal($doc->getDeliveryMode(), $doc->getFolderId(), $folderId);
 
-        $this->invalidateMaterialized($doc); // at the OLD path — before the folder changes
         $from = $doc->getFolderId();
+        if ($from !== $folderId && ($refusal = $this->saveService->folderRefusal($doc, $folderId)) !== null) {
+            throw new \RuntimeException($refusal);
+        }
+
+        $this->invalidateMaterialized($doc); // at the OLD path — before the folder changes
         if ($from !== $folderId) {
             // The slug rule of an upload into the target (owner 2026-12-28, §15 Q8 addendum):
             // `foto` → `foto-2` when the name is taken there — regardless of the extension in
@@ -1699,6 +1741,30 @@ final class DocumentService
         }
 
         return ImageMarks::of($doc, $this->effectiveProfiles[$folderId]);
+    }
+
+    /**
+     * The marks of a display video for the Drive ({@see VideoMarks}), derived against the video type
+     * of its folder now; empty for every other document.
+     *
+     * @return array<string, string> mark => German label
+     */
+    public function videoMarks(Document $doc): array
+    {
+        return $doc->isDisplayVideo() ? VideoMarks::of($doc, $this->saveService->effectiveVideoType($doc->getFolderId())) : [];
+    }
+
+    /**
+     * Whether a folder may move below another one: no document of its subtree may come under a type
+     * that does not take it ({@see SaveService::folderMoveRefusal()}). Asked by {@see FolderService::move()}.
+     *
+     * @throws \RuntimeException the reason, naming the document
+     */
+    public function assertFolderMayMove(Folder $folder, Folder $target): void
+    {
+        if (($refusal = $this->saveService->folderMoveRefusal($folder, $target)) !== null) {
+            throw new \RuntimeException($refusal);
+        }
     }
 
     /**

@@ -117,6 +117,8 @@ final class FolderService
     /**
      * Move a folder under $targetId; drops the descendants' stale materialized paths.
      * Moving to the top (`null`) creates a new partition root → Super-User only.
+     *
+     * @throws \RuntimeException also when a type inherited there does not take a document of the subtree
      */
     public function move(int $id, ?int $targetId): Folder
     {
@@ -150,6 +152,12 @@ final class FolderService
         // X1 (owner 2026-12-11): out of a sealed area only ADMIN / SUPER_USER — the folder's
         // whole subtree would leave the vault with it.
         $this->documents->assertMayLeaveSeal($folder->getDeliveryMode(), $folder->getParentId(), $targetId);
+
+        // Below a folder with a video type (or an image type) the subtree would inherit it, files included.
+        $target = $this->folders->find($targetId);
+        if ($target instanceof Folder) {
+            $this->documents->assertFolderMayMove($folder, $target);
+        }
 
         $this->documents->invalidateMaterializedFolder($id, pathGoesAway: true); // reparent → old descendant media paths, BEFORE the change
         $from = $folder->getParentId();
@@ -213,12 +221,13 @@ final class FolderService
      * Gate: effective `manage` (like {@see rename}); the drive root never carries a
      * profile. No re-materialization — profiles do not change URLs or bytes.
      *
-     * A folder becomes a video slot only while it is empty (owner 2026-12-29, DMS-VIDEO-TYPE-001):
-     * refused when it or a subfolder that inherits the type holds a live document — also when the
-     * slot comes from CLEARING the own profile below a folder with a video type.
+     * A folder becomes a video slot only while it holds nothing else (owner 2026-12-29,
+     * DMS-VIDEO-TYPE-001): refused when it or a subfolder that inherits the type holds a live
+     * document that is no display video — also when the slot comes from CLEARING the own profile
+     * below a folder with a video type. Display videos stay and are marked.
      *
      * @throws \InvalidArgumentException unknown profile for the partition / `admin` / drive root /
-     *                                   a video type for a folder that is not empty
+     *                                   a video type for a folder that holds other files
      */
     public function setProfile(int $id, ?string $profile): Folder
     {
@@ -251,11 +260,11 @@ final class FolderService
             $effective !== null && $ident !== null
             && $effective !== $this->documents->effectiveFolderProfile($folder)
             && $videos->has($ident, $effective)
-            && $this->hasDocumentsUnderProfile($id)
+            && $this->hasOtherFilesUnderProfile($id)
         ) {
             throw new \InvalidArgumentException(
                 "Der Videotyp '{$effective}' braucht einen leeren Ordner: Dieser Ordner oder ein Unterordner, der den Typ übernimmt, "
-                . 'enthält noch Dateien. Bitte zuerst verschieben oder löschen.'
+                . 'enthält noch andere Dateien. Bitte zuerst verschieben oder löschen.'
             );
         }
 
@@ -268,9 +277,9 @@ final class FolderService
 
     /**
      * Whether the folder, or a subfolder that inherits its profile (no own assignment on the way
-     * down), holds a live document.
+     * down), holds a live document that is no display video.
      */
-    private function hasDocumentsUnderProfile(int $id): bool
+    private function hasOtherFilesUnderProfile(int $id): bool
     {
         $heirs = [];
         foreach ($this->folders->findAll() as $folder) {
@@ -285,8 +294,10 @@ final class FolderService
                 continue;
             }
             $seen[$current] = true;
-            if ($this->documents->listByFolder($current) !== []) {
-                return true;
+            foreach ($this->documents->listByFolder($current) as $doc) {
+                if (!$doc->isDisplayVideo()) {
+                    return true;
+                }
             }
             array_push($queue, ...($heirs[$current] ?? []));
         }

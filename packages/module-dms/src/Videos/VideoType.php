@@ -79,4 +79,59 @@ final class VideoType
 
         return new self($name, $sizes, $fit);
     }
+
+    /** The name as the Drive shows it: a type has no label of its own. */
+    public function label(): string
+    {
+        return ucfirst($this->name);
+    }
+
+    /** What a folder of this type answers to everything it does not take; `$reason` = why this file. */
+    public function refusal(string $reason = ''): string
+    {
+        return rtrim("Dieser Ordner nimmt nur Videos (MP4) vom Typ «{$this->label()}» auf. {$reason}");
+    }
+
+    /**
+     * A proposal which file fills which size: from the largest file down, each takes the largest
+     * free size it passes. A person may change it; it stores nothing.
+     *
+     * @param array<string, VideoInfo> $files key => what the probe read
+     * @return array<string, string> size => key of its file; sizes without a file are absent
+     */
+    public function suggest(array $files): array
+    {
+        $sizes = $this->sizes;
+        uasort($sizes, static fn (VideoSize $a, VideoSize $b): int => $b->width * $b->height <=> $a->width * $a->height);
+        uasort($files, static fn (VideoInfo $a, VideoInfo $b): int => $b->width * $b->height <=> $a->width * $a->height);
+
+        $taken = [];
+        foreach ($files as $key => $info) {
+            foreach ($sizes as $name => $size) {
+                if (!isset($taken[$name]) && $size->judge($info) === null) {
+                    $taken[$name] = (string) $key;
+                    break;
+                }
+            }
+        }
+
+        return $taken;
+    }
+
+    /** Why a file fits no size of the type, one reason per size: «Desktop: 640 × 360, verlangt …». */
+    public function reasons(VideoInfo $info): string
+    {
+        if (!$info->isAccepted()) {
+            return $info->message();
+        }
+        $reasons = [];
+        foreach ($this->sizes as $size) {
+            $reason = $size->judge($info);
+            if ($reason !== null) {
+                $reasons[] = "{$size->label()}: {$reason}";
+            }
+        }
+
+        return $reasons === [] ? '' : implode('; ', $reasons) . '.';
+    }
 }
