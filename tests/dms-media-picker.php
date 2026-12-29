@@ -124,6 +124,12 @@ file_put_contents($site . '/config/fileFinder.inc.php', str_replace(
     "'Z77\\\\Module\\\\Backend\\\\'  => \$entry('module-backend'),\n        'Z77\\\\Module\\\\Dms\\\\' => ['sourcePaths' => [ABS_BASE_PATH . '/project-override', \$packages . 'module-dms'], 'assetPaths' => [ABS_BASE_PATH . '/public/assets/dms']],",
     $finder
 ));
+// The installer publishes the DMS assets into public/assets/dms; the «Bild anpassen» script is the
+// one this harness loads (section I: the upload window and the dialog's `load-script`).
+mkdir($site . '/public/assets/dms/js/documents', 0777, true);
+foreach (['image-adjust.js', 'image-adjust.min.js'] as $asset) {
+    copy($repo . '/packages/module-dms/res/assets/js/documents/' . $asset, $site . '/public/assets/dms/js/documents/' . $asset);
+}
 // One image type in the partition «Andere» (slug `andere`): JPG 3:2, largest 600 × 400.
 mkdir($site . '/project-override/src/App/Config', 0777, true);
 file_put_contents($site . '/project-override/src/App/Config/imageProfilesConfig.inc.php', "<?php\nreturn " . var_export(['andere' => [
