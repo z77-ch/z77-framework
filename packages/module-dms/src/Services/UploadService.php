@@ -3,7 +3,9 @@
 namespace Z77\Module\Dms\Services;
 
 use Z77\Core\DI;
+use Z77\Core\Exception\NotFoundException;
 use Z77\Module\Dms\Images\DocumentKind;
+use Z77\Module\Dms\Images\ImageTypeRenderer;
 use Z77\Module\Dms\Images\UploadTypes;
 use Z77\Module\Dms\Entities\Document;
 use Z77\Module\Dms\Types\FolderTypeList;
@@ -201,7 +203,95 @@ final class UploadService
     }
 
     /**
-     * The ONE pipeline behind {@see save} and {@see saveAssembled}, after the write gate and
+     * Take a picture over from another folder: its stored original is saved again as a new
+     * document of the target folder, through the same pipeline as an upload (list, memory guard,
+     * type by shape, public copy without metadata). The source and its folder stay as they are; the
+     * copy keeps its image texts and names it in `meta.copiedFrom`.
+     *
+     * Only a picture a folder with a list can use is taken: live and active, not sealed (a copy
+     * would leave the vault), {@see FolderTypeList::fitsSource()}. The same original twice into one
+     * folder is one document: the one that is there is handed back, untouched. A taken name counts
+     * up («see-2.jpg»), nothing is ever overwritten.
+     *
+     * @throws \Z77\Core\Exception\NotFoundException no `read` on the source, no `write` on the target
+     * @throws \RuntimeException                     the picture is not taken, with the reason
+     */
+    public function copyFrom(Document $source, int $targetFolderId, ?int $createdBy = null): Document
+    {
+        $this->authz->require('document', (int) $source->getId(), 'read');
+        $this->authz->require('folder', $targetFolderId, 'write');
+
+        $docs   = DocumentService::create();
+        $source = $docs->get((int) $source->getId()) ?? throw new NotFoundException('Nicht gefunden.');
+        if ($docs->effectiveDeliveryMode($source) === 'sealed') {
+            throw new \RuntimeException('Ein versiegeltes Bild lässt sich nicht übernehmen.');
+        }
+        $list = $this->saveService->folderRules()->of($targetFolderId)->list
+            ?? throw new \RuntimeException('Für diesen Ordner ist kein Typ konfiguriert.');
+        if (!self::isCopySource($source, $list) || !$docs->isActiveChain($source)) {
+            throw new \RuntimeException('Dieses Bild passt nicht in diesen Ordner: Es ist zu klein, hat Transparenz oder ist kein JPG, PNG oder WebP.');
+        }
+        $original = $this->saveService->imageSource($source)['path'] ?? throw new \RuntimeException('Das Original dieses Bildes fehlt.');
+
+        // Looked up and stored under one lock: two clicks at once give one document.
+        return $this->saveService->underImageLock(function () use ($docs, $source, $original, $list, $targetFolderId, $createdBy): Document {
+            $taken = [];
+            foreach ($docs->listByFolder($targetFolderId) as $doc) {
+                if ($doc->getChecksum() === $source->getChecksum() && $this->authz->allows('document', (int) $doc->getId(), 'read')) {
+                    return $doc;
+                }
+                $taken[mb_strtolower($doc->getOriginalName())] = true;
+            }
+
+            $temp = tempnam(sys_get_temp_dir(), 'z77copy');
+            if ($temp === false || !copy($original, $temp)) {
+                throw new \RuntimeException('UploadService: cannot copy the original.');
+            }
+            try {
+                return $this->store(
+                    new UploadedFile(self::freeName($source, $taken), $temp, (int) filesize($temp)),
+                    $targetFolderId,
+                    null,
+                    false,
+                    $createdBy,
+                    false,
+                    null,
+                    false,
+                    // «Bild anpassen» follows; a folder of JPG types alone has no use for a transparent one.
+                    array_filter($list->imageTypes, static fn ($type): bool => $type->format !== 'jpg') !== [],
+                    $source,
+                );
+            } finally {
+                @unlink($temp);
+            }
+        });
+    }
+
+    /** Whether a document's original can be taken over into a folder of this list — by its record alone. */
+    public static function isCopySource(Document $doc, FolderTypeList $list): bool
+    {
+        return $doc->getKind() === DocumentKind::Image->value
+            && ImageTypeRenderer::isEligibleMime($doc->getMimeType())
+            && $doc->getWidth() !== null && $doc->getHeight() !== null
+            && $list->fitsSource($doc->getWidth(), $doc->getHeight(), $doc->getTransparent());
+    }
+
+    /** @param array<string, true> $taken lower-case original names of the target folder */
+    private static function freeName(Document $source, array $taken): string
+    {
+        $ext  = $source->getExt();
+        $name = trim(str_replace(['/', '\\'], '-', $source->getDisplayName()));
+        $stem = strtolower(pathinfo($name, PATHINFO_EXTENSION)) === $ext ? substr($name, 0, -strlen($ext) - 1) : $name;
+        $stem = $stem !== '' ? $stem : 'bild';
+        for ($i = 1, $free = "{$stem}.{$ext}"; isset($taken[mb_strtolower($free)]); $free = "{$stem}-{$i}.{$ext}") {
+            $i++;
+        }
+
+        return $free;
+    }
+
+    /**
+     * The ONE pipeline behind {@see save}, {@see saveAssembled} and {@see copyFrom}, after the write gate and
      * the transport checks: classify, memory guard, checksum, duplicate / conflict / overwrite,
      * then the move into the blob (`$isHttpUpload` picks `move_uploaded_file` or a rename).
      */
@@ -215,6 +305,7 @@ final class UploadService
         ?UploadedFile $poster,
         bool $isHttpUpload,
         bool $adjustEach = false,
+        ?Document $copyOf = null,
     ): Document {
         $list = $this->saveService->folderRules()->of($folderId)->list;
         if ($list !== null && !$list->takes($file->originalName, $file->sniffMime())) {
@@ -254,6 +345,7 @@ final class UploadService
             // «Bilder einzeln anpassen» (stage 5): read only where it means something — a
             // transparent picture into a JPG type is then stored instead of refused.
             adjustEach: $adjustEach,
+            copyOf: $copyOf,
         );
 
         $existing = $this->findLiveByName($folderId, $file->originalName);

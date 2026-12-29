@@ -254,9 +254,9 @@ $refused = static function (callable $work): string {
     return '';
 };
 $got = $refused(static fn () => $upload('neu.mp4', $mp4('typed'), $red, 3));
-check('B. in a folder of image types: a new video is refused', str_contains($got, 'nimmt nur Kachel (Bild) auf'), $got);
+check('B. in a folder of image types: a new video is refused', str_contains($got, 'nimmt: Kachel'), $got);
 $got = $refused(static fn () => DocumentService::create()->saveGenerated($mp4('typed generated'), $request('erzeugt.mp4', 'video/mp4', $red, 3)));
-check('B. … a generated one alike, and nothing is stored', str_contains($got, 'nimmt nur Kachel (Bild) auf') && count(json_decode((string) file_get_contents($documentsFile), true)) === $count, $got);
+check('B. … a generated one alike, and nothing is stored', str_contains($got, 'nimmt: Kachel') && count(json_decode((string) file_get_contents($documentsFile), true)) === $count, $got);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "C. Overwritten\n";
@@ -287,7 +287,7 @@ foreach ($rows as &$row) {
 unset($row);
 file_put_contents($documentsFile, json_encode($rows, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 $got = $refused(static fn () => $upload('alt.mp4', $mp4('typed 2'), $blue, 3, true));
-check('C. a video already in a folder of image types: not overwritten, file and poster stay', str_contains($got, 'nimmt nur Kachel (Bild) auf') && $original($typed) === $mp4('typed') && $posterIs($typed, 800, 450, 'red') === '', $got . ' ' . $posterIs($typed, 800, 450, 'red'));
+check('C. a video already in a folder of image types: not overwritten, file and poster stay', str_contains($got, 'nimmt: Kachel') && $original($typed) === $mp4('typed') && $posterIs($typed, 800, 450, 'red') === '', $got . ' ' . $posterIs($typed, 800, 450, 'red'));
 
 $film = $mp4('replaced');
 $got  = $posterIs(SaveService::create()->replace($doc, $film, $request('erzeugt.mp4', 'video/mp4', $blue)), 600, 800, 'blue');

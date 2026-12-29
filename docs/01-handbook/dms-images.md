@@ -193,6 +193,38 @@ return [
 - Changing the list later is allowed: entries whose type is gone carry «Typ passt nicht zum Ordner»,
   pictures follow with the command below.
 - A folder without a list takes every file, as always.
+- **A readable name:** a type may carry `'label' => 'Kachel hochformat'` in `imageProfilesConfig` or
+  `videoTypesConfig`. The screens and the refusals then show it instead of the type's name; the key in the lists stays the name.
+
+### A form field for an element with its own folder
+
+The controller knows the element's folder and hands its id to the media field. The picker then opens
+on that folder with two tabs, «In diesem Ordner» (upload) and «Aus dem Drive» (a copy of a stored
+picture that fits):
+
+```php
+<?= $this->partial('partials/mediaField', [
+    'name'  => 'image_id',
+    'value' => $tile->getImageId(),
+    'label' => 'Kachel',
+    'slot'  => $tileFolderId,        // resolved by the controller, never read from the request
+    'error' => $errors['image_id'] ?? null,
+], 'Z77\\Module\\Dms') ?>
+```
+
+The save judges a changed id again. The browser sends only a number:
+
+```php
+if ($imageId !== null && $imageId !== $tile->getImageId()) {
+    $why = MediaField::refusal($imageId, ['slot' => $tileFolderId]);   // null = fits
+    if ($why !== null) {
+        $errors['image_id'] = 'Kachel: ' . $why;
+    }
+}
+```
+
+The page loads the script `documents/media-field` from `Z77\Module\Dms`. A folder without an entry in
+`folderTypesConfig` is refused in the picker with its path. Without `slot` the field works as before.
 
 ### Assigning a profile without `format` to a folder
 

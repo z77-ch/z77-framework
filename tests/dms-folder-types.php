@@ -492,7 +492,7 @@ check('D. … and its trial run prints them', str_contains($out, "folder 14 «Al
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "\nE. The byte paths\n";
 $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>';
-$all = 'Dieser Ordner nimmt nur Hoch, Quer (Bild) und Film (MP4) auf.';
+$all = 'Dieser Ordner nimmt: Hoch, Quer, Film';
 foreach ($saves as $path => $put) {
     $doc = $put("{$path}-hoch.jpg", 'image/jpeg', $jpeg(120, 160), 5);
     check("E. {$path}: an upright picture becomes the upright type", $doc->getProfile() === 'hoch' && isset($doc->getVariants()['h60']) && !isset($doc->getVariants()['q80']), (string) $doc->getProfile());
@@ -505,9 +505,9 @@ foreach ($saves as $path => $put) {
         'a PDF'            => ['a.pdf', 'application/pdf', "%PDF-1.4\n%%EOF", 5, $all],
         'an SVG'           => ['a.svg', 'image/svg+xml', $svg, 5, $all],
         'a GIF'            => ['a.gif', 'image/gif', $png(20, 20, false, 'imagegif'), 5, $all],
-        'a film among pictures' => ['b.mp4', 'video/mp4', TestMp4::bytes(640, 360, 'x'), 7, 'Dieser Ordner nimmt nur Inhalt (Bild) auf.'],
-        'a picture among films' => ['b.jpg', 'image/jpeg', $jpeg(50, 50), 11, 'Dieser Ordner nimmt nur Film (MP4) auf.'],
-        'a film that fits no size' => ['c.mp4', 'video/mp4', TestMp4::bytes(320, 180), 5, "{$all} Gross: 320 × 180, verlangt mindestens 640 × 360."],
+        'a film among pictures' => ['b.mp4', 'video/mp4', TestMp4::bytes(640, 360, 'x'), 7, 'Dieser Ordner nimmt: Inhalt'],
+        'a picture among films' => ['b.jpg', 'image/jpeg', $jpeg(50, 50), 11, 'Dieser Ordner nimmt: Film'],
+        'a film that fits no size' => ['c.mp4', 'video/mp4', TestMp4::bytes(320, 180), 5, "{$all}. Gross: 320 × 180, verlangt mindestens 640 × 360."],
     ] as $label => [$name, $mime, $bytes, $folderId, $want]) {
         $got = $ends(static fn () => $put($name, $mime, $bytes, $folderId));
         check("E. {$path}: {$label} is refused, what the folder takes named", $got === $want && $count() === $before, $got);
@@ -539,7 +539,7 @@ $wide   = $save('wiese.jpg', 'image/jpeg', $jpeg(160, 120), 13);
 $screen = $save('screen.mp4', 'video/mp4', TestMp4::bytes(640, 360, 'screen'), 11);
 check('F. a picture moved into a list: computed as the type of its shape', $ends(static fn () => $docs()->move((int) $wide->getId(), 5)) === '' && $row((int) $wide->getId())['profile'] === 'quer' && isset($row((int) $wide->getId())['variants']['q80']));
 check('F. a PDF is refused and stays', $ends(static fn () => $docs()->move((int) $pdf->getId(), 5)) === $all && $row((int) $pdf->getId())['folder_id'] === 12);
-check('F. a film with a listed type goes, into a list of pictures it does not', $ends(static fn () => $docs()->move((int) $screen->getId(), 5)) === '' && str_contains($ends(static fn () => $docs()->move((int) $screen->getId(), 7)), 'nimmt nur Inhalt (Bild)') && $row((int) $screen->getId())['folder_id'] === 5);
+check('F. a film with a listed type goes, into a list of pictures it does not', $ends(static fn () => $docs()->move((int) $screen->getId(), 5)) === '' && str_contains($ends(static fn () => $docs()->move((int) $screen->getId(), 7)), 'nimmt: Inhalt') && $row((int) $screen->getId())['folder_id'] === 5);
 // Written past the gate: what lies there although the list does not take it.
 $rows = json_decode((string) file_get_contents($documentsFile), true);
 foreach ($rows as &$each) {

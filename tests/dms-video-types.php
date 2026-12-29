@@ -518,7 +518,7 @@ $private = static fn (object $response, string $property): mixed => (new Reflect
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "D. A new video\n";
 $chunks = ChunkedUploadService::create();
-check('D. begin refuses a name that is no .mp4 at once, naming the list', str_contains($ends(static fn () => $chunks->begin(3, 'film.mov', 10)), 'nimmt nur Slider-video (MP4) auf'));
+check('D. begin refuses a name that is no .mp4 at once, naming the list', str_contains($ends(static fn () => $chunks->begin(3, 'film.mov', 10)), 'nimmt: Slider video'));
 check('D. … in a folder without a video type it takes it', preg_match('/^[a-f0-9]{32}$/', $open = $chunks->begin(8, 'film.mov', 10)) === 1);
 $chunks->abort($open);
 $wide  = TestMp4::bytes(1920, 1080, 'wide');
@@ -704,8 +704,8 @@ $picture = TestJpeg::quadrants(300, 200);
 foreach ($saves as $label => $put) {
     $count = count($rows());
     $got   = $ends(static fn () => $put('foto.jpg', $picture, 'image/jpeg', 4));
-    check("H. {$label} picture into a slot: refused, the list named", str_contains($got, 'nimmt nur Slider-video (MP4) auf') && count($rows()) === $count, $got);
-    check("H. {$label} PDF, a MOV by name, a renamed text alike", str_contains($ends(static fn () => $put('a.pdf', "%PDF-1.4\n%%EOF", 'application/pdf', 4)), 'nimmt nur') && str_contains($ends(static fn () => $put('a.mov', $wide, 'video/quicktime', 4)), 'nimmt nur')
+    check("H. {$label} picture into a slot: refused, the list named", str_contains($got, 'nimmt: Slider video') && count($rows()) === $count, $got);
+    check("H. {$label} PDF, a MOV by name, a renamed text alike", str_contains($ends(static fn () => $put('a.pdf', "%PDF-1.4\n%%EOF", 'application/pdf', 4)), 'nimmt:') && str_contains($ends(static fn () => $put('a.mov', $wide, 'video/quicktime', 4)), 'nimmt:')
         && str_contains($ends(static fn () => $put('a.mp4', 'text only', 'text/plain', 4)), 'keine MP4-Datei'));
     $got = $ends(static fn () => $put('klein.mp4', TestMp4::bytes(640, 360), 'video/mp4', 4));
     check("H. {$label} MP4 that fits no size: every reason", str_contains($got, 'Mobile: 640 × 360') && str_contains($got, 'Desktop: 640 × 360') && count($rows()) === $count, $got);
@@ -720,21 +720,21 @@ check('H. a folder without a type takes a video as before: a plain one', !$plain
 foreach ([6 => 'the folder itself', 7 => 'an inheriting subfolder'] as $folderId => $where) {
     foreach ($saves as $label => $put) {
         $got = $ends(static fn () => $put('film.mp4', $wide, 'video/mp4', $folderId));
-        check("H. {$label} video into a list of image types ({$where}): refused, the list named", str_contains($got, 'nimmt nur Kachel (Bild) auf'), $got);
+        check("H. {$label} video into a list of image types ({$where}): refused, the list named", str_contains($got, 'nimmt: Kachel'), $got);
     }
     $got = $ends(static fn () => $upload('a.pdf', "%PDF-1.4\n%%EOF", $folderId));
-    check("H. … and a PDF ({$where})", str_contains($got, 'nimmt nur Kachel (Bild) auf'), $got);
+    check("H. … and a PDF ({$where})", str_contains($got, 'nimmt: Kachel'), $got);
 }
 check('H. … a picture goes in as before', $upload('foto.jpg', $picture, 6)->getImage() !== []);
 $move = static fn (int $id, int $folderId): string => $ends(static fn () => $docs()->move($id, $folderId));
-check('H. a video moved into a list of image types: refused, plain or display', str_contains($move((int) $plain->getId(), 6), 'nimmt nur Kachel') && str_contains($move((int) $plain->getId(), 7), 'nimmt nur Kachel') && str_contains($move($fid, 6), 'nimmt nur Kachel') && $row($fid)['folder_id'] === 3);
-check('H. a plain video moved into a slot: refused; into another plain folder it goes', str_contains($move((int) $plain->getId(), 3), 'nimmt nur') && $move((int) $plain->getId(), 9) === '' && $row((int) $plain->getId())['folder_id'] === 9);
-check('H. a display video moved to a list without its type: refused; one that has it, and a folder without a list, take it with its files', str_contains($move($fid, 5), 'nimmt nur Other-video (MP4) auf') && $move($fid, 14) === '' && $move($fid, 8) === ''
+check('H. a video moved into a list of image types: refused, plain or display', str_contains($move((int) $plain->getId(), 6), 'nimmt: Kachel') && str_contains($move((int) $plain->getId(), 7), 'nimmt: Kachel') && str_contains($move($fid, 6), 'nimmt: Kachel') && $row($fid)['folder_id'] === 3);
+check('H. a plain video moved into a slot: refused; into another plain folder it goes', str_contains($move((int) $plain->getId(), 3), 'nimmt:') && $move((int) $plain->getId(), 9) === '' && $row((int) $plain->getId())['folder_id'] === 9);
+check('H. a display video moved to a list without its type: refused; one that has it, and a folder without a list, take it with its files', str_contains($move($fid, 5), 'nimmt: Other video') && $move($fid, 14) === '' && $move($fid, 8) === ''
     && $docs()->videoMarks($docs()->get($fid)) === ['type-changed' => 'Typ passt nicht zum Ordner'] && $move($fid, 3) === '' && count($blobs($fid)) === 4 && !isset($docs()->videoMarks($docs()->get($fid))['type-changed']));
 $both = [$upload('foto.jpg', $picture, 14), $upload('film.mp4', TestMp4::bytes(1920, 1080, 'both'), 14)];
 check('H. a list of both: the picture becomes the image type, the film the video type', [$both[0]->getProfile(), $both[1]->getProfile(), $both[1]->isDisplayVideo()] === ['kachel', 'slider-video', true]);
 $got = $ends(static fn () => $upload('a.pdf', "%PDF-1.4\n%%EOF", 14));
-check('H. … anything else is refused, all of it named', str_contains($got, 'nimmt nur Kachel (Bild) und Slider-video (MP4) auf'), $got);
+check('H. … anything else is refused, all of it named', str_contains($got, 'nimmt: Kachel, Slider video'), $got);
 // A video that lay there before the rule: written past the gate.
 $list = $rows();
 foreach ($list as &$each) {
@@ -744,7 +744,7 @@ foreach ($list as &$each) {
 }
 unset($each);
 file_put_contents($documentsFile, json_encode($list, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-check('H. a video that lies in a list of image types already: new bytes under its name are refused too', str_contains($ends(static fn () => $upload('film.mp4', TestMp4::bytes(640, 362), 6, true)), 'nimmt nur Kachel') && $row((int) $plain->getId())['size_bytes'] === strlen(TestMp4::bytes(640, 360)));
+check('H. a video that lies in a list of image types already: new bytes under its name are refused too', str_contains($ends(static fn () => $upload('film.mp4', TestMp4::bytes(640, 362), 6, true)), 'nimmt: Kachel') && $row((int) $plain->getId())['size_bytes'] === strlen(TestMp4::bytes(640, 360)));
 $docs()->delete((int) $plain->getId());
 check('H. … restored from the trash it comes back', $ends(static fn () => $docs()->restore((int) $plain->getId())) === '');
 check('H. … it may leave', $move((int) $plain->getId(), 9) === '');

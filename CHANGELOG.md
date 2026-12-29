@@ -27,6 +27,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   `folderTypesConfig.inc.php`; the name of a profile with `format` stored on a folder no longer types its uploads. The health check
   `dms.imaging` and the trial run of `bin/dms-rebuild-variants.php` list such folders with the line to write: check them BEFORE
   `--apply`. Profiles without `format` stay assigned in the Drive's folder dialog.
+- **module-dms — the media picker opens on the element's folder, with two ways.** `partials/mediaField` takes `slot` (the folder's id,
+  named by the controller). «In diesem Ordner» uploads into it, «Aus dem Drive» shows the pictures of the readable Drive that fit
+  (search, folder filter, enlargement) and stores a copy with its own crop: `UploadService::copyFrom()`. A single fresh picture is
+  chosen at once. New shared check for a host's save: `MediaField::refusal($id, ['slot' => …])`. Optional key `label` per image and video
+  type, shown instead of its name. New activity action `document.copied` (`ActivityEvent::$sourceDocumentId`). Without `slot` the picker is
+  unchanged. **Upgrade:** `label` is now a reserved key in `imageProfilesConfig` and `videoTypesConfig`; a project that overrides
+  `backendConfig` with its own role list for the Drive adds `'pickCopyAction' => AuthRole::EDITOR`; hosts should judge a saved id
+  with `MediaField::refusal()`.
 - **module-dms — a header probe for MP4 files (video types, stage 2).** `Videos\Mp4Probe::probe($path)`
   reads display size, turn, duration, picture codec and H.264 profile in pure PHP, by seeking (a file of several GB costs a few
   small reads), and refuses with a typed reason what browsers do not play everywhere — HEVC and other codecs with the hint to

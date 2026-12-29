@@ -133,7 +133,8 @@ trait ImageAdjustTrait
         // Only the dialog closes (a popup over the picker window): the picker stays for the choice.
         return $this->fetch()
             ->addCommand('refresh-region', ['name' => $region])
-            ->addCommand('close-modal');
+            ->addCommand('close-modal')
+            ->addCommand('dms-adjusted', ['region' => $region, 'id' => $id]);
     }
 
     /**
@@ -260,6 +261,7 @@ trait ImageAdjustTrait
                     ? $this->groupBase() . '/drive/adjust?ids=' . implode(',', $ids) . '&pos=' . ($pos + 1) . ($region !== null ? '&region=' . rawurlencode($region) : '')
                     : null,
                 'region'     => $region,
+                'notice'     => $region !== null ? MediaField::copyNotice($doc) : null,
                 'stageUrl'   => $this->groupBase() . '/drive/adjust-stage?id=' . $id,
                 'applyUrl'   => $this->groupBase() . '/drive/adjust-apply',
                 'previewUrl' => $this->groupBase() . '/drive/adjust-preview',
@@ -360,7 +362,7 @@ trait ImageAdjustTrait
 
     private function imageTypeName(ImageProfile $type): string
     {
-        return mb_strtoupper(mb_substr($type->name, 0, 1)) . mb_substr($type->name, 1);
+        return $type->label();
     }
 
     /**

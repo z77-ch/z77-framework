@@ -1,7 +1,7 @@
 # Bauplan — the folder is the key (types by folder path, several types per folder, picker with two ways)
 
-**Status:** `[PLAN]` — 2026-12-29. Stages 1 (config and resolver) and 2 (the save path on lists) are
-built, see §7 «As built»; the screens (3a–4) are not. §12: Q1 and Q2 answered, Q3 and Q4 open. Recorded in
+**Status:** `[PLAN]` — 2026-12-29. Stages 1 (config and resolver), 2 (the save path on lists) and
+3a (the picker) are built, see §7 «As built»; 3b, 3c and 4 are not on this branch. §12: Q1 and Q2 answered, Q3 and Q4 open. Recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-FOLDER-KEY-001.
 **Refines** (does not overturn): [`image-tool-bauplan.md`](image-tool-bauplan.md) (owner decision 4),
 [`video-type-bauplan.md`](video-type-bauplan.md) (owner decision 1, board decisions D3, D10, D11, the
@@ -624,6 +624,34 @@ legacy path). What a later stage builds on, and where the build differs from the
 - **Owed for the merge** (not run): `dms-media-invalidate`, `dms-activity`, `dms-chunked-upload`,
   `dms-media-picker` (the fixture «Kacheln» needs a list), `content-media-blocks`, `content-media-editor`,
   `upload-component`, `dms-image-metadata`; then the group `dms` once.
+
+**As built — stage 3a (2026-12-29).** `dms-media-picker` 188/0 (its fixture has a `folderTypesConfig`; new
+sections J «the slot» and K «Aus dem Drive»), `dms-image-adjust` 98/0, `content-media-editor` 38/0,
+`dms-folder-types` 149/0, `js-min-markers` 164/0. The script's behaviour in a browser is not covered.
+
+- **Where it lives.** `Ui\MediaSlotTrait` (used by `MediaPickerTrait`: the window of a slot, `pickCopyAction`),
+  `Ui\MediaSources` (the list behind «Aus dem Drive»: folder AND document readable, live, active, not sealed),
+  `UploadService::copyFrom()` / `isCopySource()`, `SaveRequest::$copyOf`, `Document.meta.copiedFrom`, the
+  activity action `document.copied` with `sourceDocumentId`, `_pickSlot` / `_pickSource` / `pick.help`,
+  `documents/media-pick.js`. A picker without a slot is unchanged.
+- **`label`** is an optional key of a type in `imageProfilesConfig` and `videoTypesConfig`;
+  `FolderTypeList::refusal()` reads «Dieser Ordner nimmt: A, B, C», the board's wording.
+- **The select «Bildtyp» comes from 3b.** The picker opens the Drive's own dialog and gets the select at the
+  merge. The dialog says when a protected source becomes public (`MediaField::copyNotice()`).
+- **One fresh element is chosen by the picker's own form:** the answers carry `dms-pick-fresh` /
+  `dms-adjusted`, the script submits the hidden button, the server judges the choice like a click.
+- **Differs from the board or the plan:** the upload's size hint asks for the LEAST of all image types, not
+  for the type of the picture's shape (the hint is judged before the shape is known); a file of a wrong kind
+  is refused by the server after sending; «Aus dem Drive» lists the newest first; a document readable
+  by its own ACE in an unreadable folder is not offered; a picture of unknown transparency
+  is offered in a JPG-only folder and refused at «Übernehmen».
+- **Known limits.** A field inside the shared popup loses that popup's body when «Bild anpassen» opens over
+  the picker. After a refused file, later uploads in the same window are not chosen by themselves: one click.
+- **Conflicts to expect with 3b:** `FolderTypeList::refusal()` (keep 3a's wording), `ImageAdjustTrait`,
+  `_adjust.tpl.php`, the docs.
+- **Owed for the merge** (not run): `dms-image-types`, `dms-video-types`, `dms-video-poster`, `dms-activity` (their
+  assertions were edited for the new sentence and the new event field), `content-media-blocks`,
+  `upload-component`, `dms-media-invalidate`, `dms-chunked-upload`; then the group `dms` once.
 
 **Side by side.** 0 ‖ 1. Stage 2 alone: it owns the services every later stage reads. Then
 **3a ‖ 3b ‖ 3c** — their file lists do not overlap: `DriveControllerTrait::storeUpload()` is called by

@@ -83,6 +83,9 @@ $config  = [
     <div class="be-modal__body be-modal__body--blocks">
         <p class="be-list__cell--muted dms-adjust__file"><?= e($a['file']) ?></p>
         <p class="dms-adjust__verdict"><span class="badge badge--<?= $small ? 'warning' : 'success' ?>"><?= e($verdict) ?></span></p>
+        <?php if (($a['notice'] ?? null) !== null): // a protected picture taken over into a public folder (the media picker) ?>
+        <p class="be-form__hint be-form__hint--warn"><?= e($a['notice']) ?></p>
+        <?php endif; ?>
 
         <form id="<?= e($formId) ?>" class="dms-adjust__form" action="<?= e($a['applyUrl']) ?>" method="post" data-fetch-post="<?= e($a['applyUrl']) ?>" data-dirty="clean">
             <input type="hidden" name="id" value="<?= $id ?>">
