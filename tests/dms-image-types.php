@@ -644,7 +644,7 @@ try {
 } catch (\RuntimeException $e) {
     $gifRefusal = $e->getMessage();
 }
-check('G. a GIF in the type folder: refused, the list named, nothing stored', $gifRefusal === 'Dieser Ordner nimmt nur Kachel (Bild) auf.' && $count() === $before, $gifRefusal);
+check('G. a GIF in the type folder: refused, the list named, nothing stored', $gifRefusal === 'Dieser Ordner nimmt: Kachel (Bild)' && $count() === $before, $gifRefusal);
 $plain = $docs->saveGenerated(TestJpeg::quadrants(600, 400), $req('original.jpg', 'image/jpeg', 3, ['showOriginal' => true]));
 check('G. «Originalbild unverändert ausliefern» is ignored in a type folder', !$plain->showOriginal() && isset($plain->getVariants()['t600']));
 $legacyPlain = $docs->saveGenerated(TestJpeg::quadrants(600, 400), $req('original.jpg', 'image/jpeg', 5, ['showOriginal' => true]));
@@ -729,6 +729,23 @@ check('H. … recomputed: a record, the type\'s sizes, the auto crop marked', $r
 $re = $fresh->recomputeImage((int) $altJpg->getId());
 check('H. two pictures on one address: left untouched, the collision named', $re['status'] === SaveService::REBUILD_COLLISION && str_contains($re['reason'], 'document ' . $altPng->getId())
     && isset($re['marks'][ImageMarks::TYPE_CHANGED]) && isset($stored((int) $altJpg->getId())['variants']['w400']), json_encode($re));
+
+// The partition's key is its name in the configs (`key ?? slug`).
+$partition = \Z77\Module\Dms\Services\FolderService::create();
+$rekey = static function (?string $key) use ($partition): string {
+    try {
+        $partition->setKey(2, $key);
+
+        return '';
+    } catch (\Z77\Module\Dms\Services\FolderChangeRefused $e) {
+        return $e->getMessage();
+    }
+};
+$keyOf = static fn (): ?string => array_column(json_decode((string) file_get_contents($site . '/data/documents/folders.json'), true), 'key', 'id')[2] ?? null;
+$got   = $rekey('anders');
+check('H. the partition gets a key its lists do not stand under: refused, the way down and one document named, nothing written',
+    preg_match('/^«front › (kachel|band|alt)» bekäme andere Typen und ist nicht leer: «[^»]+»\.$/u', $got) === 1 && $keyOf() === null, $got);
+check('H. … the key that says what the slug says, and taking it away again: they go', $rekey('front') === '' && $keyOf() === 'front' && $rekey(null) === '' && $keyOf() === null);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "I. Rebuild through the CLI entry\n";

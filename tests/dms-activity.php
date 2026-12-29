@@ -16,6 +16,8 @@
  *       restored, purged; each once, with the right ids and the session's actor; duplicates, name
  *       conflicts, refused types, refused rights and a folder that is not empty report nothing; the
  *       trash as a list (DMS-LISTS-001): window, search, the ⋮ with the tokens, the confirm step;
+ *       a folder with a list of types (DMS-FOLDER-KEY-001): upload window, folder dialog, refused
+ *       rename and move, the select «Bildtyp», a display video in list and details;
  *   (C) a chunked upload and a chunked overwrite: one report, at the finish;
  *   (D) bulk move, bulk delete, «Papierkorb leeren» (posted while a search is active): one report per
  *       document, one hook instance, a document under retention reports nothing;
@@ -573,6 +575,73 @@ check('a row action answers with the window in the same search', str_contains($h
 preg_match('#<select class="be-tree-picker__select" name="folder_id" id="dms-upload-folder".*?</select>#s', $html, $m);
 check('the upload dialog: the target folder is the tree picker inside the upload form, the open folder chosen', str_contains($m[0] ?? '', '<option value="3" selected>Ablage</option>') && substr_count($m[0] ?? '', ' selected') === 1
     && str_contains($html, 'data-tree-picker-field') && strpos($html, 'data-upload=') < strpos($html, 'name="folder_id"') && strpos($html, 'name="folder_id"') < (int) strrpos($html, '</form>'), substr($html, 0, 400));
+
+// A folder with a list of types in the Drive (DMS-FOLDER-KEY-001): upload window, folder dialog, details, «Bild anpassen».
+$stores  = [$site . '/data/documents/folders.json', $site . '/data/documents/documents.json'];
+$kept    = array_map(static fn (string $f): string => (string) file_get_contents($f), $stores);
+$configs = [
+    'imageProfilesConfig' => ['ablage' => ['hoch' => ['format' => 'webp', 'h60' => ['w' => 60, 'h' => 80]], 'quer' => ['format' => 'webp', 'q80' => ['w' => 80, 'h' => 60]], 'alt' => ['w40' => ['w' => 40]]]],
+    'videoTypesConfig'    => ['ablage' => ['film' => ['desktop' => ['w' => 640, 'h' => 360], 'mobile' => ['w' => 360, 'h' => 640, 'media' => '(max-width: 700px)']]]],
+    'folderTypesConfig'   => ['ablage' => ['kachel' => ['hoch', 'quer', 'film']]],
+];
+foreach ($configs as $name => $config) {
+    file_put_contents("{$site}/project-override/src/App/Config/{$name}.inc.php", "<?php\nreturn " . var_export($config, true) . ";\n");
+}
+removeTree($site . '/var/cache');
+$post($chef, 'folder-add?parent=3', ['name' => 'Kachel']);
+$kachel = (int) ($take()[0]['folderId'] ?? 0);
+$words  = static fn (string $body): string => (string) json_encode(json_decode($body, true), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+[, , $html] = $chef($drive . "add?folder={$kachel}", null, $fetch);
+check('upload window, a folder with a list: every image type and the video type named', str_contains($html, '>Bildtypen: <span data-dms-image-type-text>Hoch · 60 × 80 · WebP, Quer · 80 × 60 · WebP</span>')
+    && str_contains($html, '>Videotyp: <span data-dms-video-type-text>Film · 640 × 360, 360 × 640 · MP4</span>'), substr(strip_tags($html), 0, 900));
+check('… «Bilder einzeln anpassen» offered, «Originalbild …» not', preg_match('/data-dms-upload-adjust>/', $html) === 1 && preg_match('/data-dms-upload-original hidden>/', $html) === 1);
+preg_match('#<option value="' . $kachel . '"([^>]*)>#', $html, $m);
+check('… the option carries the lines per kind and the hint', str_contains($m[1] ?? '', 'data-upload-image=') && json_decode(html_entity_decode(preg_match('/data-dms-video-type="([^"]*)"/', $m[1] ?? '', $v) ? $v[1] : ''), true) === ['Film · 640 × 360, 360 × 640 · MP4'], $m[0] ?? '');
+[, , $html] = $chef($drive . 'add?folder=3', null, $fetch);
+check('… a folder without a list: no line, no switch, the original offered', preg_match('/data-dms-image-type-hint hidden>/', $html) === 1 && preg_match('/data-dms-video-type-hint hidden>/', $html) === 1
+    && preg_match('/data-dms-upload-adjust hidden>/', $html) === 1 && preg_match('/data-dms-upload-original>/', $html) === 1);
+
+$body = $words($upload($chef, 'notiz.txt', 'eine notiz', $kachel)[2]);
+check('a text into it: refused with the sentence of the list, nothing reported', str_contains($body, 'Dieser Ordner nimmt: Hoch, Quer (Bild) und Film (MP4)') && $take() === [], $body);
+$picture = $uploadedId($upload($chef, 'hof.jpg', TestJpeg::quadrants(120, 160), $kachel));
+check('a picture goes', $picture > 0 && count($take()) === 1);
+
+[, , $html] = $chef($drive . "folder-edit?id={$kachel}", null, $fetch);
+check('folder dialog: the types read-only with their path, no «Bildprofil»', preg_match('#Dieser Ordner nimmt: Hoch, Quer \(Bild\) und Film \(MP4\) \(Konfiguration <code>kachel</code>\)#', $html) === 1 && !str_contains($html, 'name="profile"'), substr(strip_tags($html), 0, 600));
+[, , $html] = $chef($drive . 'folder-edit?id=3', null, $fetch);
+check('… a folder without a list: «Bildprofil» with the profiles without `format` only', str_contains($html, 'name="profile"') && str_contains($html, '<option value="alt"') && !str_contains($html, '<option value="hoch"') && !str_contains($html, 'Dieser Ordner nimmt'));
+
+$t    = $modalToken($chef, "folder-edit?id={$kachel}");
+$body = $words($post($chef, "folder-edit?id={$kachel}", ['entity_csrf' => $t, 'name' => 'Titelbild', 'mode' => ''])[2]);
+check('renamed out of its list: refused at the field «name»', str_contains($body, 'Der Ordner bekäme andere Typen und ist nicht leer: «hof.jpg».') && str_contains($body, '"name"') && $take() === [], $body);
+$t    = $modalToken($chef, "folder-move?id={$kachel}");
+$body = $words($post($chef, 'folder-move', ['id' => $kachel, 'entity_csrf' => $t, 'folder_id' => 2])[2]);
+check('… moved out of it: refused at the field «folder_id»', str_contains($body, 'Der Ordner bekäme andere Typen') && str_contains($body, '"folder_id"') && $take() === [], $body);
+
+[, , $html] = $chef($drive . "adjust?ids={$picture}&pos=0", null, $fetch);
+check('«Bild anpassen»: the select «Bildtyp» with the picture\'s own type', str_contains($html, 'name="image_type"') && str_contains($html, '<option value="hoch" selected>Hoch · 60 × 80</option>') && str_contains($html, '<option value="quer">Quer · 80 × 60</option>'), substr($html, 0, 600));
+[, , $html] = $chef($drive . "adjust?ids={$picture}&pos=0&type=quer", null, $fetch);
+check('… another type: step 1, its frame in the middle as large as possible', str_contains($html, '<option value="quer" selected>') && str_contains($html, 'data-step="crop"') && str_contains($html, '"crop":{"x":0,"y":35,"w":120,"h":90}'), (string) strstr($html, '"id"'));
+check('… a type the folder does not list: refused', !str_contains($chef($drive . "adjust?ids={$picture}&pos=0&type=alt", null, $fetch)[2], 'data-dms-adjust '));
+
+$docRows   = json_decode((string) file_get_contents($stores[1]), true);
+$film      = 1 + max(array_map('intval', array_column($docRows, 'id')));
+$docRows[] = ['id' => $film, 'folder_id' => $kachel, 'display_name' => 'Hoffilm', 'original_name' => 'hof.mp4', 'ext' => 'mp4', 'mime_type' => 'video/mp4', 'kind' => 'video', 'size_bytes' => 2048, 'checksum' => str_repeat('a', 64),
+    'active' => true, 'slug' => 'hoffilm', 'sort_key' => 99, 'profile' => 'film', 'width' => 640, 'height' => 360, 'variants' => [], 'video' => ['leading' => 'desktop', 'names' => ['desktop' => 'hof.mp4'], 'at' => 'x']];
+file_put_contents($stores[1], json_encode($docRows, JSON_PRETTY_PRINT));
+[, , $html] = $chef($drive . "list?folder={$kachel}&doc={$film}");
+check('list and details of a display video: the camera, the marks as text, «Videotyp» and «Fassungen»', str_contains($html, '#i-video') && str_contains($html, '<span>Grösse Mobile fehlt</span>') && str_contains($html, 'Grösse Mobile fehlt · Poster fehlt')
+    && str_contains($html, '>Film · 640 × 360, 360 × 640 · MP4<') && preg_match('/>Desktop 640 × 360 · [^<]+</', $html) === 1, (string) preg_replace('/\s+/', ' ', strip_tags((string) strstr($html, 'Hoffilm'))));
+
+foreach ($stores as $i => $file) {
+    file_put_contents($file, $kept[$i]);
+}
+foreach (array_keys($configs) as $name) {
+    unlink("{$site}/project-override/src/App/Config/{$name}.inc.php");
+}
+removeTree($site . '/var/cache');
+removeTree("{$site}/data/blobs/0/{$picture}");
 
 // Somebody without the right: every door refuses, the log stays silent.
 [$erna, $ernaToken] = $login('erna');

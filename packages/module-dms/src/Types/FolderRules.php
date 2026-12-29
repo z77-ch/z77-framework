@@ -42,12 +42,12 @@ final class FolderRules
     }
 
     /**
-     * Why a folder may not be renamed or moved, or null (owner 2026-12-29: a fixed hierarchy is not
-     * torn apart): the path is the key to the types, so the change may not give another list — or
-     * none, or a first one — to a folder that holds live documents, itself or one below it. Empty
-     * folders and folders whose list stays the same are free; the trash blocks nothing.
+     * Why a folder may not be renamed, moved or get another key, or null (owner 2026-12-29: a fixed
+     * hierarchy is not torn apart): the path is the key to the types, so the change may not give another
+     * list — or none, or a first one — to a folder that holds live documents, itself or one below it.
+     * Empty folders and folders whose list stays the same are free; the trash blocks nothing.
      *
-     * @param Folder $changed the folder as it would be afterwards (a copy: same id, new slug or parent)
+     * @param Folder $changed the folder as it would be afterwards (a copy: same id, new slug, parent or key)
      */
     public function changeRefusal(Folder $changed): ?string
     {
@@ -74,13 +74,15 @@ final class FolderRules
             }
             foreach ($this->em->getRepository(Document::class)->findByFolder($id) as $doc) {
                 if (!$doc->isDeleted()) {
-                    return sprintf(
-                        'Der Ordner lässt sich so nicht umbenennen oder verschieben: Für «%s» gälten danach andere Bild- und Videotypen (bisher: %s; danach: %s), und darin liegt «%s». Möglich ist es nur ohne Dateien oder wenn die Typen gleich bleiben.',
-                        $before[$id]->getName(),
-                        $was?->label() ?? 'keine',
-                        $becomes?->label() ?? 'keine',
-                        $doc->getDisplayName(),
-                    );
+                    $names = [];
+                    for ($cur = $id; $cur !== (int) $changed->getId(); $cur = (int) $before[$cur]->getParentId()) {
+                        array_unshift($names, $before[$cur]->getName());
+                    }
+                    $who = $names === []
+                        ? 'Der Ordner'
+                        : '«' . implode(' › ', [$before[(int) $changed->getId()]->getName(), ...$names]) . '»';
+
+                    return "{$who} bekäme andere Typen und ist nicht leer: «{$doc->getDisplayName()}».";
                 }
             }
         }

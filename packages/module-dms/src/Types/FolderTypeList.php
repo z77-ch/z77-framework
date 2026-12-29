@@ -95,7 +95,7 @@ final class FolderTypeList
     /** What the folder answers to a file its list does not take; `$reason` = why this one. */
     public function refusal(string $reason = ''): string
     {
-        return rtrim("Dieser Ordner nimmt nur {$this->label()} auf. {$reason}");
+        return "Dieser Ordner nimmt: {$this->label()}" . ($reason !== '' ? ". {$reason}" : '');
     }
 
     /** Why a film fits no size of any type of the list. */

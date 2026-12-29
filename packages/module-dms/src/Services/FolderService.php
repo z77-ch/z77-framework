@@ -94,8 +94,9 @@ final class FolderService
     /**
      * Rename a folder (name + re-slug); drops the descendants' stale materialized paths.
      *
-     * @throws \RuntimeException also when a folder that holds documents would get another list of types
-     *                           (the slug path is the key to it, DMS-FOLDER-KEY-001)
+     * @throws FolderChangeRefused a folder that holds documents would get another list of types (the slug
+     *                             path is the key to it, DMS-FOLDER-KEY-001)
+     * @throws \RuntimeException
      */
     public function rename(int $id, string $name): Folder
     {
@@ -127,7 +128,8 @@ final class FolderService
      * Move a folder under $targetId; drops the descendants' stale materialized paths.
      * Moving to the top (`null`) creates a new partition root → Super-User only.
      *
-     * @throws \RuntimeException also when a folder that holds documents would get another list of types
+     * @throws FolderChangeRefused a folder that holds documents would get another list of types
+     * @throws \RuntimeException
      */
     public function move(int $id, ?int $targetId): Folder
     {
@@ -189,7 +191,11 @@ final class FolderService
      * key is the module's identity and stays code-only. Enforced unique tree-wide;
      * `Folder::DRIVE_KEY` is reserved.
      *
+     * The key is also the partition's name in the type configs (`key ?? slug`): with another one every
+     * list below would be read from another block, so it is refused like a rename that does the same.
+     *
      * @throws \InvalidArgumentException not a partition / reserved / bad charset / duplicate
+     * @throws FolderChangeRefused       a folder that holds documents would get another list of types
      * @throws \RuntimeException         module-declared (system) partition
      */
     public function setKey(int $id, ?string $key): Folder
@@ -213,7 +219,11 @@ final class FolderService
             }
         }
 
-        $folder->setKey($key); // validates the slug charset (S2); throws on garbage
+        $rekeyed = clone $folder;
+        $rekeyed->setKey($key); // validates the slug charset (S2); throws on garbage
+        $this->documents->assertFolderMayChange($rekeyed);
+
+        $folder->setKey($key);
         $this->em->persist($folder);
         $this->em->flush();
 

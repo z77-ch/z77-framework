@@ -15,6 +15,10 @@
  * Each change of a select asks the server for a new preview after a pause — the server keeps the
  * master and throttles; nothing here decides what is stored (Rule 7).
  *
+ * In a folder with several image types step 1 has the select «Bildtyp»: a change fetches the dialog
+ * again for that type — the server draws the frame in the middle, as large as possible, and names
+ * the type everywhere; a refused change puts the select back.
+ *
  * The queue of an upload run: with «Bilder einzeln anpassen» on, every saved picture answers a
  * `dms-adjust` command {id, url}; the ids are collected and the dialog opens ONCE for all of them
  * («1 von 3», «Nächstes Bild»). The Drive's upload window and the media picker load this script for
@@ -292,7 +296,7 @@
         });
         if (window.ResizeObserver) new ResizeObserver(function () { layoutViewer(true); }).observe(viewer);
 
-        /* ── the three selects and the preview ───────────────────────────── */
+        /* ── the selects and the preview ───────────────────────────── */
 
         var format  = form.querySelector('[data-adjust-format]');
         var quality = form.querySelector('[data-adjust-quality]');
@@ -300,6 +304,8 @@
         var qField  = form.querySelector('[data-adjust-quality-field]');
         var qLabel  = form.querySelector('[data-adjust-quality-label]');
         var qDef    = form.querySelector('[data-adjust-quality-default]');
+        var type    = form.querySelector('[data-adjust-type]'); // only with several image types
+        var typeNow = type ? type.value : '';
 
         function resolved() { return format.value || cfg.defaults.format; }
 
@@ -314,7 +320,7 @@
 
         function values() {
             return {
-                id: cfg.id, entity_csrf: csrf,
+                id: cfg.id, entity_csrf: csrf, image_type: type ? type.value : '',
                 crop_x: numbers.x.value, crop_y: numbers.y.value, crop_w: numbers.w.value, crop_h: numbers.h.value,
                 format: format.value, quality: qField.hidden ? '' : quality.value, sharpen: sharpen.value
             };
@@ -371,6 +377,14 @@
         });
         quality.addEventListener('change', later);
         sharpen.addEventListener('change', later);
+        if (type) {
+            type.addEventListener('change', function () {
+                clearTimeout(timer);
+                _Z77.core.fetch.get(cfg.urls.type + encodeURIComponent(type.value)).then(function () {
+                    if (root.isConnected) type.value = typeNow; // refused: this dialog still shows the old type
+                });
+            });
+        }
 
         /* ── the two steps ───────────────────────────────────────────────── */
 
@@ -405,6 +419,7 @@
         if (_Z77.core.dirty && _Z77.core.dirty.settle) _Z77.core.dirty.settle(form);
         syncQuality();
         setStep(cfg.step);
+        if (type && cfg.typeChosen) type.focus({ preventScroll: true }); // the person was on the select
     }
 
     window._Z77 = window._Z77 || {};
