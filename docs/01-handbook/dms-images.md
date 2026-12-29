@@ -1,7 +1,7 @@
 # DMS Images in a Project
 
 **Status:** `[CURRENT]`
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-29
 
 Consumer guide for client projects: how to define **image sizes** for DMS uploads and how to
 **display** DMS-managed images in frontend templates. Framework internals live in
@@ -316,6 +316,45 @@ To render a whole folder as a slider (all images of `front/slider/home/main`), l
 documents via the DMS API in the controller — `DocumentService::create()->listByFolder($id)`, which
 returns them in the editor's order (`sortKey`, arranged by drag & drop in the Drive) — and hand the
 slug paths to the template AS IS (no re-sort by name); the template stays on `mediaUrl`/`mediaImage`.
+
+### `mediaVideo()` — a display video
+
+For a video in a folder with a **video type** (`videoTypesConfig.inc.php`, one finished MP4 per
+configured size). A video in any other folder is a plain file: use `mediaUrl()`.
+
+```php
+<?php if ($v = mediaVideo('front/slider/see.mp4')): ?>
+<video width="<?= e((string) $v['width']) ?>" height="<?= e((string) $v['height']) ?>"
+       <?php if ($v['poster']): ?>poster="<?= e($v['poster']) ?>"<?php endif; ?>
+       <?php if ($v['fit']): ?>style="object-fit: <?= e($v['fit']) ?>"<?php endif; ?>
+       muted autoplay loop playsinline>
+    <?php foreach ($v['sources'] as $s): ?>
+    <source src="<?= e($s['src']) ?>" type="<?= e($s['type']) ?>"<?php if ($s['media']): ?> media="<?= e($s['media']) ?>"<?php endif; ?>>
+    <?php endforeach; ?>
+</video>
+<?php endif; ?>
+```
+
+- Signature: `mediaVideo(string $path): ?array` — `$path` as for `mediaUrl()` (names the original,
+  not a size).
+- Returns `{sources: [{src, type, media, width, height, poster}], poster, width, height, fit}`.
+- **`sources`** — one per configured size, `media` = its condition from the config. Print them in the
+  order given: the browser takes the FIRST that matches, and the size without a condition comes last.
+  Among the others the order of the config counts, so write the narrower screen first.
+- **`width` / `height`** — the configured size (the slot), not the file's; the top-level values are
+  those of the size without a condition. The box itself is your CSS: where the phone's slot has another
+  shape, give the `<video>` that shape in a media query (e.g. `width: 100%; aspect-ratio: 9 / 16`).
+- **`fit`** — `cover`, `contain` or `null`, for `object-fit`. It is the type's, with one exception: when
+  a size has no file, a stored one is handed out for it, and if that one has another shape, `fit` is
+  `cover` — the slot stays filled, the sides are cut. So always print it, also for a type without `fit`.
+- **`poster`** — a `<video>` takes one address: the top-level one. Each source carries the poster of its
+  own file (or `null`); a template that needs the upright one on the phone lays a `<picture>` over
+  the video, built from `sources[].poster`.
+- `muted`, `autoplay`, `loop`, `controls` are the template's.
+- Returns **`null`** when the path names no display video that `/media` hands out (not uploaded, not
+  public, inactive, deleted, a plain video, an image).
+- The browser picks the source once, when the element loads: turning the phone does not swap the file.
+- Values are raw: **`e()`-escape every one.**
 
 ### Do NOT
 

@@ -30,7 +30,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   `store()`); files wait in the chunk staging area and nothing is stored before `apply`. A folder with a video type takes only an MP4
   that passes one of its sizes, on every way in: upload, generated file, move, folder move, restore. Such a document is changed as
   a set; an ordinary overwrite of it is refused. New activity action `document.video-changed`, new field `Document.video`
-  (absent = a plain file). Window, picker and `mediaVideo()` follow. No migration.
+  (absent = a plain file). Window and picker follow. No migration.
+- **module-dms — the template helper `mediaVideo()` (video types, stage 5).** `mediaVideo('front/slider/see.mp4')` returns
+  `{sources, poster, width, height, fit}` for a publicly delivered display video, else null: one source per configured size with its
+  media condition, the size without one last; `fit` for `object-fit`. A size without a file is filled by a stored one, with `fit` `cover`
+  when its shape differs. Template example in `docs/01-handbook/dms-images.md`. New harness `tests/dms-video-delivery.php` (group
+  `dms`). No migration.
 - **module-dms, module-backend — the media picker's upload is equipped like the Drive's (image tool).** Into a folder with an image
   type the picker's upload shows «Bildtyp: …», warns of a smaller picture and refuses a transparent one into a JPG type before
   sending, and offers «Bilder einzeln anpassen»: after the upload «Bild anpassen» opens over the picker for the new pictures in

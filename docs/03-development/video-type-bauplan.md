@@ -2,8 +2,8 @@
 
 **Status:** `[PLAN]` — 2026-12-29, critically reviewed the same day (§19 lists what the review
 changed and why). **Built 2026-12-29:** stage 1 (poster of plain videos), stage 2 (the probe, «As built» in §7),
-stage 3 (config, size check, folder assignment, §14), stage 4 (record, service, staging, gates, «As built» in §8).
-Not built: stages 5 to 7. All questions of §16 are
+stage 3 (config, size check, folder assignment, §14), stage 4 (record, service, staging, gates, «As built» in §8),
+stage 5 (`mediaVideo()`, «As built» in §12). Not built: stages 6 and 7. All questions of §16 are
 answered (owner, 2026-12-29). The owner decisions of 2026-12-29 (§3) are recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-VIDEO-TYPE-001; this plan
 implements them and does not reopen them. §16 holds the questions and their answers; the text above
@@ -532,6 +532,30 @@ them on a real phone and desktop, in Safari, Chrome and Firefox):**
 | `<source media>` inside `<video>` picks the file | It was in HTML, was removed, came back in 2023; Safari kept it throughout, Firefox and Chrome have it again since their versions of about 120 (end of 2023). It is read ONCE, when the element loads: turning the phone does not swap the file. A browser without it takes the FIRST source | High for current browsers; not measured here | A small script sets `src` from `matchMedia` before the load — own origin, no data as HTML (Rule 7) |
 | `object-fit` on the `<video>` also places the poster | Chrome and Firefox treat the poster as the video's picture; Safari did so in what the reviewer has seen, without a version at hand | Medium | The template lays the poster as a `<picture>` over the video (already described above) |
 
+**As built (stage 5, 2026-12-29)** — where the code decides more than the text above, or differently:
+
+- **The fallback rule is `VideoSize::standIn($files)`**, pure (dimensions in, key out): the window of stage 6
+  asks it which file will stand in. «Same aspect» goes by the FILE's dimensions, since a `cover` or
+  `contain` file may have any. Of several files of the nearest aspect: the smallest that covers the size,
+  else the largest.
+- **`fit` becomes `cover`** when a stand-in has another shape than its slot, for a `contain` type too; also
+  when a type without `fit` changed a size's shape after the upload. There is one `fit` per video, so in
+  a `contain` type a missing size also lets the video's own files be cut (open for the owner, §16 Q4 did not
+  name `contain`).
+- **Merging goes into the base only:** a source just before the base that plays the base's file is
+  dropped. Two neighbours with conditions and the same file both stay — the browser does the same with them,
+  and each keeps its slot size.
+- Each source also names its `type` (`video/mp4`). A file whose size left the config is no candidate,
+  the leading one excepted.
+- **The stored type is looked up in the partition the document lies in now:** after a move into another
+  partition without a type of that name the leading file goes out alone.
+- **Checked over HTTP through the front controller** (`dms-video-delivery` G): `Range` (`bytes=0-1`, open end, 416),
+  `If-Range`, `HEAD`, `video/mp4`, inline, `nosniff`, for the leading file and for a size file; the static copy
+  after the first hit; 404 for a video that is not public. Not checked: `Range` on the static copy — the web server's.
+- **The two browser claims of the table are NOT verified.** They stay on the owner's manual list, with the way out named there.
+- `accept` `video` / `file` was never part of this stage: it is stage 6 (§14).
+- The handbook section stands in [`dms-images.md`](../01-handbook/dms-images.md); stage 7 writes the full page on videos.
+
 A framework content block (`media-video`), alt text and caption for videos: §18.
 
 ## 13. Legacy — what stays exactly as it is
@@ -560,7 +584,7 @@ editing that file would collide. `upload.js` is a kernel file: name the harnesse
 | **2** | `Mp4Probe`, `VideoInfo`, limits, codec verdict | new files under `Videos/` only | Q2 | new `dms-mp4-probe` (boxes written by the test: `moov` first and last, 64-bit lengths, a sparse file above 4 GB, a length below the header, a length past the parent, rotation, pixel aspect, no enabled flag, HEVC, High 10, two tracks, `cmov`, `encv`, fragmented, truncated, box bombs; plus a few small real files) | — |
 | **3** (built 2026-12-29) | `videoTypesConfig`, registry, `VideoSize::judge()`, `setProfile()` accepting and refusing, `effectiveProfile()` and `needsImageRecompute()` in a video slot. **No screen changes** — the folder dialog is stage 6, behind its board | new files under `Videos/`; `SaveService`: `resolveProfile()`, `effectiveProfile()`; `FolderService::setProfile()`; `DocumentService::needsImageRecompute()` | Q1, Q3 | new `dms-video-types` A–C (parse, throws, name clash, the three `fit` rules at their limits, inheritance, refusal on a folder with content); `dms-image-types` unchanged | — |
 | **4** (built 2026-12-29) | `Document.video`, `VideoSet`, `VideoTypeService`, `chunk-stage` / `frame` / `withStaged`, the gates on the byte paths, move, marks, activity, `mimeForExt()`, static copies at `apply`; the refusal of a new video in an image-type folder (Q3 c); the three ways past `setProfile()` (§8) | `Entities/Document`, `Videos/`, `Services/VideoTypeService`, `ChunkedUploadService`, `SaveService` (the gate), `DocumentService` (`move()`, `mimeForExt()`) | 1, 2, 3 | `dms-video-types` D–J (add / replace a size, the leading one too; remove; overwrite; stale edit; move; every refusal of §8's re-check list; editor without right; foreign upload id); `dms-chunked-upload`, `dms-media-invalidate`, `dms-activity`, `dms-image-types`, `dms-zip-bundle` | — (no screen yet) |
-| **5** | `mediaVideo()`, fallback | new `Videos/MediaVideo`, `helpers.php` | 4 (the row shape of §6; can start against fixture documents) | new `dms-video-delivery` | A test page: phone, desktop, high density; one size missing; the two browser facts of §12 |
+| **5** (built 2026-12-29) | `mediaVideo()`, fallback | new `Videos/MediaVideo`, `VideoSize::standIn()`, `helpers.php` | 4 (the row shape of §6; can start against fixture documents) | new `dms-video-delivery` | A test page: phone, desktop, high density; one size missing; the two browser facts of §12 |
 | **6** | Window, Drive (upload window, list, details, folder dialog), picker (`accept` `video` / `file`, `pickChunk*`, upload into a slot), `ContentDocuments`, `chunk-upload.js`, kernel `upload.js` (the `always` mark), role lines, help | `Ui/*`, templates, `res/assets/js/documents/*`, `Content/ContentDocuments`, kernel `upload.js`, `module-backend` `backendConfig` | 4, boards, Q5–Q9 | new `dms-video-assign`; `upload-component`, `dms-media-picker`, `content-media-blocks`, `content-media-editor`, `dms-image-adjust`, `js-min-markers` | The whole flow with real files, as admin and as editor; close the window half-way; cut the connection during one file |
 | **7** | Handbook `dms-videos.md`, topic doc (rules, known issues), CHANGELOG, group `dms` once; first project switches | docs | 5, 6 | group `dms` | The project's slider live |
 

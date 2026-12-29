@@ -137,11 +137,39 @@ final class VideoSize
     }
 
     /** `abs((W/H) / (w/h) − 1) ≤ 1 %`, in integers: a file exactly at the limit passes. */
-    private function hasAspectOf(int $width, int $height): bool
+    public function hasAspectOf(int $width, int $height): bool
     {
         $file = $width * $this->height;
         $size = $this->width * $height;
 
         return abs($file - $size) * 100 <= $size * self::ASPECT_TOLERANCE_PERCENT;
+    }
+
+    /**
+     * Which file plays in this size when it has none of its own: one of the size's aspect, else those of
+     * the nearest aspect; among them the smallest that covers the size, else the largest
+     * (video-type-bauplan §12). The page fills the slot with a file of another shape.
+     *
+     * @param array<string, array{w: int, h: int}> $files key => dimensions, all above 0
+     * @return string|null the key; null only without a file
+     */
+    public function standIn(array $files): ?string
+    {
+        $aspect  = $this->width / $this->height;
+        $far     = static fn(array $file): float => abs(log($file['w'] / $file['h'] / $aspect));
+        $choices = array_filter($files, fn(array $file): bool => $this->hasAspectOf($file['w'], $file['h']));
+        if ($choices === [] && $files !== []) {
+            $nearest = min(array_map($far, $files));
+            $choices = array_filter($files, static fn(array $file): bool => $far($file) - $nearest < 1e-9);
+        }
+
+        $covers = fn(array $file): bool => $file['w'] >= $this->width && $file['h'] >= $this->height;
+        $large  = array_filter($choices, $covers);
+        $pixels = static fn(array $a, array $b): int => $a['w'] * $a['h'] <=> $b['w'] * $b['h'];
+        uasort($choices, $pixels);
+        uasort($large, $pixels);
+        $key = $large !== [] ? array_key_first($large) : array_key_last($choices);
+
+        return $key === null ? null : (string) $key;
     }
 }
