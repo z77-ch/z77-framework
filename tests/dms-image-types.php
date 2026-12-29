@@ -644,7 +644,7 @@ try {
 } catch (\RuntimeException $e) {
     $gifRefusal = $e->getMessage();
 }
-check('G. a GIF in the type folder: refused, the list named, nothing stored', $gifRefusal === 'Dieser Ordner nimmt: Kachel (Bild)' && $count() === $before, $gifRefusal);
+check('G. a GIF in the type folder: refused, the list named, nothing stored', $gifRefusal === 'Dieser Ordner nimmt: Kachel' && $count() === $before, $gifRefusal);
 $plain = $docs->saveGenerated(TestJpeg::quadrants(600, 400), $req('original.jpg', 'image/jpeg', 3, ['showOriginal' => true]));
 check('G. «Originalbild unverändert ausliefern» is ignored in a type folder', !$plain->showOriginal() && isset($plain->getVariants()['t600']));
 $legacyPlain = $docs->saveGenerated(TestJpeg::quadrants(600, 400), $req('original.jpg', 'image/jpeg', 5, ['showOriginal' => true]));

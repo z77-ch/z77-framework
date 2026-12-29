@@ -2,6 +2,8 @@
 
 namespace Z77\Module\Dms\Videos;
 
+use Z77\Module\Dms\Images\ImageProfile;
+
 /**
  * A video type (DMS-VIDEO-TYPE-001, video-type-bauplan §5): the sizes a display video of a folder
  * has, each delivered as one finished MP4 — the server converts nothing. Immutable value object
@@ -15,6 +17,9 @@ final class VideoType
 
     private const KEY_FIT = 'fit';
 
+    /** What a person reads instead of the name; a string, an array is a size of that name. */
+    private const KEY_LABEL = 'label';
+
     /**
      * @param array<string, VideoSize> $sizes size name => size, in the order of the config; exactly
      *                                        one without `media` (the base)
@@ -23,7 +28,11 @@ final class VideoType
         public readonly string $name,
         public readonly array $sizes,
         public readonly ?string $fit = null,
+        private readonly ?string $label = null,
     ) {
+        if ($label !== null && trim($label) === '') {
+            throw new \InvalidArgumentException("VideoType '{$name}': 'label' must not be empty.");
+        }
         // One plain word: it stands in the document's record and is posted by the window.
         if (preg_match('/^[a-z0-9_-]+$/iD', $name) !== 1) {
             throw new \InvalidArgumentException("VideoType '{$name}': a type name takes letters, digits, '_' and '-' only.");
@@ -55,7 +64,7 @@ final class VideoType
     /**
      * Build a type from its config block, e.g.
      * `fromConfig('slider', ['fit' => 'cover', 'mobile' => ['w' => 720, 'h' => 1280, 'media' => '(max-width: 768px)'], 'desktop' => ['w' => 1920, 'h' => 800]])`.
-     * Every key but `fit` is a size; null reads as «not set». Anything else throws.
+     * Every key but `fit` and `label` is a size; null reads as «not set». Anything else throws.
      */
     public static function fromConfig(string $name, array $cfg): self
     {
@@ -65,10 +74,16 @@ final class VideoType
             throw new \InvalidArgumentException("VideoType '{$name}': 'fit' must be 'cover' or 'contain', got " . var_export($fit, true) . '.');
         }
 
+        $label = null;
+        if (is_string($cfg[self::KEY_LABEL] ?? null)) {
+            $label = $cfg[self::KEY_LABEL];
+            unset($cfg[self::KEY_LABEL]);
+        }
+
         $sizes = [];
         foreach ($cfg as $key => $sizeCfg) {
             if (!is_array($sizeCfg)) {
-                throw new \InvalidArgumentException("VideoType '{$name}': unknown key '{$key}' — beside 'fit' every key is a size with a config array.");
+                throw new \InvalidArgumentException("VideoType '{$name}': unknown key '{$key}' — beside 'fit' and 'label' every key is a size with a config array.");
             }
             try {
                 $sizes[(string) $key] = VideoSize::fromConfig((string) $key, $sizeCfg, $fit);
@@ -77,7 +92,13 @@ final class VideoType
             }
         }
 
-        return new self($name, $sizes, $fit);
+        return new self($name, $sizes, $fit, $label);
+    }
+
+    /** What a person reads: the config's `label`, else the name as words. */
+    public function label(): string
+    {
+        return $this->label ?? ImageProfile::labelOf($this->name);
     }
 
     /**

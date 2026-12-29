@@ -13,7 +13,6 @@ use Z77\Module\Dms\Images\ImageChoice;
 use Z77\Module\Dms\Images\ImageOutputSettings;
 use Z77\Module\Dms\Images\ImageProfile;
 use Z77\Module\Dms\Images\ImageTypeRenderer;
-use Z77\Module\Dms\Images\VariantSpec;
 use Z77\Module\Dms\ValueObjects\ActivityEvent;
 use Z77\Shared\Throttle\FileThrottle;
 
@@ -432,14 +431,9 @@ final class ImageAdjustService
     /** The type's largest size: what the comparison shows at 100 %. @return array{w: int, h: ?int} */
     private function targetSize(ImageProfile $type): array
     {
-        $largest = null;
-        foreach ($type->variants as $spec) {
-            if ($largest === null || $spec->width > $largest->width) {
-                $largest = $spec;
-            }
-        }
+        $largest = $type->largest();
 
-        return $largest instanceof VariantSpec ? ['w' => $largest->width, 'h' => $largest->height] : ['w' => 0, 'h' => null];
+        return $largest !== null ? ['w' => $largest->width, 'h' => $largest->height] : ['w' => 0, 'h' => null];
     }
 
     /** @return array{path: string, orientation: int, width: int, height: int} @throws ImageAdjustRefused */

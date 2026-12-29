@@ -339,7 +339,11 @@ final class SaveService
         $doc->setShowOriginal($showOriginal);
         $doc->setProfile($profile?->name); // the RESOLVED profile (auto or explicit)
         $doc->setRetentionUntil($req->retentionUntil);
-        $doc->setMeta($req->meta);
+        $doc->setMeta($req->copyOf === null ? $req->meta : ['copiedFrom' => (int) $req->copyOf->getId()] + $req->meta);
+        if ($req->copyOf !== null) {
+            $doc->setAlt($req->copyOf->getAltMap());
+            $doc->setCaption($req->copyOf->getCaptionMap());
+        }
         $doc->setOwnerId($req->ownerId ?? $req->createdBy);
         $doc->setActive($req->active);
         $doc->setSortKey($this->em->getRepository(Document::class)->nextSortKey($req->folderId)); // manual order: append
@@ -388,7 +392,11 @@ final class SaveService
             $this->addPoster($doc, $kind, $req, $profile, $showOriginal);
         }
 
-        ActivityLog::document(ActivityEvent::DOCUMENT_UPLOADED, $id, $req->folderId);
+        if ($req->copyOf !== null) {
+            ActivityLog::document(ActivityEvent::DOCUMENT_COPIED, $id, $req->folderId, sourceDocumentId: (int) $req->copyOf->getId());
+        } else {
+            ActivityLog::document(ActivityEvent::DOCUMENT_UPLOADED, $id, $req->folderId);
+        }
 
         return $doc;
     }
@@ -1588,7 +1596,7 @@ final class SaveService
                 if (!$adjustEach) {
                     throw new \RuntimeException(sprintf(
                         'Bild mit Transparenz: der Bildtyp «%s» speichert JPG ohne Transparenz. Ausweg: «Bilder einzeln anpassen» und PNG oder WebP wählen.',
-                        $type->name,
+                        $type->label(),
                     ));
                 }
                 $compute = false; // stored with original and previews; the adjustment opens at once (stage 5)

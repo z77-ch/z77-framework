@@ -241,6 +241,7 @@ return [
                 'actions' => [
                     'pickAction'          => AuthRole::EDITOR,
                     'pickUploadAction'    => AuthRole::EDITOR,
+                    'pickCopyAction'      => AuthRole::EDITOR,
                     'adjustAction'        => AuthRole::EDITOR,
                     'adjustApplyAction'   => AuthRole::EDITOR,
                     'adjustPreviewAction' => AuthRole::EDITOR,

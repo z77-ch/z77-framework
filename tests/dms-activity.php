@@ -293,7 +293,7 @@ check('a document event outside a move has no source', $e[1]->fromFolderId === n
 check('a folder event', $e[2]->action === 'folder.moved' && $e[2]->documentId === null && $e[2]->folderId === 44 && $e[2]->parentFolderId === 55 && $e[2]->fromFolderId === 66, json_encode($e[2]));
 check('one instance per process', ActivityMemoHook::$built === 1, (string) ActivityMemoHook::$built);
 $fields = array_map(static fn (ReflectionProperty $p): string => $p->getName() . ':' . $p->getType(), (new ReflectionClass(ActivityEvent::class))->getProperties());
-check('the event holds ids, the action and the actor, nothing else', $fields === ['action:string', 'documentId:?int', 'folderId:?int', 'fromFolderId:?int', 'parentFolderId:?int', 'actorKey:string'], implode(',', $fields));
+check('the event holds ids, the action and the actor, nothing else', $fields === ['action:string', 'documentId:?int', 'folderId:?int', 'fromFolderId:?int', 'parentFolderId:?int', 'actorKey:string', 'sourceDocumentId:?int'], implode(',', $fields));
 
 $before = strlen($logged());
 ActivityLog::useHook('ActivityThrowingHook', $actor);
@@ -603,7 +603,7 @@ check('… a folder without a list: no line, no switch, the original offered', p
     && preg_match('/data-dms-upload-adjust hidden>/', $html) === 1 && preg_match('/data-dms-upload-original>/', $html) === 1);
 
 $body = $words($upload($chef, 'notiz.txt', 'eine notiz', $kachel)[2]);
-check('a text into it: refused with the sentence of the list, nothing reported', str_contains($body, 'Dieser Ordner nimmt: Hoch, Quer (Bild) und Film (MP4)') && $take() === [], $body);
+check('a text into it: refused with the sentence of the list, nothing reported', str_contains($body, 'Dieser Ordner nimmt: Hoch, Quer, Film') && $take() === [], $body);
 $picture = $uploadedId($upload($chef, 'hof.jpg', TestJpeg::quadrants(120, 160), $kachel));
 check('a picture goes', $picture > 0 && count($take()) === 1);
 

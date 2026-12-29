@@ -84,18 +84,45 @@ final class FolderTypeList
         return $this->takesName($fileName) && (self::isVideoName($fileName) || ImageTypeRenderer::isEligibleMime($mime));
     }
 
-    /** The types as a person reads them: «Kachel-hoch, Kachel-quer (Bild) und Kachel-video (MP4)». */
+    /**
+     * Whether the original can become a picture of this folder (the picker's source list and the
+     * copy ask the same): large enough for one of the image types, and not transparent where that
+     * type writes JPG. `$transparent` null = not known, the save path decides.
+     */
+    public function fitsSource(int $width, int $height, ?bool $transparent): bool
+    {
+        foreach ($this->imageTypes as $type) {
+            if (($transparent !== true || $type->format !== 'jpg') && $type->fits($width, $height)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The types as a person reads them: «Kachel hoch, Kachel quer (Bild) und Kachel Video (MP4)». */
     public function label(): string
     {
-        $names = static fn (array $types, string $kind): ?string => $types === [] ? null : implode(', ', array_map(ucfirst(...), array_map(strval(...), array_keys($types)))) . " ({$kind})";
+        $names = static fn (array $types, string $kind): ?string => $types === [] ? null : self::labels($types) . " ({$kind})";
 
         return implode(' und ', array_filter([$names($this->imageTypes, 'Bild'), $names($this->videoTypes, 'MP4')]));
     }
 
-    /** What the folder answers to a file its list does not take; `$reason` = why this one. */
+    /**
+     * What the folder answers to a file its list does not take: «Dieser Ordner nimmt: Kachel hoch,
+     * Kachel Video»; `$reason` = why this one.
+     */
     public function refusal(string $reason = ''): string
     {
-        return "Dieser Ordner nimmt: {$this->label()}" . ($reason !== '' ? ". {$reason}" : '');
+        $takes = 'Dieser Ordner nimmt: ' . self::labels([...array_values($this->imageTypes), ...array_values($this->videoTypes)]);
+
+        return $reason === '' ? $takes : "{$takes}. {$reason}";
+    }
+
+    /** @param array<ImageProfile|VideoType> $types */
+    private static function labels(array $types): string
+    {
+        return implode(', ', array_map(static fn (ImageProfile|VideoType $type): string => $type->label(), $types));
     }
 
     /** Why a film fits no size of any type of the list. */
@@ -107,8 +134,8 @@ final class FolderTypeList
         $reasons = array_map(static fn (VideoType $type): string => $type->reasons($info), $this->videoTypes);
 
         return count($reasons) === 1 ? reset($reasons) : implode(' ', array_map(
-            static fn (string $name, string $reason): string => ucfirst($name) . " – {$reason}",
-            array_map(strval(...), array_keys($reasons)),
+            static fn (VideoType $type, string $reason): string => $type->label() . " – {$reason}",
+            $this->videoTypes,
             $reasons,
         ));
     }

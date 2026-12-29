@@ -15,12 +15,15 @@ namespace Z77\Module\Dms\ValueObjects;
  *   fromFolderId   a move only: the document's source folder, or the folder's former parent
  *   parentFolderId a folder action: the folder's parent, after the action (a delete: the one it
  *                  had); null for a document action
+ *   sourceDocumentId a copy only: the document whose original was copied
  *   actorKey       `realm:id` as {@see \Z77\Module\Dms\Services\ZipBundleService::ownerKey()};
  *                  '' without a session: a job, an import, a call from code
  */
 final class ActivityEvent
 {
     public const DOCUMENT_UPLOADED    = 'document.uploaded';
+    /** A picture taken over from another folder into this one; never also `uploaded`. */
+    public const DOCUMENT_COPIED      = 'document.copied';
     public const DOCUMENT_OVERWRITTEN = 'document.overwritten';
     public const DOCUMENT_GENERATED   = 'document.generated';
     public const DOCUMENT_DOWNLOADED  = 'document.downloaded';
@@ -48,5 +51,6 @@ final class ActivityEvent
         public readonly ?int $fromFolderId,
         public readonly ?int $parentFolderId,
         public readonly string $actorKey,
+        public readonly ?int $sourceDocumentId = null,
     ) {}
 }

@@ -143,7 +143,8 @@ trait ImageAdjustTrait
         // Only the dialog closes (a popup over the picker window): the picker stays for the choice.
         return $this->fetch()
             ->addCommand('refresh-region', ['name' => $region])
-            ->addCommand('close-modal');
+            ->addCommand('close-modal')
+            ->addCommand('dms-adjusted', ['region' => $region, 'id' => $id]);
     }
 
     /**
@@ -280,6 +281,7 @@ trait ImageAdjustTrait
                 'typeChosen' => $typeName !== null,
                 'typeUrl'    => $url . $pos . '&type=',
                 'region'     => $region,
+                'notice'     => $region !== null ? MediaField::copyNotice($doc) : null,
                 'stageUrl'   => $this->groupBase() . '/drive/adjust-stage?id=' . $id,
                 'applyUrl'   => $this->groupBase() . '/drive/adjust-apply',
                 'previewUrl' => $this->groupBase() . '/drive/adjust-preview',
@@ -387,7 +389,7 @@ trait ImageAdjustTrait
 
     private function imageTypeName(ImageProfile $type): string
     {
-        return mb_strtoupper(mb_substr($type->name, 0, 1)) . mb_substr($type->name, 1);
+        return $type->label();
     }
 
     /** The same for a video type: «Slider · 1920 × 800, 768 × 1024 · MP4», every size in the order of the config. */

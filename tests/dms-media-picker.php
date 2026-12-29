@@ -35,6 +35,15 @@
  *       «Übernehmen» refreshes the grid and closes only the dialog (the Drive's panes without
  *       it); an editor reaches the dialog for his own upload, not the Drive.
  *
+ *   (J) the picker of ONE folder (`slot`, DMS-FOLDER-KEY-001): the tabs, the type lines and labels,
+ *       the element the field holds marked, a folder without a list refused loudly, an unreadable one
+ *       like an unknown one; «Aus dem Drive» offers what fits and names nothing the session may not
+ *       read — no file, folder or number; «Übernehmen» copies (rights and fit asked again, once per
+ *       original, texts carried, the source untouched) and opens «Bild anpassen»; the upload's target
+ *       is the slot whatever the request names; the choice is judged by the slot;
+ *   (K) the services behind it: `MediaField::refusal()` for a host's save, `copyFrom()` with its
+ *       names, its record, its activity event, a sealed source, a JPG folder.
+ *
  * Run: php tests/dms-media-picker.php
  */
 
@@ -125,16 +134,29 @@ file_put_contents($site . '/config/fileFinder.inc.php', str_replace(
     $finder
 ));
 // The installer publishes the DMS assets into public/assets/dms; the «Bild anpassen» script is the
-// one this harness loads (section I: the upload window and the dialog's `load-script`).
+// one this harness loads (section I: the upload window and the dialog's `load-script`), beside `media-pick` (J).
 mkdir($site . '/public/assets/dms/js/documents', 0777, true);
-foreach (['image-adjust.js', 'image-adjust.min.js'] as $asset) {
+foreach (['image-adjust.js', 'image-adjust.min.js', 'media-pick.js', 'media-pick.min.js'] as $asset) {
     copy($repo . '/packages/module-dms/res/assets/js/documents/' . $asset, $site . '/public/assets/dms/js/documents/' . $asset);
 }
-// One image type in the partition «Andere» (slug `andere`): JPG 3:2, largest 600 × 400.
+// One image type in the partition «Andere» (slug `andere`): JPG 3:2, largest 600 × 400 — given to its
+// folder «Kacheln» by the config. The partition «Elemente» (sections J, K): a slot with two image types
+// and a video type, one with a JPG type alone.
 mkdir($site . '/project-override/src/App/Config', 0777, true);
 file_put_contents($site . '/project-override/src/App/Config/imageProfilesConfig.inc.php', "<?php\nreturn " . var_export(['andere' => [
     'kachel' => ['format' => 'jpg', 't300' => ['w' => 300, 'h' => 200], 't600' => ['w' => 600, 'h' => 400]],
+], 'elemente' => [
+    'tile-hoch' => ['format' => 'webp', 't200' => ['w' => 200, 'h' => 300]],
+    'tile-quer' => ['label' => 'Breite Kachel', 'format' => 'webp', 't150' => ['w' => 150, 'h' => 100], 't300' => ['w' => 300, 'h' => 200]],
+    'nur-jpg'   => ['format' => 'jpg', 't300' => ['w' => 300, 'h' => 200]],
 ]], true) . ";\n");
+file_put_contents($site . '/project-override/src/App/Config/videoTypesConfig.inc.php', "<?php\nreturn " . var_export(['elemente' => [
+    'tile-video' => ['label' => 'Kachel Video', 'fit' => 'cover', 'klein' => ['w' => 550, 'h' => 800], 'gross' => ['w' => 1100, 'h' => 1600, 'media' => '(min-width: 800px)']],
+]], true) . ";\n");
+file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export([
+    'andere'   => ['kacheln' => ['kachel']],
+    'elemente' => ['*/kachel' => ['tile-hoch', 'tile-quer', 'tile-video'], '*/jpg' => ['nur-jpg']],
+], true) . ";\n");
 $modules = (string) file_get_contents($site . '/config/moduleManager.inc.php');
 file_put_contents($site . '/config/moduleManager.inc.php', (string) preg_replace("/('backend' =>\s*array \(\s*\),)/", "$1\n    'dms' => array (),", $modules));
 
@@ -166,6 +188,25 @@ $seed(17, 8, 'kammerbild', 'png', 'image/png', 'image', $png, ['deleted_at' => '
 for ($i = 100; $i < 160; $i++) { // more than a page (folder Viele), every tenth «sommer»
     $seed($i, 7, 'foto-' . $i . ($i % 10 === 0 ? '-sommer' : ''), 'png', 'image/png', 'image', $png);
 }
+// Sources of «Aus dem Drive» (section J): 320 × 210 fits «Breite Kachel», 210 × 320 «Tile hoch».
+$source = static function (int $id, int $folder, string $slug, int $w, int $h, array $extra = []) use ($seed): void {
+    $seed($id, $folder, $slug, 'png', 'image/png', 'image', TestPng::bytes($w, $h), $extra + ['width' => $w, 'height' => $h, 'transparent' => false]);
+};
+$source(200, 3, 'scheune', 320, 210, ['alt' => ['de' => 'Eine Scheune'], 'caption' => ['de' => 'Die Scheune im Herbst']]);
+$source(201, 3, 'turm', 210, 320);
+$source(202, 5, 'geheim-gross', 321, 210);
+$source(203, 4, 'schuppen', 322, 210);                                       // protected, readable
+$source(204, 30, 'tresorbild', 323, 210);                                    // below a sealed folder
+$source(205, 3, 'inaktiv-gross', 324, 210, ['active' => false]);
+$source(206, 3, 'glas', 325, 210, ['transparent' => true]);                  // recorded as transparent
+$source(207, 3, 'geloescht-gross', 326, 210, ['deleted_at' => '2026-11-03T10:00:00+00:00']);
+$source(208, 31, 'im-inaktiven', 327, 210);                                  // below an inactive folder
+$source(209, 8, 'kammer-gross', 328, 210);                                   // leo reads Kammer, not Geheim above it
+$source(210, 3, 'knapp', 299, 199);                                          // one pixel too small for either type
+$source(211, 24, 'nachbar', 330, 210, ['profile' => 'tile-quer']);           // an element of another slot
+$source(212, 21, 'altes-element', 331, 210, ['profile' => 'tile-quer']);     // elements of the slot itself
+$source(213, 21, 'ohne-typ', 332, 210);
+$seed(214, 3, 'hausplan', 'gif', 'image/gif', 'image', "GIF89a\x40\x06\x40\x06\x00\x00\x00;", ['width' => 1600, 'height' => 1600]);
 mkdir($site . '/data/documents', 0777, true);
 file_put_contents($site . '/data/documents/documents.json', json_encode($rows, JSON_PRETTY_PRINT));
 $folder = static fn (int $id, ?int $parent, string $name, ?string $mode = null, array $extra = []): array => $extra + ['id' => $id, 'name' => $name, 'active' => true, 'slug' => strtolower($name), 'delivery_mode' => $mode, 'sort_key' => $id, 'parent_id' => $parent];
@@ -178,7 +219,17 @@ file_put_contents($site . '/data/documents/folders.json', json_encode([
     $folder(6, 1, 'Andere', 'public'),
     $folder(7, 2, 'Viele'),
     $folder(8, 5, 'Kammer'),
-    $folder(9, 6, 'Kacheln', null, ['profile' => 'kachel']),
+    $folder(9, 6, 'Kacheln'),
+    $folder(20, 1, 'Elemente', 'public'),
+    $folder(29, 20, 'Haus'),
+    $folder(21, 29, 'Kachel'),
+    $folder(22, 29, 'Kachel-2'),
+    $folder(23, 29, 'Jpg'),
+    $folder(28, 20, 'Hof'),
+    $folder(24, 28, 'Kachel'),
+    $folder(25, 28, 'Jpg', 'protected'),
+    $folder(30, 2, 'Tresor', 'sealed'),
+    $folder(31, 2, 'Still', null, ['active' => false]),
 ], JSON_PRETTY_PRINT));
 $ace = static fn (int $id, int $folderId, string $user, string $rights): array => ['id' => $id, 'resource_type' => 'folder', 'resource_id' => $folderId, 'subject_type' => 'user', 'subject_id' => $user, 'rights' => $rights];
 file_put_contents($site . '/data/documents/access_control.json', json_encode([
@@ -187,6 +238,9 @@ file_put_contents($site . '/data/documents/access_control.json', json_encode([
     $ace(3, 2, '8', 'read'),
     $ace(4, 8, '8', 'manage'),
     $ace(5, 9, '6', 'write'),
+    $ace(6, 20, '7', 'write'),
+    $ace(7, 21, '6', 'write'),  // eddi: the slot alone, nothing above it
+    $ace(8, 20, '8', 'read'),
 ], JSON_PRETTY_PRINT));
 $storeDocs    = static fn (): array => json_decode((string) file_get_contents($site . '/data/documents/documents.json'), true) ?: [];
 $storeFolders = static fn (): array => json_decode((string) file_get_contents($site . '/data/documents/folders.json'), true) ?: [];
@@ -338,10 +392,11 @@ check('… and the search does not betray it', !str_contains($html, 'kammerbild'
 check('… the super user sees and finds the whole path', str_contains($html, 'Geheim › Kammer'));
 
 // The target folder of the dialogs: the tree picker with exactly the folders offered before.
+// Without the folders of «Elemente» and the two of section J (ids from 20).
 $options = static function (string $html): array {
     preg_match('#<select class="be-tree-picker__select" name="folder_id".*?</select>#s', $html, $m);
     preg_match_all('#<option value="(\d*)"( selected)?>([^<]*)<#', $m[0] ?? '', $o, PREG_SET_ORDER);
-    return array_column(array_map(static fn (array $r): array => [$r[1], $r[3] . ($r[2] !== '' ? '*' : '')], $o), 1, 0);
+    return array_filter(array_column(array_map(static fn (array $r): array => [$r[1], $r[3] . ($r[2] !== '' ? '*' : '')], $o), 1, 0), static fn (int|string $id): bool => (int) $id < 20, ARRAY_FILTER_USE_KEY);
 };
 $dialog = static fn (Closure $who, string $t, string $action): string => $who('/backend/documents/drive/' . $action, null, $fetchHeaders($t))[1];
 $got = $options($dialog($erna, $token, 'move?id=10'));
@@ -453,15 +508,15 @@ $adjustDialog = static fn (Closure $who, string $t, string $query): array => $wh
 check('the dialog for the queue: «Bild anpassen», the region in its form', $s === 200 && str_contains($html, 'data-dms-adjust') && str_contains($html, '<input type="hidden" name="region" value="dms-pick-fld2-list">'), "{$s} " . substr($html, 0, 300));
 [, $bad] = $adjustDialog($erna, $token, 'ids=' . $kid . '&region=' . rawurlencode('x"] body [y'));
 check('… a region that is no plain name is dropped', str_contains($bad, 'data-dms-adjust') && !str_contains($bad, 'name="region"'));
-$apply = static function (Closure $who, string $t, string $html, int $id, ?string $region) use ($fetchHeaders, $json): array {
+$apply = static function (Closure $who, string $t, string $html, int $id, ?string $region, array $crop = []) use ($fetchHeaders, $json): array {
     preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $ec);
     preg_match('/name="seen_at" value="([^"]*)"/', $html, $sa);
-    $body = ['id' => $id, 'entity_csrf' => $ec[1] ?? '', 'seen_at' => html_entity_decode($sa[1] ?? '', ENT_QUOTES), 'ids' => (string) $id,
+    $body = $crop + ['id' => $id, 'entity_csrf' => $ec[1] ?? '', 'seen_at' => html_entity_decode($sa[1] ?? '', ENT_QUOTES), 'ids' => (string) $id,
         'crop_x' => '', 'crop_y' => '', 'crop_w' => '', 'crop_h' => '', 'format' => '', 'quality' => '', 'sharpen' => ''] + ($region !== null ? ['region' => $region] : []);
     return $json($who('/backend/documents/drive/adjust-apply', (string) json_encode($body), array_merge($fetchHeaders($t), ['Content-Type: application/json'])));
 };
 $env = $apply($erna, $token, $html, $kid, 'dms-pick-fld2-list');
-check('«Übernehmen» from the picker: the grid reloads, only the dialog closes — no Drive panes', array_column($env['commands'] ?? [], 'action') === ['refresh-region', 'close-modal']
+check('«Übernehmen» from the picker: the grid reloads, only the dialog closes — no Drive panes', array_column($env['commands'] ?? [], 'action') === ['refresh-region', 'close-modal', 'dms-adjusted']
     && ($env['commands'][0]['name'] ?? '') === 'dms-pick-fld2-list', json_encode($env));
 [, $html] = $adjustDialog($erna, $token, 'ids=' . $kid2);
 $env = $apply($erna, $token, $html, $kid2, null);
@@ -478,6 +533,126 @@ check('… and reaches the dialog for it (EDITOR on the adjust actions, `manage`
 check('… not for erna\'s picture (no manage): nothing to adjust', !str_contains($html, 'data-dms-adjust'), "{$s} " . substr($html, 0, 300));
 [$s, $html] = $eddi('/backend/documents/drive/list', null, $fetchHeaders($eddiToken));
 check('… the Drive itself stays closed to him', !str_contains($html, 'data-drive-scope'), "{$s} " . substr($html, 0, 200));
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "(J) the picker of one folder\n";
+$slot  = ['target' => 'tile', 'slot' => '21', 'label' => 'Kachel', 'public' => '1'];
+$tile  = static fn (string $html, int $id): string => preg_match('#<div class="dms-pick__item" data-dms-pick-tile="dms-pick-tile-zoom-' . $id . '">.*?</div>\s*</div>#s', $html, $m) === 1 ? $m[0] : '';
+$drive = static fn (Closure $who, string $t, array $q = []): string => $pick($who, $t, $q + $slot + ['view' => 'drive'])[1];
+$copy  = static fn (Closure $who, string $t, int $doc, array $q = []): array => $json($who('/backend/documents/drive/pick-copy', $q + $slot + ['doc' => (string) $doc], $fetchHeaders($t)));
+$rowOf = static fn (int $id): array => array_values(array_filter($storeDocs(), static fn (array $r): bool => (int) $r['id'] === $id))[0] ?? [];
+$actions = static fn (array $env): array => array_column($env['commands'] ?? [], 'action');
+
+[$s, $html] = $pick($erna, $token, $slot + ['value' => '212', 'root' => 'web', 'accept' => 'bogus', 'folder' => '3']);
+check('the window: named after the field, mask and entity as without a slot', $s === 200 && str_contains($html, 'data-window="dms-pick"')
+    && str_contains($html, 'data-window-entity="media-field:tile"') && str_contains($html, 'data-window-title="Kachel auswählen"'), "{$s} " . substr($html, 0, 400));
+check('… no tree; the path leads to the folder, with its delivery', !str_contains($html, 'dms-pick__tree') && str_contains($html, '<span class="dms-pick__up">Elemente › Haus › </span><strong>Kachel</strong>') && str_contains($html, '>öffentlich<'));
+check('… two tabs, «In diesem Ordner» first and active', preg_match('#<nav class="be-viewtabs[^>]*>\s*<a class="be-viewtabs__tab is-active"[^>]*data-window-link aria-current="page">In diesem Ordner</a>\s*<a class="be-viewtabs__tab" href="[^"]*view=drive"[^>]*>Aus dem Drive</a>#', $html) === 1);
+check('… the type lines: a label from the config, else the name as words; the video\'s sizes', str_contains($html, 'Bildtypen: Tile hoch · 200 × 300 · WebP, Breite Kachel · 300 × 200 · WebP</p>')
+    && str_contains($html, 'Videotyp: Kachel Video · 1100 × 1600, 550 × 800 · MP4</p>'), substr(strip_tags($html), 0, 600));
+check('… the hint asks for the least of both types, not opaque', str_contains(html_entity_decode($html, ENT_QUOTES | ENT_HTML5), 'data-upload-image="{"width":200,"height":200}"'));
+check('… the upload form names the slot and no other target; `root`, `accept`, `folder` are not read', str_contains($html, 'name="slot" value="21"') && !str_contains($html, 'name="folder_id"') && !str_contains($html, 'name="root"') && !str_contains($html, 'name="accept"'));
+check('… the element the field holds is marked', str_contains($b = $item($html, 212), 'is-fresh') && str_contains($b, 'aria-current="true"') && str_contains($b, '331 × 210'), $b);
+check('… a document without a type of the folder is no choice', str_contains($b = $item($html, 213), 'disabled') && str_contains($b, 'Kein Typ dieses Ordners'), $b);
+check('… both scripts and the help', str_contains($html, 'media-pick') && str_contains($html, 'image-adjust') && str_contains($html, 'Warum fehlt ein Bild?'));
+[, $html] = $pick($erna, $token, ['label' => '<b>x</b>'] + $slot);
+check('a hostile label is escaped', !str_contains($html, '<b>x</b>') && str_contains($html, '&lt;b&gt;x'));
+
+[$s, $html] = $pick($erna, $token, ['slot' => '22'] + $slot);
+check('a folder without a configured type: the sentence, nothing else', $s === 200 && str_contains($html, 'Für «elemente/haus/kachel-2» ist kein Typ konfiguriert.')
+    && !str_contains($html, 'data-upload=') && !str_contains($html, 'be-viewtabs') && !str_contains($html, '<form'), "{$s} " . substr(strip_tags($html), 0, 300));
+$missing = [];
+foreach (['5' => 'unreadable', '999' => 'unknown', '1' => 'the drive root', '21x' => 'no id'] as $id => $label) {
+    $missing[$label] = trim(strip_tags(preg_match('#<div class="dms-pick .*?</div>#s', $pick($erna, $token, ['slot' => (string) $id] + $slot)[1], $m) === 1 ? $m[0] : ''));
+}
+check('an unreadable, an unknown and a malformed slot read alike', $missing['unreadable'] === 'Ablageort nicht gefunden.' && $missing['unknown'] === $missing['unreadable'] && $missing['no id'] === $missing['unreadable'], json_encode($missing, JSON_UNESCAPED_UNICODE));
+[$s, $html] = $pick($eddi, $eddiToken, $slot);
+check('an editor with the slot alone: the path names no folder he may not read', $s === 200 && str_contains($html, '<strong>Kachel</strong>') && !str_contains($html, 'Elemente') && !str_contains($html, 'Haus'), "{$s} " . substr(strip_tags($html), 0, 300));
+
+$html = $drive($erna, $token);
+check('«Aus dem Drive»: what fits is there, elements of other slots too', $tile($html, 200) !== '' && $tile($html, 201) !== '' && $tile($html, 206) !== '' && $tile($html, 211) !== '', substr(strip_tags($html), 0, 500));
+$never = ['geheim', 'kammer', 'Geheim', 'Kammer', 'tresorbild', 'Tresor', 'inaktiv-gross', 'im-inaktiven', 'Still', 'geloescht', 'knapp', 'hausplan'];
+check('… nothing unreadable, sealed, inactive, deleted, too small or of another format, by name or number', array_filter($never, static fn (string $w): bool => str_contains($html, $w)) === []
+    && preg_match('/preview\?id=(202|204|205|207|208|209|210|214)\b/', $html) === 0, implode(', ', array_filter($never, static fn (string $w): bool => str_contains($html, $w))));
+$b = $tile($html, 203);
+check('… the tile: picture and info button open the enlargement, only «Übernehmen» submits', substr_count($b, 'popovertarget="dms-pick-tile-zoom-203" popovertargetaction="show"') === 2
+    && substr_count($b, 'type="submit"') === 1 && str_contains($b, 'form="dms-pick-tile-copy" name="doc" value="203"') && str_contains($b, '>Übernehmen</button>'), $b);
+check('… it names folder, size and «geschützt»; a public one not', str_contains($b, 'Webseite › Intern') && str_contains($b, '322 × 210') && str_contains($b, '>geschützt<') && !str_contains($tile($html, 200), 'geschützt'), $b);
+check('… newest first', strpos($html, 'zoom-211"') < strpos($html, 'zoom-203"') && strpos($html, 'zoom-203"') < strpos($html, 'zoom-200"'));
+check('… the folder filter offers the readable folders with such pictures', str_contains($html, '>Alle Ordner<') && preg_match('#href="[^"]*[?&;]in=3["&]#', $html) === 1 && preg_match('#[?&;]in=(5|8|30|31|7)["&]#', $html) === 0);
+$html = $drive($erna, $token, ['in' => '2']);
+check('folder filter: the folder and those below it', $tile($html, 200) !== '' && $tile($html, 203) !== '' && $tile($html, 211) === '' && str_contains($html, '>Zurücksetzen</a>'));
+check('… a folder that is not offered filters nothing and is not told apart', str_contains($h = $drive($erna, $token, ['in' => '5']), 'zoom-211"') && !str_contains($h, '>Zurücksetzen</a>'));
+$html = $drive($erna, $token, ['f_name' => 'SCHEU']);
+check('search by file name', $tile($html, 200) !== '' && $tile($html, 201) === '' && str_contains($html, 'section-badge" title="Bilder">1<'));
+check('… for a hidden one: the plain empty answer', str_contains($h = $drive($erna, $token, ['f_name' => 'geheim']), 'Kein passendes Bild gefunden.') && str_contains($h, 'section-badge" title="Bilder">0<'));
+check('a JPG folder: a transparent picture is not offered', $tile($h = $drive($erna, $token, ['slot' => '23']), 206) === '' && $tile($h, 200) !== '' && $tile($h, 201) === '');
+check('a folder that does not deliver publicly: no list, the reason', str_contains($h = $drive($erna, $token, ['slot' => '25']), 'liefert nicht öffentlich aus') && !str_contains($h, 'dms-pick__grid'));
+$html = $drive($leo, $leoToken, ['slot' => '21']);
+check('without write (leo): no list, the reason', str_contains($html, 'darfst du nichts hochladen') && !str_contains($html, 'dms-pick__grid'));
+
+$count  = count($storeDocs());
+$before = $rowOf(203);
+foreach ([
+    ['an unreadable picture', $erna, $token, 202, [], 'gibt es hier nicht'],
+    ['an unknown one', $erna, $token, 999, [], 'gibt es hier nicht'],
+    ['one below a sealed folder', $chef, $chefToken, 204, [], 'versiegelt'],
+    ['a too small one', $erna, $token, 210, [], 'zu klein'],
+    ['an inactive one', $erna, $token, 205, [], 'passt nicht'],
+    ['a GIF', $erna, $token, 214, [], 'passt nicht'],
+    ['a transparent one into a JPG folder', $erna, $token, 206, ['slot' => '23'], 'Transparenz'],
+    ['into a folder without a type', $erna, $token, 200, ['slot' => '22'], 'kein Typ konfiguriert'],
+    ['into an unreadable folder', $erna, $token, 200, ['slot' => '5'], 'Ablageort nicht gefunden'],
+    ['without a slot', $erna, $token, 200, ['slot' => ''], 'Ablageort nicht gefunden'],
+    ['without write', $leo, $leoToken, 200, [], 'darfst du nichts hochladen'],
+] as [$label, $who, $t, $doc, $q, $word]) {
+    $env = $copy($who, $t, $doc, $q);
+    check("«Übernehmen» refused: {$label}", ($env['status'] ?? '') !== 'success' && !isset(array_flip($actions($env))['dms-adjust']) && str_contains((string) json_encode($env, JSON_UNESCAPED_UNICODE), $word), json_encode($env, JSON_UNESCAPED_UNICODE));
+}
+check('… nothing stored by any of them', count($storeDocs()) === $count);
+[$s] = $erna('/backend/documents/drive/pick-copy', $slot + ['doc' => '200'], ['Sec-Fetch-Mode: cors', 'X-Requested-With: XMLHttpRequest']);
+check('… nor without the CSRF token', count($storeDocs()) === $count, (string) $s);
+
+$env = $copy($erna, $token, 203);
+$cid = (int) ($env['data']['id'] ?? 0);
+$row = $rowOf($cid);
+$cmd = array_column($env['commands'] ?? [], null, 'action');
+check('«Übernehmen»: a new element in the slot, of the type its shape gives', ($env['status'] ?? '') === 'success' && $cid > 214 && (int) ($row['folder_id'] ?? 0) === 21 && ($row['profile'] ?? '') === 'tile-quer' && array_key_exists('t300', $row['variants'] ?? []), json_encode($env));
+check('… «Bild anpassen» over the picker, the picker waits for it', ($cmd['dms-adjust']['url'] ?? '') === '/backend/documents/drive/adjust?region=dms-pick-tile-list' && ($cmd['dms-pick-fresh'] ?? null) == ['action' => 'dms-pick-fresh', 'region' => 'dms-pick-tile-list', 'id' => $cid, 'adjust' => true]
+    && !isset($cmd['close-modal']), json_encode($env['commands'] ?? []));
+check('… owned by the person, the source named and untouched', (int) ($row['owner_id'] ?? 0) === 7 && (int) ($row['created_by'] ?? 0) === 7 && (int) ($row['meta']['copiedFrom'] ?? 0) === 203 && $rowOf(203) === $before);
+[, $html] = $adjustDialog($erna, $token, 'ids=' . $cid . '&region=dms-pick-tile-list');
+check('… the dialog says that a protected original becomes public', str_contains($html, 'Das Original ist geschützt. Die Kopie wird öffentlich ausgeliefert.'));
+[, $h] = $adjustDialog($erna, $token, 'ids=' . $cid);
+check('… only there, not in the Drive', !str_contains($h, 'Das Original ist geschützt'));
+$env = $apply($erna, $token, $html, $cid, 'dms-pick-tile-list', ['crop_x' => '4', 'crop_y' => '4', 'crop_w' => '300', 'crop_h' => '200']);
+check('… applied: the picker hears which picture', $actions($env) === ['refresh-region', 'close-modal', 'dms-adjusted'] && ($env['commands'][2]['region'] ?? '') === 'dms-pick-tile-list' && (int) ($env['commands'][2]['id'] ?? 0) === $cid, json_encode($env));
+$env = $copy($erna, $token, 203);
+check('the same original again: the same element', (int) ($env['data']['id'] ?? 0) === $cid && count($storeDocs()) === $count + 1, json_encode($env));
+$env = $copy($erna, $token, 200);
+[, $html] = $adjustDialog($erna, $token, 'ids=' . (int) ($env['data']['id'] ?? 0) . '&region=dms-pick-tile-list');
+check('a public original: no such sentence', str_contains($html, 'data-dms-adjust') && !str_contains($html, 'Das Original ist geschützt'));
+[$s] = $chef('/backend/documents/drive/pick-copy', $slot + ['doc' => '201', 'csrf_token' => $chefToken]);
+check('without the script: copied, back to the picker with the number', $s === 303 && count(array_filter($storeDocs(), static fn (array $r): bool => (int) ($r['meta']['copiedFrom'] ?? 0) === 201)) === 1, (string) $s);
+
+$env = $json($choose($erna, $token, $slot + ['doc' => (string) $cid]));
+check('the choice: fills the field and closes the picker', $actions($env) === ['close-modal', 'set-value', 'replace-html', 'focus'] && ($env['commands'][1]['value'] ?? '') === (string) $cid, json_encode($env));
+foreach ([[200, 'a picture outside the slot', 'nicht im Ordner'], [213, 'one without a type', 'Kein Typ dieses Ordners'], [202, 'an unreadable one', 'gibt es hier nicht']] as [$id, $label, $word]) {
+    $env = $json($choose($erna, $token, $slot + ['doc' => (string) $id]));
+    check("… refused: {$label}", !in_array('set-value', $actions($env), true) && str_contains((string) json_encode($env, JSON_UNESCAPED_UNICODE), $word), json_encode($env, JSON_UNESCAPED_UNICODE));
+}
+
+$count = count($storeDocs());
+$env   = $json($multipart($erna, $token, $slot + ['folder_id' => '3'], 'neu.png', TestPng::bytes(340, 220)));
+$cmd   = array_column($env['commands'] ?? [], null, 'action');
+check('upload: into the slot whatever folder the request names; the picker may choose it at once', ($env['status'] ?? '') === 'success' && (int) ($rowOf((int) ($env['data']['id'] ?? 0))['folder_id'] ?? 0) === 21
+    && ($cmd['dms-pick-fresh']['adjust'] ?? null) === false && !isset($cmd['dms-adjust']) && str_contains($cmd['replace-html']['html'] ?? '', 'data-dms-pick-fresh'), json_encode($env));
+$env = $json($multipart($erna, $token, $slot + ['adjust_each' => '1'], 'neu-2.png', TestPng::bytes(341, 220)));
+check('… with «Bilder einzeln anpassen»: after that dialog', (array_column($env['commands'] ?? [], null, 'action')['dms-pick-fresh']['adjust'] ?? null) === true && in_array('dms-adjust', $actions($env), true), json_encode($env));
+$env = $json($multipart($erna, $token, $slot, 'preisliste.pdf', $pdf));
+check('… a PDF: what the folder takes, named', ($env['data']['message'] ?? '') === 'Dieser Ordner nimmt: Tile hoch, Breite Kachel, Kachel Video', json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $json($multipart($erna, $token, ['slot' => '22'] + $slot, 'x.png', TestPng::bytes(342, 220)));
+check('… a folder without a type takes nothing', str_contains((string) ($env['data']['message'] ?? ''), 'kein Typ konfiguriert') && count($storeDocs()) === $count + 2, json_encode($env));
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(E) the field partial\n";
@@ -517,6 +692,54 @@ $html = $render(['name' => 'image_id', 'value' => 5000, 'id' => 'x', 'public' =>
 check('a deleted / unknown id: «nicht verfügbar»; public and accept left out of the address', str_contains($html, 'is-missing') && str_contains($html, 'pick?target=x"'));
 $html = $render(['name' => 'image_id', 'id' => '"><script>', 'label' => '<b>Titelbild</b>']);
 check('a hostile id is replaced, the label escaped', !str_contains($html, '<script>') && str_contains($html, '&lt;b&gt;Titelbild'));
+
+$html = $render(['name' => 'tile_id', 'value' => 212, 'id' => 'tile', 'label' => 'Kachel', 'slot' => 21, 'root' => 'web']);
+check('with a slot: the folder, the label and the value in the address, neither root nor accept', str_contains($html, 'data-window-open="/backend/documents/drive/pick?target=tile&amp;slot=21&amp;label=Kachel&amp;value=212&amp;public=1"'), $html);
+
+echo "(K) the slot's services\n";
+check('refusal: an element of the slot passes', MediaField::refusal(212, ['slot' => 21]) === null, (string) MediaField::refusal(212, ['slot' => 21]));
+check('… outside the slot, without a type, unknown, unreadable', str_contains((string) MediaField::refusal(200, ['slot' => 21]), 'nicht im Ordner') && str_contains((string) MediaField::refusal(213, ['slot' => 21]), 'Kein Typ')
+    && str_contains((string) MediaField::refusal(999, ['slot' => 21]), 'das es gibt (Nr. 999)') && str_contains((string) MediaField::refusal(202, ['slot' => 21]), 'das es gibt (Nr. 202)'));
+check('… without a slot: `accept` and the public rule', MediaField::refusal(10, ['accept' => 'image']) === null && str_contains((string) MediaField::refusal(11, ['accept' => 'image']), 'kein Bild')
+    && str_contains((string) MediaField::refusal(12, ['accept' => 'image']), 'geschützt') && MediaField::refusal(12, ['accept' => 'image', 'public' => false]) === null);
+
+final class PickerActivityHook
+{
+    /** @var list<\Z77\Module\Dms\ValueObjects\ActivityEvent> */
+    public static array $events = [];
+    public function __invoke(\Z77\Module\Dms\ValueObjects\ActivityEvent $event): void { self::$events[] = $event; }
+}
+\Z77\Module\Dms\Services\ActivityLog::useHook(PickerActivityHook::class, static fn (): string => 'backend:7');
+$docs   = DocumentService::create();
+$copyOf = static fn (int $id, int $folder): object => \Z77\Module\Dms\Services\UploadService::create()->copyFrom($docs->get($id), $folder, 7);
+$made   = $copyOf(200, 24);
+check('copyFrom: name, alt and caption carried, the source named, public', $made->getDisplayName() === 'scheune.png' && $made->getAltMap() === ['de' => 'Eine Scheune'] && $made->getCaptionMap() === ['de' => 'Die Scheune im Herbst']
+    && $made->getMeta() === ['copiedFrom' => 200] && $docs->isPubliclyDelivered($made), json_encode([$made->getDisplayName(), $made->getAltMap(), $made->getMeta()]));
+check('… its original is the source\'s, byte for byte; the public one is a copy without metadata', $made->getChecksum() === $docs->get(200)->getChecksum()
+    && count(glob($site . '/data/blobs/0/' . $made->getId() . '/orig-*') ?: []) === 1, json_encode(array_map(basename(...), glob($site . '/data/blobs/0/' . $made->getId() . '/*') ?: [])));
+$e = PickerActivityHook::$events;
+check('… one activity, `document.copied`, with target and source', count($e) === 1 && $e[0]->action === 'document.copied' && $e[0]->documentId === $made->getId() && $e[0]->folderId === 24 && $e[0]->sourceDocumentId === 200, json_encode($e));
+check('… once more: the same document, no activity', $copyOf(200, 24)->getId() === $made->getId() && count(PickerActivityHook::$events) === 1);
+$chefUser   = new AuthUser(['id' => 9, 'user_name' => 'chef', 'roles' => ['superUser'], 'realm' => AuthUser::REALM_BACKEND]);
+$ernaUser   = $auth->user;
+$auth->user = $chefUser;
+$docs->rename(201, 'scheune.png');
+$auth->user = $ernaUser;
+$second = $copyOf(201, 24);
+check('… a taken name counts up, nothing is overwritten', $second->getOriginalName() === 'scheune-2.png' && $second->getProfile() === 'tile-hoch' && $docs->get((int) $made->getId())->getChecksum() === $made->getChecksum(), $second->getOriginalName());
+check('… an opaque picture into a JPG folder', $copyOf(200, 23)->getProfile() === 'nur-jpg');
+$auth->user = $chefUser;
+$why = '';
+try { $copyOf(204, 24); } catch (\RuntimeException $x) { $why = $x->getMessage(); }
+check('… a sealed one never, not even for the super user', str_contains($why, 'versiegelt'), $why);
+\Z77\Module\Dms\Services\ActivityLog::reset();
+
+$profile = static fn (array $cfg): \Z77\Module\Dms\Images\ImageProfile => \Z77\Module\Dms\Images\ImageProfile::fromConfig('kachel-hoch', $cfg + ['format' => 'webp']);
+$upright = $profile(['t550' => ['w' => 550, 'h' => 800], 't1100' => ['w' => 1100, 'h' => 1600]]);
+check('largest size and fit: the widest frame of the aspect inside the picture', $upright->largest()->name === 't1100' && $upright->fits(1100, 1600) && $upright->fits(6000, 1600) && !$upright->fits(6000, 1599) && !$upright->fits(1099, 6000));
+check('… a type of widths alone asks for the width', $profile(['g' => ['w' => 800]])->fits(800, 10) && !$profile(['g' => ['w' => 800]])->fits(799, 5000));
+check('label: the config\'s, else the name as words; an empty one throws', $upright->label() === 'Kachel hoch' && $profile(['label' => 'Hohe Kachel', 'g' => ['w' => 8]])->label() === 'Hohe Kachel'
+    && (static function () use ($profile): bool { try { $profile(['label' => ' ', 'g' => ['w' => 8]]); } catch (\InvalidArgumentException) { return true; } return false; })());
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(F) ModuleDrive::ensurePublic\n";

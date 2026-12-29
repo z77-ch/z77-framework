@@ -138,6 +138,12 @@ const MARKERS = [
     'packages/module-dms/res/assets/js/documents/media-field.js' => [
         'data-media-field-clear',   // «Entfernen» of the media field (media picker P1, 2026-11-11)
         'dms-media-field',          // … its load-script init, which re-keys a cloned field
+        'searchParams.has',         // the picker of one folder is told what the field holds (2026-12-29)
+    ],
+    'packages/module-dms/res/assets/js/documents/media-pick.js' => [
+        'dms-pick-fresh',           // a new element of the picker's folder is chosen (DMS-FOLDER-KEY-001, 2026-12-29)
+        'dms-adjusted',             // … after its «Bild anpassen»
+        'data-dms-pick-tile',       // the enlargement by hover
     ],
     'packages/module-api/res/assets/js/app.js' => [
         'X-Z77-App',                // the device channel's mandatory header (ADR-057)
