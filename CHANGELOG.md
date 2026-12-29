@@ -16,6 +16,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-dms — folder types in the config (stage 1, nothing uses it yet).** A third file beside `imageProfilesConfig.inc.php`
+  and `videoTypesConfig.inc.php` may name which types a folder allows, by its path:
+  `folderTypesConfig.inc.php`, partition → `'projekte/*/kachel' => ['kachel-hoch', 'kachel-video']`; `*` stands for exactly one folder
+  level, a literal beats it, subfolders inherit. `Types\FolderTypeRegistry` checks the file strictly and resolves a folder; uploads
+  and the Drive do not read it before the next stage. New harness `tests/dms-folder-types.php` (group `dms`). No migration.
 - **module-dms — a header probe for MP4 files (video types, stage 2).** `Videos\Mp4Probe::probe($path)`
   reads display size, turn, duration, picture codec and H.264 profile in pure PHP, by seeking (a file of several GB costs a few
   small reads), and refuses with a typed reason what browsers do not play everywhere — HEVC and other codecs with the hint to

@@ -1,6 +1,7 @@
 # Bauplan — the folder is the key (types by folder path, several types per folder, picker with two ways)
 
-**Status:** `[PLAN]` — 2026-12-29. Nothing of it is built. Recorded in
+**Status:** `[PLAN]` — 2026-12-29. Stage 1 (config and resolver) is built, see §7 «As built»; no save
+path, gate or screen reads it yet. Recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-FOLDER-KEY-001.
 **Refines** (does not overturn): [`image-tool-bauplan.md`](image-tool-bauplan.md) (owner decision 4),
 [`video-type-bauplan.md`](video-type-bauplan.md) (owner decision 1, board decisions D3, D10, D11, the
@@ -566,13 +567,30 @@ merging session runs the runner on the merged tree and registers new harnesses i
 | Stage | Deliverable | Files it owns | Depends on | Harness | Owner checks by hand |
 |---|---|---|---|---|---|
 | **0** | §12 answered; ADR-016 addendum drafted (§11); the boards of §8, agent-checked | docs, canvas | — | — | the boards |
-| **1** | **Config and resolver.** `folderTypesConfig`, registry, list, grammar, precedence, inheritance, type by shape / by files | new files under `Types/` only; `ImageProfile::largest()` | — (can start before stage 0 ends: Q1–Q4 do not touch it) | new `dms-folder-types` A–C (offline) | — |
+| **1** | **Config and resolver.** `folderTypesConfig`, registry, list, grammar, precedence, inheritance, type by shape / by files | new files under `Types/` only | — (can start before stage 0 ends: Q1–Q4 do not touch it) | new `dms-folder-types` A–C (offline) | — |
 | **2** | **The save path on lists.** Resolution, the list rule on every byte path, move / rename / folder move / restore, slug, marks, rebuild and migration listing, `Document.transparent`, `setProfile()` legacy only, `VideoTypeService` and the staging on lists | `Services/SaveService`, `DocumentService`, `FolderService`, `UploadService`, `ChunkedUploadService`, `VideoTypeService`, `ImageAdjustService` (`typeOf()`), `VariantRebuild`, `Images/ImageMarks`, `Videos/VideoMarks`, `Videos/VideoType` (sentences), `Entities/Document`, `ProjectHealth/ImagingCheck`, `bin/` | 1; Q1, Q2 | `dms-folder-types` D–G; `dms-image-types`, `dms-image-adjust`, `dms-video-types`, `dms-video-delivery`, `dms-media-invalidate`, `dms-activity`, `dms-chunked-upload` | — (no screen changes but the refusal sentences) |
-| **3a** | **Picker.** Slot, the three parts, way 1 (source list, popover, `copyFrom()`), way 2 into the slot, `MediaField::refusal()`, `ContentDocuments` | `Ui/MediaField`, `Ui/MediaPickerTrait`, `_pick*.tpl.php`, `partials/mediaField*`, `media-field.js`, new `media-pick.js`, `_media.scss`, `Content/ContentDocuments`, `UploadService::copyFrom()` (one new method), `ValueObjects/ActivityEvent` | 2; Q3; the picker board | `dms-media-picker`, `content-media-blocks`, `content-media-editor`, `js-min-markers` | a tile chosen from the Drive, cropped, saved; the same as an editor; on a phone: the info button |
+| **3a** | **Picker.** Slot, the three parts, way 1 (source list with `ImageProfile::largest()`, popover, `copyFrom()`), way 2 into the slot, `MediaField::refusal()`, `ContentDocuments` | `Ui/MediaField`, `Ui/MediaPickerTrait`, `Images/ImageProfile` (`largest()`), `_pick*.tpl.php`, `partials/mediaField*`, `media-field.js`, new `media-pick.js`, `_media.scss`, `Content/ContentDocuments`, `UploadService::copyFrom()` (one new method), `ValueObjects/ActivityEvent` | 2; Q3; the picker board | `dms-media-picker`, `content-media-blocks`, `content-media-editor`, `js-min-markers` | a tile chosen from the Drive, cropped, saved; the same as an editor; on a phone: the info button |
 | **3b** | **Drive.** Upload window line for a list, folder dialog (legacy field, read-only line), «Bild anpassen» with the select «Bildtyp», details, marks wording, help | `Ui/DriveControllerTrait`, `Ui/ImageAdjustTrait`, `_upload`, `_edit`, `_adjust`, `_list`, `_actions`, `partials/uploadImageType`, `drive.js`, `image-adjust.js`, `edit.help`, `list.help` | 2; Q1 | `dms-image-adjust`, `upload-component`, `js-min-markers` | upload an upright and a landscape picture into `kachel`; switch one to the other type |
 | **3c** | **The video window** — video plan §11 A, B (Drive half), C (icon, marks, upload line), E, F: «Video zuordnen», poster screen, `video-assign.js`, `chunk-upload.js`, kernel `upload.js` mark, role lines | new `Ui/VideoAssignTrait`, its template, `video-assign.js`, `chunk-upload.js`, kernel `upload.js`, `module-backend` `backendConfig` | 2 | new `dms-video-assign`; `dms-chunked-upload`, `upload-component`, `js-min-markers` | a video with two sizes in the Drive; a size added a week later; the window closed half-way |
 | **4** | **Videos in the picker.** `pickChunk*` actions, the field's video as the target (`doc`), the window over the picker | `Ui/MediaPickerTrait` (video half), `_pick.tpl.php`, `media-field.js` | 3a, 3c | `dms-media-picker`, `dms-video-assign` | a tile video through the record's form, as an editor |
 | **5** | Docs: `dms-images.md` («Assigning a profile to a folder» → the config; the helpers' wording), `dms-videos.md`, the rules of `documents.md` (assignment, slug, picker), CHANGELOG with the upgrade notes, the addendum approved; group `dms` once | docs | 3a, 3b, 4 | group `dms` | the reference project: a project with a tile and pictures, live |
+
+**As built — stage 1 (2026-12-29).** `Types\FolderTypeRegistry` (`fromConfig()`, `listFor()`) and
+`Types\FolderTypeList` (`path`, `imageTypes`, `videoTypes`, `has()`, `imageTypeFor()`, `videoTypeFor()`);
+harness `dms-folder-types` A–C, 85/0, with the example of §2.2 word for word. The owner confirmed the
+principle of the config shape on that example. Points the plan left open or that changed:
+
+- `ImageProfile::largest()` is **not** built: only the fit test of the source list (§4.2) needs it, so
+  it comes with stage 3a.
+- **No fixed type shares the picture's orientation and the list has no free type** → the nearest
+  aspect of all, measured as a ratio (§3.1 named no rule). A square picture between two mirrored types
+  (550 × 800, 800 × 550) is a tie and goes to the earlier name, as §9 risk 4 says; between types that
+  are not mirrored it goes to the nearer one, not to the earlier.
+- **Two `cover` video types, upright and landscape:** a film large enough passes both, so the count of
+  §3.1 is a tie and the earlier name wins, whatever the film's orientation. Built as §3.1 says; to be
+  looked at with the window's select (stage 3c).
+- An entry written twice with the same path cannot be refused: PHP keeps the last of two equal array
+  keys before the registry sees them.
 
 **Side by side.** 0 ‖ 1. Stage 2 alone: it owns the services every later stage reads. Then
 **3a ‖ 3b ‖ 3c** — their file lists do not overlap: `DriveControllerTrait::storeUpload()` is called by
