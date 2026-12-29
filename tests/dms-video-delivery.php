@@ -126,12 +126,12 @@ mkdir($site . '/data/documents', 0777, true);
 file_put_contents($site . '/data/documents/folders.json', json_encode([
     $folder(1, null, 'Drive', ['key' => 'drive', 'system' => true]),
     $folder(2, 1, 'front', ['delivery_mode' => 'public']),
-    $folder(3, 2, 'slider', ['profile' => 'slider']),
-    $folder(4, 2, 'tile', ['profile' => 'tile']),
-    $folder(5, 2, 'film', ['profile' => 'film']),
-    $folder(6, 2, 'drei', ['profile' => 'drei']),
+    $folder(3, 2, 'slider'),
+    $folder(4, 2, 'tile'),
+    $folder(5, 2, 'film'),
+    $folder(6, 2, 'drei'),
     $folder(7, 2, 'frei'),
-    $folder(8, 2, 'intern', ['profile' => 'slider', 'delivery_mode' => 'protected']),
+    $folder(8, 2, 'intern', ['delivery_mode' => 'protected']),
 ], JSON_PRETTY_PRINT));
 file_put_contents($site . '/data/documents/documents.json', '[]');
 file_put_contents($site . '/data/documents/access_control.json', '[]');
@@ -146,9 +146,12 @@ final class VideoDeliveryFakeAuth
         return new \Z77\Shared\Auth\AuthUser(['id' => 9, 'user_name' => 'user9', 'roles' => ['superUser'], 'realm' => \Z77\Shared\Auth\AuthUser::REALM_BACKEND]);
     }
 }
-/** The project's video types, read by fresh services. */
+/** The project's video types and the folders that list them, read by fresh services. */
 $types = static function (array $front) use ($site): void {
     file_put_contents($site . '/project-override/src/App/Config/videoTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => $front], true) . ";\n");
+    $lists = ['slider' => ['slider'], 'tile' => ['tile'], 'film' => ['film'], 'drei' => ['drei'], 'intern' => ['slider']];
+    $lists = array_filter($lists, static fn (array $names): bool => isset($front[$names[0]]));
+    file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => $lists], true) . ";\n");
     removeTree($site . '/var/cache');
     DI::getInstance(true)
         ->set('CacheManager', \Z77\Core\Libraries\CacheManager::class, true)
@@ -271,9 +274,9 @@ foreach ([
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "E. The config changed, the video moved\n";
-$docs()->move((int) $solo->getId(), 4);
-$got = $media('front/tile/solo.mp4');
-check('E. moved into another slot: delivered by the type it was stored for, at its new address', $got !== null && $got['fit'] === 'cover' && [$got['width'], $got['height']] === [1920, 800] && str_starts_with($got['sources'][0]['src'], '/media/front/tile/solo.mp4?'), $json($got));
+$docs()->move((int) $solo->getId(), 7);
+$got = $media('front/frei/solo.mp4');
+check('E. moved into a folder without a list: delivered by the type it was stored for, at its new address', $got !== null && $got['fit'] === 'cover' && [$got['width'], $got['height']] === [1920, 800] && str_starts_with($got['sources'][0]['src'], '/media/front/frei/solo.mp4?'), $json($got));
 $types(['slider' => ['fit' => 'cover', 'breit' => ['w' => 1600, 'h' => 900], 'mobile' => $front['slider']['mobile']]] + $front);
 $got = $media('front/slider/see.mp4');
 check('E. the leading file\'s size renamed: the original stands in for the new one', array_column($got['sources'], 'media') === [$phone, null] && $got['sources'][1]['src'] === $url($see) && $got['width'] === 1600, $json($got));

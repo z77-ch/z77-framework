@@ -1,8 +1,8 @@
 <?php
 
 /**
- * Video types: config, size check, folder assignment (documents.md DMS-VIDEO-TYPE-001,
- * video-type-bauplan §5, §7, stage 3). What is load-bearing:
+ * Video types: config, size check, the folder's list (documents.md DMS-VIDEO-TYPE-001 and
+ * DMS-FOLDER-KEY-001, video-type-bauplan §5, folder-key-bauplan §3). What is load-bearing:
  *
  *   (A) the config: types and sizes are read in their order; every violation throws at load (a
  *       missing or wrong `w` / `h`, an unknown key or `fit`, not exactly one size without `media`,
@@ -10,9 +10,9 @@
  *       8 sizes, a name the image profiles of the partition use); no file = no video types;
  *   (B) the size check at its limits: no `fit` (aspect within 1 %, at least the dimensions),
  *       `cover` (width AND height), `contain` (one side), the reason for the person;
- *   (C) the folder: `setProfile()` takes a video type, inheritance, no fallback to `default` in
- *       a video slot, refusal while the folder or an inheriting subfolder holds a file, a picture
- *       in a slot does not wait for a recomputation.
+ *   (C) the folder: its types stand in the config only (`setProfile()` takes none), no fallback to
+ *       `default` in a video slot, a picture in a slot does not wait for a recomputation, a malformed
+ *       config is loud where a type is asked for and only there. The resolver itself: dms-folder-types.
  *
  * Stage 4 (video-type-bauplan §6, §8, §10), through the real services on the temp installation:
  *
@@ -22,11 +22,11 @@
  *       a poster alone; identity stays, a stale window is refused;
  *   (F) the same name: conflict, overwrite as a whole; the ordinary byte paths never reach a set;
  *   (G) the re-check list of «Übernehmen»: every refusal, and that it stores nothing;
- *   (H) the gates: what is no display video into a slot, a video into an image-type folder, on every
- *       byte path, by move, by folder move, from the trash, by the rebuild;
+ *   (H) the gates: what the folder's list does not take, on every byte path, by move, by folder move;
+ *       a list of pictures and videos; the trash and the rebuild;
  *   (I) rights: an editor with and without them, another person's upload, seal and retention;
- *   (J) another type: a folder with videos keeps its own; a video moved into another slot: marks,
- *       reassignment, exchange; a changed config; `store()` for trusted code.
+ *   (J) another type: the config gives the folder another one: marks, reassignment, exchange; several
+ *       types that speak for a film: the candidates, a person's choice; `store()` for trusted code.
  *
  * `--from=B` / `C` / `D` starts at that section and builds what it needs itself (nothing is saved by a
  * full run); D to J run together on one installation. (A) and (B) are offline, the rest runs on a
@@ -52,7 +52,6 @@ use Z77\Core\DI;
 use Z77\Module\Dms\Blob\BlobStorage;
 use Z77\Module\Dms\Blob\LocalBlobStorage;
 use Z77\Module\Dms\Entities\Document;
-use Z77\Module\Dms\Entities\Folder;
 use Z77\Module\Dms\Images\GdImageProcessor;
 use Z77\Module\Dms\Images\ImageProfileRegistry;
 use Z77\Module\Dms\Images\UploadTypes;
@@ -309,10 +308,12 @@ file_put_contents($override . '/imageProfilesConfig.inc.php', "<?php\nreturn " .
     'band'    => ['format' => 'jpg', 'b400' => ['w' => 400]],
 ]], true) . ";\n");
 $videoFile = $override . '/videoTypesConfig.inc.php';
-file_put_contents($videoFile, "<?php\nreturn " . var_export(['front' => ['tile-video' => $tile, 'slider-video' => $slider]], true) . ";\n");
+$listFile  = $override . '/folderTypesConfig.inc.php';
+$write     = static fn (string $file, array $front): int|false => file_put_contents($file, "<?php\nreturn " . var_export(['front' => $front], true) . ";\n");
+$write($videoFile, ['tile-video' => $tile, 'slider-video' => $slider]);
+$write($listFile, ['slot' => ['slider-video'], 'kacheln' => ['kachel']]);
 
-// 1 Drive › 2 front › 3 slot › 4 innen › 5 tief (inherit), 6 bilder (own image type, under 3);
-//          7 voll (empty) › 8 unten (will hold a file); 9 kacheln (image type); 10 intern (partition without types)
+// 1 Drive › 2 front › 3 slot (slider-video) › 4 innen; 7 frei; 9 kacheln (kachel); 10 intern (partition without types)
 $folder = static fn (int $id, ?int $parent, string $name, array $extra = []): array => $extra + ['id' => $id, 'name' => $name, 'active' => true, 'slug' => strtolower($name), 'delivery_mode' => null, 'sort_key' => $id, 'parent_id' => $parent, 'system' => false];
 mkdir($site . '/data/documents', 0777, true);
 $foldersFile = $site . '/data/documents/folders.json';
@@ -321,11 +322,8 @@ file_put_contents($foldersFile, json_encode([
     $folder(2, 1, 'front', ['delivery_mode' => 'public']),
     $folder(3, 2, 'slot'),
     $folder(4, 3, 'innen'),
-    $folder(5, 4, 'tief'),
-    $folder(6, 3, 'bilder', ['profile' => 'kachel']),
-    $folder(7, 2, 'voll'),
-    $folder(8, 7, 'unten'),
-    $folder(9, 2, 'kacheln', ['profile' => 'kachel']),
+    $folder(7, 2, 'frei'),
+    $folder(9, 2, 'kacheln'),
     $folder(10, 1, 'intern'),
 ], JSON_PRETTY_PRINT));
 file_put_contents($site . '/data/documents/documents.json', '[]');
@@ -371,66 +369,39 @@ $stored = static function (int $id) use ($foldersFile): ?string {
 $assign = static fn (int $id, ?string $name) => FolderService::create()->setProfile($id, $name);
 $photo  = static fn (string $name, int $folderId) => DocumentService::create()->saveGenerated(TestJpeg::quadrants(300, 200), new SaveRequest(originalName: $name, mimeType: 'image/jpeg', folderId: $folderId));
 
+/** The project's configs, read by fresh services. A name `$front` does not define is left out of the lists. */
+$types = static function (array $front, array $lists) use ($videoFile, $listFile, $write, $site, $wire): void {
+    $write($videoFile, $front);
+    $known = [...array_keys($front), 'kachel', 'band'];
+    $write($listFile, array_filter(array_map(static fn (array $names): array => array_values(array_intersect($names, $known)), $lists)));
+    removeTree($site . '/var/cache');
+    $wire();
+};
+
 if ($from !== 'D') {
 echo "C. The folder\n";
-$save = SaveService::create();
-check('C. before: an unassigned folder follows `default`, it is no video slot', $save->effectiveProfile(3)?->name === 'default' && $save->effectiveVideoType(3) === null);
-$assign(3, 'slider-video');
-check('C. an empty folder takes a video type, the name is stored', $stored(3) === 'slider-video', var_export($stored(3), true));
-check('C. … it is a video slot: the type resolves', $save->effectiveVideoType(3) == VideoType::fromConfig('slider-video', $slider));
-check('C. … and `default` does not step in for the images', $save->effectiveProfile(3) === null);
-check('C. subfolders inherit it', $save->effectiveVideoType(4)?->name === 'slider-video' && $save->effectiveVideoType(5)?->name === 'slider-video' && $save->effectiveProfile(5) === null);
-check('C. the nearest assignment wins: an image type below a slot stays one', $save->effectiveVideoType(6) === null && $save->effectiveProfile(6)?->name === 'kachel');
-$assign(4, 'tile-video');
-check('C. … and another video type below it', $save->effectiveVideoType(5)?->name === 'tile-video' && $save->effectiveVideoType(3)?->name === 'slider-video');
-$assign(4, null);
-check('C. … cleared: the parent\'s again', $stored(4) === null && $save->effectiveVideoType(5)?->name === 'slider-video');
-check('C. a folder outside the slot is untouched', $save->effectiveVideoType(9) === null && $save->effectiveProfile(9)?->name === 'kachel' && $save->effectiveVideoType(null) === null);
+$rule = static fn (int $id) => SaveService::create()->folderRules()->of($id);
+check('C. a folder without a list follows `default`, it is no video slot', $rule(7)->list === null && $rule(7)->profile?->name === 'default');
+check('C. a listed one is a slot: the type resolves, `default` does not step in for the images', $rule(3)->list?->videoTypes == ['slider-video' => VideoType::fromConfig('slider-video', $slider)] && $rule(3)->profile === null && $rule(4)->profile === null);
+foreach (['a video type' => 'slider-video', 'an image type' => 'kachel'] as $label => $name) {
+    check("C. setProfile() takes no {$label}: the config assigns it", refusedWith(static fn () => $assign(7, $name), 'in der Konfiguration') && $stored(7) === null);
+}
+check('C. an unknown name and a type of another partition are refused', refusedWith(static fn () => $assign(7, 'gibt-es-nicht'), 'nicht definiert') && refusedWith(static fn () => $assign(10, 'slider-video'), 'nicht definiert') && $stored(10) === null);
+check('C. the drive root is refused', refusedWith(static fn () => $assign(1, 'default'), 'Drive-Root'));
 
-check('C. an unknown name is refused', refusedWith(static fn () => $assign(3, 'gibt-es-nicht'), 'nicht definiert') && $stored(3) === 'slider-video');
-check('C. a video type of another partition is refused', refusedWith(static fn () => $assign(10, 'slider-video'), 'nicht definiert') && $stored(10) === null);
-check('C. the drive root is refused', refusedWith(static fn () => $assign(1, 'slider-video'), 'Drive-Root'));
-
-$doc = $photo('unten.jpg', 8);
-check('C. a file in a subfolder that would inherit: refused, the reason named', refusedWith(static fn () => $assign(7, 'slider-video'), 'braucht einen leeren Ordner') && $stored(7) === null);
-check('C. a file in the folder itself: refused', refusedWith(static fn () => $assign(8, 'slider-video'), 'braucht einen leeren Ordner') && $stored(8) === null);
-$assign(7, 'band');
-check('C. an image profile is assigned as before, files or not', $stored(7) === 'band');
-$assign(7, null);
-$assign(8, 'kachel');
-$assign(7, 'slider-video');
-check('C. a subfolder with its own profile does not inherit: its files block nothing', $stored(7) === 'slider-video');
-check('C. clearing that profile would turn it into a slot with content: refused', refusedWith(static fn () => $assign(8, null), 'braucht einen leeren Ordner') && $stored(8) === 'kachel');
-DocumentService::create()->delete((int) $doc->getId());
-$assign(8, null);
-check('C. … a file in the trash blocks nothing', $stored(8) === null && $save->effectiveVideoType(8)?->name === 'slider-video');
-
-// A picture that lies in a slot anyway (written past the gate): it waits for no recomputation.
+// A picture that lies in a slot (the config changed under it): it waits for no recomputation.
+$video  = ['tile-video' => $tile, 'slider-video' => $slider];
 $kachel = $photo('kachel.jpg', 9);
-$put    = static function (string $name): DocumentService {
-    $em     = DI::getUnifiedEntityManager();
-    $folder = $em->getRepository(Folder::class)->find(9);
-    $folder->setProfile($name);
-    $em->persist($folder);
-    $em->flush();
-
-    return DocumentService::create();
-};
 check('C. a picture with an image record is there', ($kachel->getImage()['engine'] ?? null) !== null);
-$docs = $put('band');
-check('C. its folder switched to another IMAGE type: it waits for «Neu rechnen»', $docs->waitsForImages($docs->get((int) $kachel->getId())));
-$docs = $put('tile-video');
-check('C. … to a VIDEO type: it does not', !$docs->waitsForImages($docs->get((int) $kachel->getId())) && $docs->waitingForImagesIn(9) === []);
+$types($video, ['kacheln' => ['band']]);
+$docs = DocumentService::create();
+check('C. its folder lists another IMAGE type: it waits for «Neu rechnen»', $docs->waitsForImages($docs->get((int) $kachel->getId())));
+$types($video, ['kacheln' => ['tile-video']]);
+$docs = DocumentService::create();
+check('C. … a VIDEO type only: it does not', !$docs->waitsForImages($docs->get((int) $kachel->getId())) && $docs->waitingForImagesIn(9) === []);
 
-// The type's name gone from the config, then a malformed file.
-unlink($videoFile);
-removeTree($site . '/var/cache');
-$wire();
-check('C. the type gone from the config: the folder is no slot, `default` applies again', SaveService::create()->effectiveVideoType(3) === null && SaveService::create()->effectiveProfile(3)?->name === 'default');
-file_put_contents($videoFile, "<?php\nreturn " . var_export(['front' => ['slider-video' => ['mobile' => ['w' => 720]]]], true) . ";\n");
-removeTree($site . '/var/cache');
-$wire();
-check('C. a malformed config: loud where the type is asked for', refusedWith(static fn () => SaveService::create()->effectiveProfile(3), "'h' is required"));
+$types(['slider-video' => ['mobile' => ['w' => 720]]], ['slot' => ['slider-video']]);
+check('C. a malformed config: loud where a type is asked for', refusedWith(static fn () => SaveService::create()->folderRules()->of(3), "'h' is required"));
 check('C. … the services of the public delivery are still built', refusal(static fn () => DocumentService::create()) === '');
 }
 
@@ -447,36 +418,43 @@ final class VideoTypesActivity
     }
 }
 
-$types = static function (array $front) use ($videoFile, $site, $wire): void {
-    file_put_contents($videoFile, "<?php\nreturn " . var_export(['front' => $front], true) . ";\n");
-    removeTree($site . '/var/cache');
-    $wire();
-};
 $other = ['wide' => ['w' => 1600, 'h' => 900], 'small' => ['w' => 400, 'h' => 300, 'media' => '(max-width: 500px)'], 'fit' => 'cover'];
 $front = ['tile-video' => $tile, 'slider-video' => $slider, 'other-video' => $other];
 
-// 1 Drive › 2 front (public) › 3 slot (slider-video) › 4 innen (inherits); 5 anderer (other-video); 6 kacheln (image type)
-//   › 7 darunter (inherits it); 8 frei › 9 unten; 10 tresor (sealed, slider-video); 11 intern (protected) › 12 slot2 (slider-video); 13 leer
+// 1 Drive › 2 front (public) › 3 slot (slider-video) › 4 innen (inherits); 5 anderer (other-video); 6 kacheln (kachel)
+//   › 7 darunter (inherits it); 8 frei › 9 unten; 10 tresor (sealed, slider-video); 11 intern (protected) › 12 slot2 (slider-video);
+//   13 leer; 14 gemischt (kachel, slider-video); 15 wahl (slider-video, other-video)
+$lists = [
+    'slot'         => ['slider-video'],
+    'anderer'      => ['other-video'],
+    'kacheln'      => ['kachel'],
+    'tresor'       => ['slider-video'],
+    'intern/slot2' => ['slider-video'],
+    'gemischt'     => ['kachel', 'slider-video'],
+    'wahl'         => ['slider-video', 'other-video'],
+];
 file_put_contents($foldersFile, json_encode([
     $folder(1, null, 'Drive', ['key' => 'drive', 'system' => true]),
     $folder(2, 1, 'front', ['delivery_mode' => 'public']),
-    $folder(3, 2, 'slot', ['profile' => 'slider-video']),
+    $folder(3, 2, 'slot'),
     $folder(4, 3, 'innen'),
-    $folder(5, 2, 'anderer', ['profile' => 'other-video']),
-    $folder(6, 2, 'kacheln', ['profile' => 'kachel']),
+    $folder(5, 2, 'anderer'),
+    $folder(6, 2, 'kacheln'),
     $folder(7, 6, 'darunter'),
     $folder(8, 2, 'frei'),
     $folder(9, 8, 'unten'),
-    $folder(10, 2, 'tresor', ['profile' => 'slider-video', 'delivery_mode' => 'sealed']),
+    $folder(10, 2, 'tresor', ['delivery_mode' => 'sealed']),
     $folder(11, 2, 'intern', ['delivery_mode' => 'protected']),
-    $folder(12, 11, 'slot2', ['profile' => 'slider-video']),
+    $folder(12, 11, 'slot2'),
     $folder(13, 2, 'leer'),
+    $folder(14, 2, 'gemischt'),
+    $folder(15, 2, 'wahl'),
 ], JSON_PRETTY_PRINT));
 $documentsFile = $site . '/data/documents/documents.json';
 file_put_contents($documentsFile, '[]');
 removeTree($site . '/data/blobs');
 removeTree($site . '/public/media');
-$types($front);
+$types($front, $lists);
 ActivityLog::useHook(VideoTypesActivity::class);
 mkdir($base . '/in', 0777, true);
 
@@ -540,7 +518,7 @@ $private = static fn (object $response, string $property): mixed => (new Reflect
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "D. A new video\n";
 $chunks = ChunkedUploadService::create();
-check('D. begin refuses a name that is no .mp4 at once, naming the type', str_contains($ends(static fn () => $chunks->begin(3, 'film.mov', 10)), 'nimmt nur Videos (MP4) vom Typ «Slider-video»'));
+check('D. begin refuses a name that is no .mp4 at once, naming the list', str_contains($ends(static fn () => $chunks->begin(3, 'film.mov', 10)), 'nimmt nur Slider-video (MP4) auf'));
 check('D. … in a folder without a video type it takes it', preg_match('/^[a-f0-9]{32}$/', $open = $chunks->begin(8, 'film.mov', 10)) === 1);
 $chunks->abort($open);
 $wide  = TestMp4::bytes(1920, 1080, 'wide');
@@ -700,7 +678,7 @@ $cases  = [
     'a file that does not fit ITS size'          => [$apply(['desktop' => $good, 'mobile' => $good === '' ? '' : $tall, 'x' => '']), 'refused invalid', ''],
     'a file too small for the size it is put in' => [$apply(['desktop' => $tall]), 'refused invalid', 'Desktop: 720 × 1280, verlangt mindestens 1920 × 800'],
     'another type than the folder has'           => [$apply(['desktop' => $good], 'tile-video'), 'refused stale', 'inzwischen geändert'],
-    'a folder without a video type'              => [$apply(['desktop' => $good], 'slider-video', 8), 'refused stale', 'keinen Videotyp'],
+    'a folder without a video type'              => [$apply(['desktop' => $good], 'slider-video', 8), 'refused stale', 'inzwischen geändert'],
     'a folder that does not exist'               => [$apply(['desktop' => $good], 'slider-video', 99), 'refused stale', ''],
 ];
 foreach ($cases as $label => [$work, $kind, $needle]) {
@@ -726,7 +704,7 @@ $picture = TestJpeg::quadrants(300, 200);
 foreach ($saves as $label => $put) {
     $count = count($rows());
     $got   = $ends(static fn () => $put('foto.jpg', $picture, 'image/jpeg', 4));
-    check("H. {$label} picture into a slot: refused, the type named", str_contains($got, 'nimmt nur Videos (MP4) vom Typ «Slider-video»') && count($rows()) === $count, $got);
+    check("H. {$label} picture into a slot: refused, the list named", str_contains($got, 'nimmt nur Slider-video (MP4) auf') && count($rows()) === $count, $got);
     check("H. {$label} PDF, a MOV by name, a renamed text alike", str_contains($ends(static fn () => $put('a.pdf', "%PDF-1.4\n%%EOF", 'application/pdf', 4)), 'nimmt nur') && str_contains($ends(static fn () => $put('a.mov', $wide, 'video/quicktime', 4)), 'nimmt nur')
         && str_contains($ends(static fn () => $put('a.mp4', 'text only', 'text/plain', 4)), 'keine MP4-Datei'));
     $got = $ends(static fn () => $put('klein.mp4', TestMp4::bytes(640, 360), 'video/mp4', 4));
@@ -742,13 +720,21 @@ check('H. a folder without a type takes a video as before: a plain one', !$plain
 foreach ([6 => 'the folder itself', 7 => 'an inheriting subfolder'] as $folderId => $where) {
     foreach ($saves as $label => $put) {
         $got = $ends(static fn () => $put('film.mp4', $wide, 'video/mp4', $folderId));
-        check("H. {$label} video into an image type ({$where}): refused with the way out", str_contains($got, 'Bildtyp «Kachel»') && str_contains($got, 'Ordner mit Videotyp oder ohne Typ'), $got);
+        check("H. {$label} video into a list of image types ({$where}): refused, the list named", str_contains($got, 'nimmt nur Kachel (Bild) auf'), $got);
     }
+    $got = $ends(static fn () => $upload('a.pdf', "%PDF-1.4\n%%EOF", $folderId));
+    check("H. … and a PDF ({$where})", str_contains($got, 'nimmt nur Kachel (Bild) auf'), $got);
 }
 check('H. … a picture goes in as before', $upload('foto.jpg', $picture, 6)->getImage() !== []);
 $move = static fn (int $id, int $folderId): string => $ends(static fn () => $docs()->move($id, $folderId));
-check('H. a video moved into an image-type folder: refused, plain or display', str_contains($move((int) $plain->getId(), 6), 'Bildtyp «Kachel»') && str_contains($move((int) $plain->getId(), 7), 'Bildtyp «Kachel»') && str_contains($move($fid, 6), 'Bildtyp «Kachel»') && $row($fid)['folder_id'] === 3);
+check('H. a video moved into a list of image types: refused, plain or display', str_contains($move((int) $plain->getId(), 6), 'nimmt nur Kachel') && str_contains($move((int) $plain->getId(), 7), 'nimmt nur Kachel') && str_contains($move($fid, 6), 'nimmt nur Kachel') && $row($fid)['folder_id'] === 3);
 check('H. a plain video moved into a slot: refused; into another plain folder it goes', str_contains($move((int) $plain->getId(), 3), 'nimmt nur') && $move((int) $plain->getId(), 9) === '' && $row((int) $plain->getId())['folder_id'] === 9);
+check('H. a display video moved to a list without its type: refused; one that has it, and a folder without a list, take it with its files', str_contains($move($fid, 5), 'nimmt nur Other-video (MP4) auf') && $move($fid, 14) === '' && $move($fid, 8) === ''
+    && $docs()->videoMarks($docs()->get($fid)) === ['type-changed' => 'Typ passt nicht zum Ordner'] && $move($fid, 3) === '' && count($blobs($fid)) === 4 && !isset($docs()->videoMarks($docs()->get($fid))['type-changed']));
+$both = [$upload('foto.jpg', $picture, 14), $upload('film.mp4', TestMp4::bytes(1920, 1080, 'both'), 14)];
+check('H. a list of both: the picture becomes the image type, the film the video type', [$both[0]->getProfile(), $both[1]->getProfile(), $both[1]->isDisplayVideo()] === ['kachel', 'slider-video', true]);
+$got = $ends(static fn () => $upload('a.pdf', "%PDF-1.4\n%%EOF", 14));
+check('H. … anything else is refused, all of it named', str_contains($got, 'nimmt nur Kachel (Bild) und Slider-video (MP4) auf'), $got);
 // A video that lay there before the rule: written past the gate.
 $list = $rows();
 foreach ($list as &$each) {
@@ -758,28 +744,28 @@ foreach ($list as &$each) {
 }
 unset($each);
 file_put_contents($documentsFile, json_encode($list, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-check('H. a video that lies in an image-type folder already: overwriting by its name works', $upload('film.mp4', TestMp4::bytes(640, 362), 6, true)->getId() === $plain->getId());
+check('H. a video that lies in a list of image types already: new bytes under its name are refused too', str_contains($ends(static fn () => $upload('film.mp4', TestMp4::bytes(640, 362), 6, true)), 'nimmt nur Kachel') && $row((int) $plain->getId())['size_bytes'] === strlen(TestMp4::bytes(640, 360)));
 $docs()->delete((int) $plain->getId());
 check('H. … restored from the trash it comes back', $ends(static fn () => $docs()->restore((int) $plain->getId())) === '');
 check('H. … it may leave', $move((int) $plain->getId(), 9) === '');
 
 $folders = static fn (): FolderService => FolderService::create();
+$slot    = static fn (int $id): ?string => array_key_first(SaveService::create()->folderRules()->of($id)->list?->videoTypes ?? []);
 $got     = $ends(static fn () => $folders()->move(8, 3));
-check('H. a folder moved below a slot: refused when a file of its subtree would inherit, file and folder named', str_contains($got, 'nimmt nur') && str_contains($got, '«unten»') && str_contains($got, '«film.mp4»'), $got);
-check('H. … below an image type: refused for its video', str_contains($ends(static fn () => $folders()->move(8, 6)), 'Bildtyp «Kachel»'));
-check('H. … an own type below keeps deciding: the slot moves with its videos', $ends(static fn () => $folders()->move(12, 8)) === '' && SaveService::create()->effectiveVideoType(12)?->name === 'slider-video');
-check('H. … an empty folder goes below a slot', $ends(static fn () => $folders()->move(13, 3)) === '' && SaveService::create()->effectiveVideoType(13)?->name === 'slider-video');
+check('H. a folder moved below a slot: refused while a folder of its subtree holds a file, both named', str_contains($got, 'lässt sich so nicht') && str_contains($got, '«unten»') && str_contains($got, '«film.mp4»'), $got);
+check('H. … below a list of image types too', str_contains($ends(static fn () => $folders()->move(8, 6)), 'lässt sich so nicht'));
+check('H. … an empty folder goes below a slot', $ends(static fn () => $folders()->move(13, 3)) === '' && $slot(13) === 'slider-video');
 foreach ([5 => 'another video type', 2 => 'no type at all'] as $target => $where) {
     $got = $ends(static fn () => $folders()->move(4, $target));
-    check("H. … a folder of display videos does not come under {$where} by a move", str_contains($got, 'lässt sich nicht ändern') && str_contains($got, '«innen»') && SaveService::create()->effectiveVideoType(4)?->name === 'slider-video', $got);
+    check("H. … a folder of display videos does not come under {$where} by a move", str_contains($got, 'lässt sich so nicht') && str_contains($got, '«innen»') && $slot(4) === 'slider-video', $got);
 }
 check('H. … under the same type it does', $ends(static fn () => $folders()->move(4, 13)) === '' && !isset($docs()->videoMarks($docs()->get($sid))['type-changed']) && $ends(static fn () => $folders()->move(4, 3)) === '');
 $note = $upload('notiz.pdf', "%PDF-1.4\n%%EOF", 8);
 $docs()->delete((int) $note->getId());
 $docs()->delete((int) $plain->getId());
-check('H. an emptied folder takes a video type, the trash and a subfolder with its own type block nothing', $ends(static fn () => $folders()->setProfile(8, 'tile-video')) === '' && SaveService::create()->effectiveVideoType(8)?->name === 'tile-video');
-$got = $ends(static fn () => $docs()->restore((int) $note->getId()));
-check('H. … and then a document from the trash does not come back into it', str_contains($got, 'nimmt nur') && $row((int) $note->getId())['deleted_at'] !== null, $got);
+$types($front, ['frei' => ['tile-video']] + $lists);
+check('H. the config gives a folder a list: what lay in its trash still comes back', $slot(8) === 'tile-video' && $ends(static fn () => $docs()->restore((int) $note->getId())) === '' && $row((int) $note->getId())['deleted_at'] === null);
+$types($front, $lists);
 $docs()->delete($sid);
 check('H. … a display video does', $ends(static fn () => $docs()->restore($sid)) === '' && $row($sid)['deleted_at'] === null);
 $pic  = $docs()->saveGenerated($picture, $request('kachel.jpg', 'image/jpeg', 6));
@@ -793,7 +779,7 @@ unset($each);
 file_put_contents($documentsFile, json_encode($list, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 $files = $blobs((int) $pic->getId());
 $rebuilt = array_column(VariantRebuild::create()->run(true), null, 'id');
-check('H. the rebuild leaves a picture in a slot alone, and every video', ($rebuilt[(int) $pic->getId()]['status'] ?? '') === SaveService::REBUILD_SKIPPED && $blobs((int) $pic->getId()) === $files && !isset($rebuilt[$fid]) && count($blobs($fid)) === 4, json_encode($rebuilt[(int) $pic->getId()] ?? null));
+check('H. the rebuild leaves a picture in a video slot alone, and every video', ($rebuilt[(int) $pic->getId()]['status'] ?? '') === SaveService::REBUILD_SKIPPED && $blobs((int) $pic->getId()) === $files && !isset($rebuilt[$fid]) && count($blobs($fid)) === 4, json_encode($rebuilt[(int) $pic->getId()] ?? null));
 check('H. … it can be moved out again', $move((int) $pic->getId(), 6) === '');
 
 // ═══════════════════════════════════════════════════════════════════════════════════
@@ -834,20 +820,12 @@ removeTree($site . '/data/dms/chunks');
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "J. Another type\n";
-foreach (['another video type' => 'tile-video', 'an image type' => 'kachel'] as $label => $name) {
-    $got = $ends(static fn () => $folders()->setProfile(3, $name));
-    check("J. a folder that holds display videos does not take {$label}", str_contains($got, 'lässt sich nicht ändern') && $stored(3) === 'slider-video', $got);
-}
-check('J. … nor lose its own', str_contains($ends(static fn () => $folders()->setProfile(3, null)), 'lässt sich nicht ändern') && $stored(3) === 'slider-video');
-check('J. … nor does a subfolder get another one than it inherits; the same name changes nothing', str_contains($ends(static fn () => $folders()->setProfile(4, 'tile-video')), 'lässt sich nicht ändern') && $stored(4) === null
-    && $ends(static fn () => $folders()->setProfile(4, 'slider-video')) === '' && $ends(static fn () => $folders()->setProfile(4, null)) === '');
-$walk = $service()->apply(3, 'slider-video', 'Wanderer', ['desktop' => $stage(3, 'w.mp4', $wide, $frame(960, 540)), 'mobile' => $stage(3, 'wm.mp4', $phone, $frame(360, 640))], 2, false, 9);
+$walk = $service()->apply(13, 'slider-video', 'Wanderer', ['desktop' => $stage(13, 'w.mp4', $wide, $frame(960, 540)), 'mobile' => $stage(13, 'wm.mp4', $phone, $frame(360, 640))], 2, false, 9);
 $wid  = (int) $walk->getId();
 $was  = $row($wid);
-$old  = $docs()->publicUrl($walk, 'mobile');
-$docs()->move($wid, 5);
-check('J. moved into another slot: files, rows and type stay, the mark says so', $row($wid)['variants'] === $was['variants'] && $row($wid)['video'] === $was['video'] && $row($wid)['profile'] === 'slider-video' && $docs()->videoMarks($docs()->get($wid)) === ['type-changed' => 'Videotyp des Ordners geändert']);
-check('J. … the old address and its copies are gone', !is_file($site . '/public' . strtok((string) $old, '?')) && $docs()->resolve(['front', 'anderer', 'wanderer.mobile.mp4']) !== null);
+$types($front, ['slot/leer' => ['other-video']] + $lists);
+check('J. the config gives the folder another type: files, rows and type stay, the mark says so', $row($wid) === $was && $docs()->videoMarks($docs()->get($wid)) === ['type-changed' => 'Typ passt nicht zum Ordner']);
+check('J. … a window of the old type and a poster for it are refused', str_starts_with($ends(static fn () => $service()->applyTo($wid, 'slider-video', ['desktop' => 'stored:desktop'], $seen($wid))), 'refused stale') && str_starts_with($ends(static fn () => $service()->poster($wid, 'desktop', $frame(960, 540), 1, $seen($wid))), 'refused invalid'));
 $state = $service()->stateOf($wid);
 check('J. the window offers the stored files for the new sizes they pass', $state['type']->name === 'other-video' && $state['assigned'] == ['wide' => 'stored:desktop', 'small' => 'stored:mobile'], json_encode($state['assigned']));
 $service()->applyTo($wid, 'other-video', $state['assigned'], $state['seenAt'], null, null, 9);
@@ -857,14 +835,13 @@ check('J. … no mark', $docs()->videoMarks($docs()->get($wid)) === []);
 check('J. a stored file must pass the size it changes to', str_contains($ends(static fn () => $service()->applyTo($wid, 'other-video', ['small' => 'stored:wide', 'wide' => 'stored:small'], $seen($wid))), 'Wide: 720 × 1280'));
 
 // Two stored sizes exchange their files.
-$types(['drei-video' => ['fit' => 'contain', 'a' => ['w' => 100, 'h' => 100], 'b' => ['w' => 100, 'h' => 100, 'media' => '(hover)'], 'c' => ['w' => 100, 'h' => 100, 'media' => '(max-width: 9px)']]] + $front);
-check('J. a folder a single video was moved into keeps its type as well', str_contains($ends(static fn () => $folders()->setProfile(5, 'drei-video')), 'lässt sich nicht ändern'));
-$folders()->setProfile(13, 'drei-video'); // empty
-$three = [];
+$three = ['slot/leer' => ['drei-video']] + $lists;
+$types(['drei-video' => ['fit' => 'contain', 'a' => ['w' => 100, 'h' => 100], 'b' => ['w' => 100, 'h' => 100, 'media' => '(hover)'], 'c' => ['w' => 100, 'h' => 100, 'media' => '(max-width: 9px)']]] + $front, $three);
+$sized = [];
 foreach (['a' => 900, 'b' => 300, 'c' => 200] as $size => $w) {
-    $three[$size] = $stage(13, "{$size}.mp4", TestMp4::bytes($w, $w, $size), $frame($w, $w, intdiv($w, 4)));
+    $sized[$size] = $stage(13, "{$size}.mp4", TestMp4::bytes($w, $w, $size), $frame($w, $w, intdiv($w, 4)));
 }
-$swap = $service()->apply(13, 'drei-video', 'Tausch', $three, 1, false, 9);
+$swap = $service()->apply(13, 'drei-video', 'Tausch', $sized, 1, false, 9);
 $tid  = (int) $swap->getId();
 $sums = array_map(static fn (array $v): string => $v['sum'], $row($tid)['variants']);
 $service()->applyTo($tid, 'drei-video', ['a' => 'stored:a', 'b' => 'stored:c', 'c' => 'stored:b'], $seen($tid));
@@ -876,20 +853,39 @@ $service()->applyTo($tid, 'drei-video', ['a' => 'stored:b', 'b' => 'stored:a'], 
 check('J. the original may fill another size: it stays the original', $row($tid)['video']['leading'] === 'b' && $blob($tid, 'orig.mp4') === TestMp4::bytes(900, 900, 'a') && $blobs($tid) === ['a.mp4', 'm.jpg', 'orig.mp4', 'poster-a.jpg', 'poster-b.jpg', 's.jpg'] && $blob($tid, 'a.mp4') === TestMp4::bytes(200, 200, 'c'), json_encode($blobs($tid)));
 
 // The config changes under stored videos.
-$types(['drei-video' => ['fit' => 'contain', 'a' => ['w' => 5000, 'h' => 5000], 'neu' => ['w' => 100, 'h' => 100, 'media' => '(hover)']]] + $front);
+$types(['drei-video' => ['fit' => 'contain', 'a' => ['w' => 5000, 'h' => 5000], 'neu' => ['w' => 100, 'h' => 100, 'media' => '(hover)']]] + $front, $three);
 check('J. a size grew, one came, the leading one\'s went: marks, nothing lost', $docs()->videoMarks($docs()->get($tid)) === ['missing' => 'Grösse Neu fehlt', 'smaller' => 'Kleiner als Videotyp'] && count($blobs($tid)) === 6, json_encode($docs()->videoMarks($docs()->get($tid))));
 $state = $service()->stateOf($tid);
 check('J. … a file keeps its size though it grew; the original is offered for the new one', $state['assigned'] == ['a' => 'stored:a', 'neu' => 'stored:b'], json_encode($state['assigned']));
 $service()->applyTo($tid, 'drei-video', $state['assigned'], $state['seenAt']);
 check('J. … applied', $row($tid)['video']['leading'] === 'neu' && $blobs($tid) === ['a.mp4', 'm.jpg', 'orig.mp4', 'poster-a.jpg', 'poster-neu.jpg', 's.jpg'], json_encode($blobs($tid)));
-$types(['drei-video' => ['fit' => 'contain', 'gross' => ['w' => 2000, 'h' => 2000]]] + $front);
+$types(['drei-video' => ['fit' => 'contain', 'gross' => ['w' => 2000, 'h' => 2000]]] + $front, $three);
 check('J. the leading file fits nowhere any more and nothing new is there: refused, not removed', str_contains($ends(static fn () => $service()->applyTo($tid, 'drei-video', ['gross' => 'stored:neu'], $seen($tid))), 'Gross: 900 × 900'));
 $big = TestMp4::bytes(2000, 2000, 'big');
 $service()->applyTo($tid, 'drei-video', ['gross' => $stage(13, 'gross.mp4', $big)], $seen($tid));
 check('J. … a new file takes its place as the original', $row($tid)['video']['leading'] === 'gross' && $blob($tid, 'orig.mp4') === $big && $blobs($tid) === ['orig.mp4'], json_encode($blobs($tid)));
-$types(['slider-video' => $slider]);
-check('J. the type gone from the config: the mark, the files stay; the window has no type', $docs()->videoMarks($docs()->get($tid)) === ['type-changed' => 'Videotyp des Ordners geändert'] && str_contains($ends(static fn () => $service()->stateOf($tid)), 'keinen Videotyp') && $blob($tid, 'orig.mp4') === $big);
-$types($front);
+$types(['slider-video' => $slider], $three);
+check('J. the type gone from the config, the parent\'s list holds: the mark, the files stay; the window offers that one', $docs()->videoMarks($docs()->get($tid)) === ['type-changed' => 'Typ passt nicht zum Ordner'] && $service()->stateOf($tid)['type']->name === 'slider-video' && $blob($tid, 'orig.mp4') === $big);
+$types($front, $lists);
+
+// Several types speak for one film: a person decides.
+$names = static fn (array $state): array => array_map(static fn (VideoType $t): string => $t->name, $state['types']);
+$one   = $stage(15, 'quer.mp4', $wide);
+$state = $service()->state(15, [$one]);
+check('J. a film two types take equally well: both are candidates, the first of the list is shown', $names($state) === ['slider-video', 'other-video'] && $state['type']->name === 'slider-video' && $state['assigned'] === ['desktop' => $one], json_encode($names($state)));
+$state = $service()->state(15, [$one], 'other-video');
+check('J. … asked with the other one: its sizes and proposals', $names($state) === ['slider-video', 'other-video'] && $state['type']->name === 'other-video' && $state['assigned'] === ['wide' => $one] && array_keys($state['files'][$one]['fits']) === ['wide', 'small']);
+check('J. … a type the list does not have is refused', str_starts_with($ends(static fn () => $service()->state(15, [$one], 'tile-video')), 'refused stale') && str_starts_with($ends(static fn () => $service()->apply(15, 'tile-video', 'X', ['t550' => $one])), 'refused stale'));
+$tall = $stage(15, 'hoch.mp4', $phone);
+$state = $service()->state(15, [$tall, $one]);
+check('J. an upright film beside it: the type with a size for each orientation is the only one', $names($state) === ['slider-video'] && $state['assigned'] == ['desktop' => $one, 'mobile' => $tall], json_encode($names($state)));
+$tiny = $stage(15, 'klein.mp4', TestMp4::bytes(200, 100));
+check('J. a film no type takes: all of the list, so its reasons can be read', $names($service()->state(15, [$tiny])) === ['slider-video', 'other-video']);
+$pick = (int) $service()->apply(15, 'other-video', 'Gewählt', ['wide' => $one], null, false, 9)->getId();
+check('J. the chosen type is stored, and then the video keeps it: one candidate, no mark for the type', $row($pick)['profile'] === 'other-video' && $names($service()->stateOf($pick, [$tall])) === ['other-video'] && !isset($docs()->videoMarks($docs()->get($pick))['type-changed']));
+$service()->discard([$tall, $tiny]);
+$byName = $service()->store(15, 'Import gewählt', ['wide' => $temp('g.mp4', $wide)]);
+check('J. store() takes the type that has every size named', $byName->getProfile() === 'other-video' && str_contains($ends(static fn () => $service()->store(15, 'Import falsch', ['wide' => $temp('g.mp4', $wide), 'mobile' => $temp('h.mp4', $phone)])), 'gibt es im Videotyp nicht'));
 
 VideoTypesActivity::$seen = [];
 $files  = ['desktop' => $temp('import-w.mp4', $wide), 'mobile' => $temp('import-m.mp4', $phone)];

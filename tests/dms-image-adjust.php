@@ -191,21 +191,31 @@ file_put_contents($site . '/project-override/src/App/Config/imageProfilesConfig.
     'kachel' => ['format' => 'webp'] + $kachelSizes,
     'band'   => ['format' => 'jpg', 'b400' => ['w' => 400]],
     'alt'    => ['w400' => ['w' => 400]],
-]], true) . ";\n");
+], 'studio' => ['default' => ['format' => 'webp'] + $kachelSizes]], true) . ";\n");
+/** The folders that list a type. */
+$setLists = static function (array $front) use ($site): void {
+    file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => $front], true) . ";\n");
+    removeTree($site . '/var/cache');
+};
+$lists = ['kachel' => ['kachel'], 'band' => ['band'], 'beides' => ['kachel', 'band']];
+$setLists($lists + ['see' => ['kachel']]);
 
 // 1 Drive › 2 front (public) › 3 kachel (WebP 3:2) · 4 band (JPG, no aspect) · 5 alt, 6 ablage (legacy)
-// · 7 mappe (no profile of its own, inside ablage) · 8 see (kachel, for 5a).
+// · 7 mappe (no profile of its own, inside ablage) · 8 see (kachel, for 5a) · 10 beides (kachel and band);
+// 9 studio: a partition whose `default` is an image type.
 $folder = static fn (int $id, ?int $parent, string $name, array $extra = []): array => $extra + ['id' => $id, 'name' => $name, 'active' => true, 'slug' => strtolower($name), 'delivery_mode' => null, 'sort_key' => $id, 'parent_id' => $parent, 'system' => false];
 mkdir($site . '/data/documents', 0777, true);
 file_put_contents($site . '/data/documents/folders.json', json_encode([
     $folder(1, null, 'Drive', ['key' => 'drive', 'system' => true]),
     $folder(2, 1, 'front', ['delivery_mode' => 'public']),
-    $folder(3, 2, 'kachel', ['profile' => 'kachel']),
-    $folder(4, 2, 'band', ['profile' => 'band']),
+    $folder(3, 2, 'kachel'),
+    $folder(4, 2, 'band'),
     $folder(5, 2, 'alt', ['profile' => 'alt']),
     $folder(6, 2, 'ablage', ['profile' => 'alt']),
     $folder(7, 6, 'mappe'),
-    $folder(8, 2, 'see', ['profile' => 'kachel']),
+    $folder(8, 2, 'see'),
+    $folder(9, 1, 'studio'),
+    $folder(10, 2, 'beides'),
 ], JSON_PRETTY_PRINT));
 $documentsFile = $site . '/data/documents/documents.json';
 file_put_contents($documentsFile, '[]');
@@ -228,7 +238,7 @@ final class ImageAdjustFakeAuth
             : new \Z77\Shared\Auth\AuthUser(['id' => 12, 'user_name' => 'erna', 'roles' => ['admin'], 'realm' => \Z77\Shared\Auth\AuthUser::REALM_BACKEND]);
     }
 }
-DI::getInstance(true)
+$wire = static fn () => DI::getInstance(true)
     ->set('CacheManager', \Z77\Core\Libraries\CacheManager::class, true)
     ->set('FileFinder', fn ($c) => new \Z77\Core\Libraries\FileFinder($c->get('CacheManager')), true)
     ->set('ConfigManager', fn ($c) => new \Z77\Core\Libraries\ConfigManager($c->get('FileFinder'), $c->get('CacheManager')), true)
@@ -237,6 +247,7 @@ DI::getInstance(true)
     ->set('DataSourceResolver', fn () => new \Z77\Persistence\Resolver\DataSourceResolver(['file' => 'File']), true)
     ->set('UnifiedEntityManager', fn ($c) => new \Z77\Persistence\Resolver\UnifiedEntityManager($c->get('DataSourceResolver')), true)
     ->set('AuthService', fn () => new ImageAdjustFakeAuth(), true);
+$wire();
 DI::getCacheManager()->setCacheDir($site . '/var/cache');
 
 $stored = static function (int $id) use ($documentsFile): array {
@@ -296,6 +307,7 @@ check('B. the centre crop, marked automatic, not in shape', $state['crop'] === [
 check('B. the type\'s own values per format', $state['defaults'] === ['format' => 'webp', 'sharpen' => 'medium', 'quality' => ['jpg' => 60, 'webp' => 75]], json_encode($state['defaults']));
 check('B. no choice yet, the formats this machine writes, not transparent', $state['choice'] === ['format' => null, 'quality' => null, 'sharpen' => null]
     && in_array('webp', $state['formats'], true) && in_array('jpg', $state['formats'], true) && $state['transparent'] === false, json_encode($state['formats']));
+check('B. one type in the list: no other candidate', array_column($state['types'], 'name') === ['kachel']);
 check('B. the stamp is the record\'s', $state['seenAt'] !== '' && $state['seenAt'] === ($stored($fid)['image']['at'] ?? null));
 
 // ═══════════════════════════════════════════════════════════════════════════════════
@@ -365,6 +377,20 @@ $seen = (string) $row['image']['at'];
 $adjust->apply($gid, null, 'png', '', '', $gstate['seenAt'], 9);
 check('D. the transparent picture as PNG', ($stored($gid)['variants']['t300']['ext'] ?? '') === 'png');
 
+$both  = $docs->saveGenerated(TestJpeg::quadrants(1200, 600), $req('beides.jpg', 'image/jpeg', 10));
+$bid   = (int) $both->getId();
+$state = $adjust->state($bid);
+check('D. two types in the list: the picture\'s own first asked, both offered', $both->getProfile() === 'kachel' && $state['type']->name === 'kachel' && array_column($state['types'], 'name') === ['kachel', 'band'], json_encode(array_column($state['types'], 'name')));
+$state = $adjust->state($bid, 'band');
+check('D. … asked with the other one: its shape and values, nothing written', $state['type']->name === 'band' && $state['aspect'] === null && $state['defaults']['format'] === 'jpg' && $stored($bid)['profile'] === 'kachel');
+check('D. … a type the folder does not list is refused', refusedAs(static fn () => $adjust->state($bid, 'alt')) === ImageAdjustRefused::INVALID && refusedAs(static fn () => $adjust->apply($bid, null, '', '', '', $state['seenAt'], 9, 'gibt-es-nicht')) === ImageAdjustRefused::INVALID);
+$shown = $adjust->preview($bid, null, '', '', '', 'band');
+check('D. … the preview is of the chosen type', $shown['ours']['format'] === 'jpg' && $shown['ours']['w'] === 400, json_encode($shown['ours']));
+$adjust->apply($bid, null, '', '', '', $state['seenAt'], 9, 'band');
+$row = $stored($bid);
+check('D. … applied: the entry is of that type, the sizes of the other one are gone', $row['profile'] === 'band' && $keys($row['variants']) === ['b400', 'm', 's'] && DocumentService::create()->imageMarks(DocumentService::create()->get($bid)) === [], json_encode(array_keys($row['variants'])));
+check('D. … and it keeps it: the rebuild finds nothing to do', DocumentService::create()->recomputeImage($bid)['status'] === SaveService::REBUILD_UNCHANGED && $adjust->state($bid)['type']->name === 'band');
+
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "E. The preview files\n";
 $stage = $adjust->stage($fid);
@@ -410,6 +436,9 @@ echo "F. Gaps closed in stage 5\n";
 $see = $docs->saveGenerated($square, $req('see.jpg', 'image/jpeg', 8));
 $sid = (int) $see->getId();
 check('F. a picture of the type folder has its record', ($stored($sid)['image']['crop'] ?? null) !== null);
+$setLists($lists);
+$wire();
+DI::getCacheManager()->setCacheDir($site . '/var/cache');
 FolderService::create()->setProfile(8, 'alt');
 $re = DocumentService::create()->recomputeImage($sid);
 $row = $stored($sid);
@@ -461,11 +490,13 @@ check('G. into a legacy folder the rule per extension: «haus.png» keeps «haus
 $berg1 = $moveDocs->saveGenerated($square, $req('berg.jpg', 'image/jpeg', 7));
 $berg2 = $moveDocs->saveGenerated(alphaPng(900, 600, false), $req('berg.png', 'image/png', 7));
 check('G. inside the legacy folder «mappe» both pictures are «berg»', $berg1->getSlug() === 'berg' && $berg2->getSlug() === 'berg');
-FolderService::create()->move(7, 3);
-check('G. the folder moved under the type folder: the first keeps «berg», the second gets «berg-2»',
+$refused = thrown(static fn () => FolderService::create()->move(7, 3));
+check('G. … not movable under a folder with a list while it holds pictures', $refused === \RuntimeException::class && ($stored((int) $berg2->getId())['slug'] ?? '') === 'berg', $refused);
+FolderService::create()->move(7, 9);
+check('G. moved where the partition\'s `default` is an image type: the first keeps «berg», the second gets «berg-2»',
     ($stored((int) $berg1->getId())['slug'] ?? '') === 'berg' && ($stored((int) $berg2->getId())['slug'] ?? '') === 'berg-2',
     ($stored((int) $berg1->getId())['slug'] ?? '') . ' / ' . ($stored((int) $berg2->getId())['slug'] ?? ''));
-$wait = DocumentService::create()->waitingForImagesIn(3);
+$wait = DocumentService::create()->waitingForImagesIn(9);
 check('G. … both wait for «Neu rechnen» (the folder move recomputes nothing itself)', in_array((int) $berg1->getId(), $wait, true) && in_array((int) $berg2->getId(), $wait, true), json_encode($wait));
 $re = DocumentService::create()->recomputeImage((int) $berg2->getId());
 check('G. … recomputed without a collision', $re['status'] === SaveService::REBUILD_CHANGED, json_encode($re));

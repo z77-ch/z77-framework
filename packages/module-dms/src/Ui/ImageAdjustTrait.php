@@ -364,13 +364,14 @@ trait ImageAdjustTrait
     }
 
     /**
-     * The image type a folder resolves to (its own, an ancestor's or the partition's), or null —
-     * a legacy profile is none. The ONE question behind the image-type pieces of an upload: the
+     * The image type the upload names for a folder: the first of its list, without a list the
+     * partition's `default` where that is one; null = none. The ONE question behind the image-type pieces of an upload: the
      * Drive's folder options and the media picker's shown folder.
      */
     private function folderImageType(int $folderId, ?\Z77\Module\Dms\Services\SaveService $save = null): ?ImageProfile
     {
-        $type = ($save ?? \Z77\Module\Dms\Services\SaveService::create())->effectiveProfile($folderId);
+        $rule = ($save ?? \Z77\Module\Dms\Services\SaveService::create())->folderRules()->of($folderId);
+        $type = $rule->list !== null ? array_values($rule->list->imageTypes)[0] ?? null : $rule->profile;
 
         return $type !== null && $type->isImageType() ? $type : null;
     }

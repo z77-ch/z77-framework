@@ -16,11 +16,17 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
-- **module-dms — folder types in the config (stage 1, nothing uses it yet).** A third file beside `imageProfilesConfig.inc.php`
-  and `videoTypesConfig.inc.php` may name which types a folder allows, by its path:
-  `folderTypesConfig.inc.php`, partition → `'projekte/*/kachel' => ['kachel-hoch', 'kachel-video']`; `*` stands for exactly one folder
-  level, a literal beats it, subfolders inherit. `Types\FolderTypeRegistry` checks the file strictly and resolves a folder; uploads
-  and the Drive do not read it before the next stage. New harness `tests/dms-folder-types.php` (group `dms`). No migration.
+- **module-dms — the types of a folder stand in the config, by its path; a folder may allow several.** A third file beside
+  `imageProfilesConfig.inc.php` and `videoTypesConfig.inc.php`: `folderTypesConfig.inc.php`, partition →
+  `'projekte/*/kachel' => ['kachel-hoch', 'kachel-quer', 'kachel-video']`; `*` stands for exactly one folder level, a literal beats it,
+  subfolders inherit, a malformed file throws at load. The server picks the type of a file: a picture by its shape, a film by its orientation
+  and the sizes it passes. In a folder with a list everything else is refused on every way in (also a PDF, an SVG, a GIF), naming what the
+  folder takes; a slug is unique there regardless of the extension. A folder without a list behaves as before. Renaming or moving a folder
+  is refused while a folder in it holds documents and would get another list. New field `Document.transparent`. New harness
+  `tests/dms-folder-types.php` (group `dms`). No migration of data. **Upgrade:** image and video types are assigned by path in
+  `folderTypesConfig.inc.php`; the name of a profile with `format` stored on a folder no longer types its uploads. The health check
+  `dms.imaging` and the trial run of `bin/dms-rebuild-variants.php` list such folders with the line to write: check them BEFORE
+  `--apply`. Profiles without `format` stay assigned in the Drive's folder dialog.
 - **module-dms — a header probe for MP4 files (video types, stage 2).** `Videos\Mp4Probe::probe($path)`
   reads display size, turn, duration, picture codec and H.264 profile in pure PHP, by seeking (a file of several GB costs a few
   small reads), and refuses with a typed reason what browsers do not play everywhere — HEVC and other codecs with the hint to
@@ -28,13 +34,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-dms — video types in the config (first part, no screen yet).** A project may define display videos in
   `videoTypesConfig.inc.php` beside `imageProfilesConfig.inc.php`: per partition a type with its sizes (`w`, `h`, a CSS `media`
   condition per size, one base without) and an optional `fit`. The file is checked strictly at load; a name must not be an image
-  profile of the same partition. `FolderService::setProfile()` accepts a video type for an empty folder; while the folder or an
-  inheriting subfolder holds files the video type can neither be assigned nor changed nor removed, and moving the folder does not change
-  it either — a new format gets a new folder. Without the file nothing changes.
+  profile of the same partition. A folder gets it through `folderTypesConfig.inc.php`. Without the file nothing changes.
 - **module-dms — display videos are checked and stored as one document (video types, stage 4; no screen yet).**
   `Services\VideoTypeService` stores one MP4 per configured size with its posters (`apply()`, `applyTo()`, `poster()`, for importers
-  `store()`); files wait in the chunk staging area and nothing is stored before `apply`. A folder with a video type takes only an MP4
-  that passes one of its sizes, on every way in: upload, generated file, move, folder move, restore. Such a document is changed as
+  `store()`); files wait in the chunk staging area and nothing is stored before `apply`. A folder takes an MP4 only when it passes a size
+  of a video type in its list; several types that speak for a film equally well are reported for a person's choice. Such a document is changed as
   a set; an ordinary overwrite of it is refused. New activity action `document.video-changed`, new field `Document.video`
   (absent = a plain file). Window and picker follow. No migration.
 - **module-dms — the template helper `mediaVideo()` (video types, stage 5).** `mediaVideo('front/slider/see.mp4')` returns
@@ -67,14 +71,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   names `format` gets the type's sizes in the type's format, quality and sharpening, from the centre crop to the type's aspect,
   computed by `z77/imaging` (vips, else Imagick, else GD) and cleaned of metadata; the Drive previews stay GD's in the source format.
   Refused before anything is stored: a picture above 150 MP, a transparent picture into a JPG type. One computation at a time per
-  installation (`var/lib/dms/imaging.lock`). The Drive names «Ausschnitt automatisch», «Kleiner als Bildtyp», «Bildtyp des Ordners
-  geändert», «Fassungen fehlen» and «Farben nicht umgerechnet» in the row and the details. A single move into or out of an image
+  installation (`var/lib/dms/imaging.lock`). The Drive names «Ausschnitt automatisch», «Kleiner als Bildtyp», «Typ passt nicht zum
+  Ordner», «Fassungen fehlen» and «Farben nicht umgerechnet» in the row and the details. A single move into or out of an image
   type recomputes the picture; a new Drive action `recomputeImage` recomputes one document. `bin/dms-rebuild-variants.php` decides
   an image type by the stored record (a second pass and an engine update write nothing), names the reason per row, reports two
   pictures on one address (`collision`) and takes `--reencode`. A variant's ETag carries its content stamp. New dashboard health line
   `dms.imaging` while an image type is configured (no vips / Imagick, or `max_execution_time` below 300 s). In an image-type folder
   «Originalbild unverändert ausliefern» is ignored and a new slug is unique regardless of the extension. Without `format` nothing
-  changes. No migration. **Upgrade:** none; a project switches a folder by adding `format` to its profile, then runs the rebuild.
+  changes. No migration. **Upgrade:** none; a project switches a folder by listing the type for its path in
+  `folderTypesConfig.inc.php`, then runs the rebuild.
 - **module-dms — srcset of image types and the template helper `mediaSrcset()` (image tool, stage 4).** `mediaSrcset('front/kacheln/see.jpg')` returns `{src, srcset, width, height, alt, caption}` for a publicly delivered image — the same candidates as the `media-image` / `media-gallery` blocks, `src` the largest, `null` for anything `/media` would not hand out; the template writes `sizes` and `e()`-escapes every value. For a document of an image type (a profile with `format`) the srcset is the type's sizes, cropped to the slot, without the Drive previews; when one is missing the block renders nothing and the helper returns `null` (never the original). Documents of profiles without `format` render exactly as before. No migration.
 - **module-dms, kernel — «Bild anpassen» and «Neu rechnen» in the Drive (image tool, stage 5).** In the upload window an
   image-type folder shows «Bildtyp: Kachel · 1100 × 1600 · WebP» under «Zielordner», offers the switch «Bilder einzeln anpassen»
@@ -261,11 +266,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
-- **module-dms — a new video is refused in a folder with an image type.** Uploading, generating or moving a video into a folder whose
-  own or inherited profile is an image type (a profile with `format`) is refused with a hint to use a folder with a video type or
-  without a type; the same holds for moving a folder that contains videos below one. Videos already there stay, and overwriting
-  one by its name works as before. Profiles without `format` refuse nothing. **Upgrade:** a module or importer that writes videos into
-  such a folder must use another folder.
+- **module-dms — a folder with a list of types refuses what is not in it, for importers too.** A module or importer that writes files
+  through `saveGenerated()` or `VideoTypeService::store()` into a folder listed in `folderTypesConfig.inc.php` gets the same refusal as a
+  person: a PDF or a video beside pictures, a video that fits no size, also new bytes under the name of such a file already there.
+  `FolderService::setProfile()` takes no type any more. **Upgrade:** use a folder without a list for plain files.
 - **module-backend, module-newsletter, module-article — the action cell's split button is gone; a click on a picker only opens its menu.**
   The five split buttons became one picker each: «+ Newsletter ▾», «↓ Sicherung ▾», «+ Lagerbewegung ▾», «+ Eintrag ▾» (Übersetzungen),
   «+ Datensatz ▾» (Marketing-Datensätze); the everyday kind stands first in the menu. Nothing starts by a click on the button itself

@@ -6,8 +6,8 @@
  *
  *   (A) generated: `saveGenerated()` hands the poster on and the save path computes it — the same
  *       ladder, dimensions and files as an upload; the original's bytes stay as given;
- *   (B) uploaded (assembled file, the real `UploadService`): poster computed, also in an
- *       image-type folder (the `admin` ladder, never the type's sizes); without a poster none;
+ *   (B) uploaded (assembled file, the real `UploadService`): poster computed; without a poster none;
+ *       a folder that lists image types only takes no video, new or overwritten;
  *   (C) overwritten, both paths (`replaceFromUpload()` behind `UploadService`, `replace()`): the
  *       new poster replaces the old one in record, dimensions and files, id and slug stay, the
  *       static copy of the old poster is gone; an overwrite without a poster keeps no old one;
@@ -90,14 +90,15 @@ mkdir($site . '/project-override/src/App/Config', 0777, true);
 file_put_contents($site . '/project-override/src/App/Config/imageProfilesConfig.inc.php', "<?php\nreturn " . var_export(['front' => [
     'kachel' => ['format' => 'webp', 't300' => ['w' => 300, 'h' => 200]],
 ]], true) . ";\n");
+file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => ['kachel' => ['kachel']]], true) . ";\n");
 
-// 1 Drive › 2 front (public, no profile) › 3 kachel (an image type).
+// 1 Drive › 2 front (public, no profile) › 3 kachel (lists an image type).
 $folder = static fn (int $id, ?int $parent, string $name, array $extra = []): array => $extra + ['id' => $id, 'name' => $name, 'active' => true, 'slug' => strtolower($name), 'delivery_mode' => null, 'sort_key' => $id, 'parent_id' => $parent, 'system' => false];
 mkdir($site . '/data/documents', 0777, true);
 file_put_contents($site . '/data/documents/folders.json', json_encode([
     $folder(1, null, 'Drive', ['key' => 'drive', 'system' => true]),
     $folder(2, 1, 'front', ['delivery_mode' => 'public']),
-    $folder(3, 2, 'kachel', ['profile' => 'kachel']),
+    $folder(3, 2, 'kachel'),
 ], JSON_PRETTY_PRINT));
 $documentsFile = $site . '/data/documents/documents.json';
 file_put_contents($documentsFile, '[]');
@@ -241,7 +242,7 @@ check('B. … the original as sent', $original($up) === $film);
 $bare = $upload('nackt.mp4', $mp4('bare'), null);
 $got  = $noPoster($bare);
 check('B. without a poster: no variants, no dimensions', $got === '', $got);
-// An image type takes no NEW video (DMS-VIDEO-TYPE-001); one that lies there already keeps working, see C.
+// A folder that lists image types only takes no video (DMS-FOLDER-KEY-001).
 $count   = count(json_decode((string) file_get_contents($documentsFile), true));
 $refused = static function (callable $work): string {
     try {
@@ -253,9 +254,9 @@ $refused = static function (callable $work): string {
     return '';
 };
 $got = $refused(static fn () => $upload('neu.mp4', $mp4('typed'), $red, 3));
-check('B. in an image-type folder: a new video is refused', str_contains($got, 'Bildtyp «Kachel»'), $got);
+check('B. in a folder of image types: a new video is refused', str_contains($got, 'nimmt nur Kachel (Bild) auf'), $got);
 $got = $refused(static fn () => DocumentService::create()->saveGenerated($mp4('typed generated'), $request('erzeugt.mp4', 'video/mp4', $red, 3)));
-check('B. … a generated one alike, and nothing is stored', str_contains($got, 'Bildtyp «Kachel»') && count(json_decode((string) file_get_contents($documentsFile), true)) === $count, $got);
+check('B. … a generated one alike, and nothing is stored', str_contains($got, 'nimmt nur Kachel (Bild) auf') && count(json_decode((string) file_get_contents($documentsFile), true)) === $count, $got);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "C. Overwritten\n";
@@ -275,7 +276,7 @@ $got = $posterIs($upload('nackt.mp4', $mp4('bare 2'), $red, 2, true), 800, 450, 
 check('C. a video that had no poster gets one', $got === '', $got);
 $got = $noPoster($upload('film.mp4', $mp4('overwritten without'), null, 2, true));
 check('C. overwritten without a poster: the old one is not kept', $got === '', $got);
-// A video from before the rule: its record is put into the image-type folder past the gate.
+// A video from before the rule: its record is put into the folder of image types past the gate.
 $typed = $upload('alt.mp4', $mp4('typed'), $red);
 $rows  = json_decode((string) file_get_contents($documentsFile), true);
 foreach ($rows as &$row) {
@@ -285,9 +286,8 @@ foreach ($rows as &$row) {
 }
 unset($row);
 file_put_contents($documentsFile, json_encode($rows, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-$over = $upload('alt.mp4', $mp4('typed 2'), $blue, 3, true);
-$got  = $posterIs($over, 600, 800, 'blue');
-check('C. a video already in an image-type folder: the `admin` ladder, not the type\'s sizes', $got === '' && $over->getId() === $typed->getId(), $got);
+$got = $refused(static fn () => $upload('alt.mp4', $mp4('typed 2'), $blue, 3, true));
+check('C. a video already in a folder of image types: not overwritten, file and poster stay', str_contains($got, 'nimmt nur Kachel (Bild) auf') && $original($typed) === $mp4('typed') && $posterIs($typed, 800, 450, 'red') === '', $got . ' ' . $posterIs($typed, 800, 450, 'red'));
 
 $film = $mp4('replaced');
 $got  = $posterIs(SaveService::create()->replace($doc, $film, $request('erzeugt.mp4', 'video/mp4', $blue)), 600, 800, 'blue');

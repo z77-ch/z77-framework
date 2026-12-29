@@ -9,7 +9,6 @@ use Z77\Module\Dms\Entities\Folder;
 use Z77\Module\Dms\Images\ImageProfileRegistry;
 use Z77\Module\Dms\Repositories\FolderRepository;
 use Z77\Module\Dms\ValueObjects\ActivityEvent;
-use Z77\Module\Dms\Videos\VideoType;
 use Z77\Module\Dms\Videos\VideoTypeRegistry;
 use Z77\Shared\Libraries\Convention\Naming;
 use Z77\Shared\Tree\TreeService;
@@ -92,7 +91,12 @@ final class FolderService
         return $folder;
     }
 
-    /** Rename a folder (name + re-slug); drops the descendants' stale materialized paths. */
+    /**
+     * Rename a folder (name + re-slug); drops the descendants' stale materialized paths.
+     *
+     * @throws \RuntimeException also when a folder that holds documents would get another list of types
+     *                           (the slug path is the key to it, DMS-FOLDER-KEY-001)
+     */
     public function rename(int $id, string $name): Folder
     {
         $this->authz->require('folder', $id, 'manage');
@@ -101,11 +105,15 @@ final class FolderService
         $this->requirePartitionGate($folder); // partition lifecycle = SUPER_USER (ADR-021/D5)
         $this->assertName($name);
 
+        $renamed = clone $folder;
+        $renamed->setName($name);
+        $renamed->setSlug($this->uniqueSlug($renamed, $folder->getSlug()));
+        $this->documents->assertFolderMayChange($renamed);
+
         $this->documents->invalidateMaterializedFolder($id, pathGoesAway: true); // slug change → old descendant media paths, BEFORE re-slug
-        $ownSlug   = $folder->getSlug();
         $unchanged = $name === $folder->getName();
         $folder->setName($name);
-        $folder->setSlug($this->uniqueSlug($folder, $ownSlug));
+        $folder->setSlug($renamed->getSlug());
         $this->em->persist($folder);
         $this->em->flush();
         if (!$unchanged) {
@@ -119,8 +127,7 @@ final class FolderService
      * Move a folder under $targetId; drops the descendants' stale materialized paths.
      * Moving to the top (`null`) creates a new partition root → Super-User only.
      *
-     * @throws \RuntimeException also when a type inherited there does not take a document of the subtree,
-     *                           or a folder that holds files would change its video type
+     * @throws \RuntimeException also when a folder that holds documents would get another list of types
      */
     public function move(int $id, ?int $targetId): Folder
     {
@@ -155,21 +162,20 @@ final class FolderService
         // whole subtree would leave the vault with it.
         $this->documents->assertMayLeaveSeal($folder->getDeliveryMode(), $folder->getParentId(), $targetId);
 
-        // Below a folder with a video type (or an image type) the subtree would inherit it, files included.
-        $target = $this->folders->find($targetId);
-        if ($target instanceof Folder) {
-            $this->documents->assertFolderMayMove($folder, $target);
-        }
+        $moved = clone $folder;
+        $moved->setParentId($targetId);
+        $moved->setSlug($this->uniqueSlug($moved)); // re-unique among the new siblings
+        $this->documents->assertFolderMayChange($moved);
 
         $this->documents->invalidateMaterializedFolder($id, pathGoesAway: true); // reparent → old descendant media paths, BEFORE the change
         $from = $folder->getParentId();
         $folder->setParentId($targetId);
-        $folder->setSlug($this->uniqueSlug($folder)); // re-unique among the new siblings
+        $folder->setSlug($moved->getSlug());
         $this->em->persist($folder);
         $this->em->flush();
         ActivityLog::folder(ActivityEvent::FOLDER_MOVED, $id, $targetId, $from);
-        // Under an image type now: two pictures of one folder must not share a slug (owner
-        // 2026-12-28, §15 Q8 addendum) — the later one gets the next free one, as at upload.
+        // Under a partition whose `default` is an image type now: two pictures of one folder must not share
+        // a slug (owner 2026-12-28, §15 Q8 addendum) — the later one gets the next free one, as at upload.
         $this->documents->resolveSlugCollisionsIn($id);
 
         return $folder;
@@ -215,21 +221,17 @@ final class FolderService
     }
 
     /**
-     * Assign (or clear) a folder's profile — the name of an image profile or a video type of the
-     * folder's PARTITION in the project's DMS `imageProfilesConfig` / `videoTypesConfig`
-     * (partition-namespaced, project override; a name is unique across both). Uploads into the
-     * subtree resolve it via inheritance at save time (`SaveService`); clearing (`null`/`''`)
-     * restores inheritance from the parent chain.
+     * Assign (or clear) a folder's LEGACY image profile — a name without `format` from the block of the
+     * folder's PARTITION in the project's DMS `imageProfilesConfig` (project override). Uploads into
+     * the subtree resolve it via inheritance at save time ({@see \Z77\Module\Dms\Types\FolderRules});
+     * clearing (`null`/`''`) restores inheritance from the parent chain.
      * Gate: effective `manage` (like {@see rename}); the drive root never carries a
      * profile. No re-materialization — profiles do not change URLs or bytes.
      *
-     * A video type comes, changes or goes only on an EMPTY folder (owner 2026-12-29,
-     * DMS-VIDEO-TYPE-001): refused while the folder or a subfolder that inherits its profile holds a
-     * live document, its display videos included — also when the type comes or goes by CLEARING the
-     * own profile. A new format gets a new folder with its own type.
+     * An image or video type is not assigned here (owner 2026-12-29, DMS-FOLDER-KEY-001): the project's
+     * `folderTypesConfig.inc.php` gives them to a folder by its path, the one source for it.
      *
-     * @throws \InvalidArgumentException unknown profile for the partition / `admin` / drive root /
-     *                                   another video type for a folder that holds files
+     * @throws \InvalidArgumentException unknown profile for the partition / a type / `admin` / drive root
      */
     public function setProfile(int $id, ?string $profile): Folder
     {
@@ -241,30 +243,18 @@ final class FolderService
 
         $profile = $profile !== null ? trim($profile) : null;
         $profile = $profile === '' ? null : $profile;
-        $ident   = $this->documents->partitionIdentOf($id);
-        $images  = ImageProfileRegistry::fromConfig();
-        $videos  = VideoTypeRegistry::fromConfig($images);
-        // `admin` is framework-fixed (always generated) and never an assignment;
-        // anything else must exist in the partition's block of one of the two configs.
-        if ($profile !== null && (
-            $profile === ImageProfileRegistry::ADMIN
-            || $ident === null
-            || !($images->has($ident, $profile) || $videos->has($ident, $profile))
-        )) {
-            throw new \InvalidArgumentException(
-                "Das Bildprofil '{$profile}' ist für diesen Bereich nicht definiert."
-            );
-        }
-
-        $parent    = $this->folders->find($folder->getParentId());
-        $videoType = static fn (?string $name): ?string => $ident !== null && $name !== null && $videos->has($ident, $name) ? $name : null;
-        $was       = $videoType($this->documents->effectiveFolderProfile($folder));
-        $becomes   = $videoType($profile ?? ($parent instanceof Folder ? $this->documents->effectiveFolderProfile($parent) : null));
-        if ($was !== $becomes && $this->holdsFilesUnderProfile($id)) {
-            throw new \InvalidArgumentException($was !== null
-                ? VideoType::lockedRefusal()
-                : "Der Videotyp '{$becomes}' braucht einen leeren Ordner: Dieser Ordner oder ein Unterordner, der den Typ übernimmt, "
-                    . 'enthält noch Dateien. Bitte zuerst verschieben oder löschen.');
+        if ($profile !== null) {
+            $ident  = (string) $this->documents->partitionIdentOf($id);
+            $images = ImageProfileRegistry::fromConfig();
+            if (($images->get($ident, $profile)?->isImageType() ?? false) || VideoTypeRegistry::fromConfig($images)->has($ident, $profile)) {
+                throw new \InvalidArgumentException('Bild- und Videotypen werden in der Konfiguration dem Ordnerpfad zugeordnet, nicht hier.');
+            }
+            // `admin` is framework-fixed (always generated) and never an assignment.
+            if ($profile === ImageProfileRegistry::ADMIN || !$images->has($ident, $profile)) {
+                throw new \InvalidArgumentException(
+                    "Das Bildprofil '{$profile}' ist für diesen Bereich nicht definiert."
+                );
+            }
         }
 
         $folder->setProfile($profile);
@@ -272,34 +262,6 @@ final class FolderService
         $this->em->flush();
 
         return $folder;
-    }
-
-    /**
-     * Whether the folder, or a subfolder that inherits its profile (no own assignment on the way
-     * down), holds a live document.
-     */
-    private function holdsFilesUnderProfile(int $id): bool
-    {
-        $heirs = [];
-        foreach ($this->folders->findAll() as $folder) {
-            if ($folder->getId() !== null && $folder->getParentId() !== null && $folder->getProfile() === null) {
-                $heirs[$folder->getParentId()][] = (int) $folder->getId();
-            }
-        }
-        $queue = [$id];
-        $seen  = [];
-        while (($current = array_shift($queue)) !== null) {
-            if (isset($seen[$current])) {
-                continue;
-            }
-            $seen[$current] = true;
-            if ($this->documents->listByFolder($current) !== []) {
-                return true;
-            }
-            array_push($queue, ...($heirs[$current] ?? []));
-        }
-
-        return false;
     }
 
     /**

@@ -24,7 +24,7 @@ final class VideoType
         public readonly array $sizes,
         public readonly ?string $fit = null,
     ) {
-        // The characters Folder::setProfile() keeps — any other name would be dropped there in silence.
+        // One plain word: it stands in the document's record and is posted by the window.
         if (preg_match('/^[a-z0-9_-]+$/iD', $name) !== 1) {
             throw new \InvalidArgumentException("VideoType '{$name}': a type name takes letters, digits, '_' and '-' only.");
         }
@@ -78,25 +78,6 @@ final class VideoType
         }
 
         return new self($name, $sizes, $fit);
-    }
-
-    /** The name as the Drive shows it: a type has no label of its own. */
-    public function label(): string
-    {
-        return ucfirst($this->name);
-    }
-
-    /** What a folder of this type answers to everything it does not take; `$reason` = why this file. */
-    public function refusal(string $reason = ''): string
-    {
-        return rtrim("Dieser Ordner nimmt nur Videos (MP4) vom Typ «{$this->label()}» auf. {$reason}");
-    }
-
-    /** What a folder answers whose video type should change while it holds files (owner 2026-12-29). */
-    public static function lockedRefusal(): string
-    {
-        return 'Der Videotyp eines Ordners lässt sich nicht ändern, solange er oder ein Unterordner, der den Typ übernimmt, Dateien enthält. '
-            . 'Bitte für ein neues Format einen neuen Ordner mit eigenem Videotyp anlegen.';
     }
 
     /**

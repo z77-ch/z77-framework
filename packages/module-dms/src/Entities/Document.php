@@ -73,7 +73,7 @@ class Document
     /** Soft-delete marker (ISO datetime); null = live (OPEN-3). */
     private ?string $deletedAt = null;
 
-    /** Image profile applied (OPEN-8); null for non-image / admin-only. */
+    /** The legacy image profile applied (OPEN-8), or the image or video type of the entry; null for any other file / admin-only. */
     private ?string $profile = null;
 
     /** Serve the original untouched instead of GD derivatives (OPEN-8). */
@@ -107,6 +107,13 @@ class Document
      * through {@see \Z77\Module\Dms\Videos\VideoSet} and nowhere else.
      */
     private array $video = [];
+
+    /**
+     * Whether a pixel of the original is transparent (DMS-FOLDER-KEY-001) — server-set at every save of
+     * its bytes, for a JPEG, PNG or WebP; null = unknown: another format, animated, not readable here,
+     * or stored before the field existed (`bin/dms-rebuild-variants.php --apply` fills it).
+     */
+    private ?bool $transparent = null;
 
     /** Module-specific free data (e.g. invoice number) — avoids schema churn. */
     private array $meta = [];
@@ -181,6 +188,7 @@ class Document
     public function getImage(): array { return $this->image; }
     public function getVideo(): array { return $this->video; }
     public function isDisplayVideo(): bool { return $this->video !== []; }
+    public function getTransparent(): ?bool { return $this->transparent; }
     public function getMeta(): array { return $this->meta; }
     public function getAltMap(): array { return $this->alt; }
     public function getCaptionMap(): array { return $this->caption; }
@@ -222,6 +230,7 @@ class Document
     public function setVariants(mixed $variants): void { $this->variants = is_array($variants) ? $variants : []; }
     public function setImage(mixed $image): void { $this->image = is_array($image) ? $image : []; }
     public function setVideo(mixed $video): void { $this->video = is_array($video) ? $video : []; }
+    public function setTransparent(?bool $transparent): void { $this->transparent = $transparent; }
     public function setMeta(mixed $meta): void { $this->meta = is_array($meta) ? $meta : []; }
     public function setAlt(mixed $alt): void { $this->alt = is_array($alt) ? $alt : []; }
     public function setCaption(mixed $caption): void { $this->caption = is_array($caption) ? $caption : []; }

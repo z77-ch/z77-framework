@@ -5,10 +5,11 @@ namespace Z77\Module\Dms\Services;
 use Z77\Core\DI;
 use Z77\Module\Dms\Entities\Document;
 use Z77\Module\Dms\Images\UploadTypes;
+use Z77\Module\Dms\Types\FolderRules;
+use Z77\Module\Dms\Types\FolderTypeList;
 use Z77\Module\Dms\Videos\Mp4Probe;
 use Z77\Module\Dms\Videos\VideoFile;
 use Z77\Module\Dms\Videos\VideoInfo;
-use Z77\Module\Dms\Videos\VideoSet;
 use Z77\Module\Dms\Videos\VideoType;
 use Z77\Shared\Upload\UploadPolicy;
 use Z77\Shared\ValueObjects\UploadedFile;
@@ -94,7 +95,7 @@ final class ChunkedUploadService
      * @param int           $maxOpenPerOwner open uploads per identity; begin refuses one more (429)
      * @param \Closure|null $freeSpace       fn(string $dir): float|false — free bytes on the disk of
      *                                       `$dir`; null = `disk_free_space()` (the harness simulates a full disk)
-     * @param \Closure|null $videoType       fn(int $folderId): ?VideoType — the folder's video type; null = no folder has one
+     * @param \Closure|null $folderTypes     fn(int $folderId): ?FolderTypeList — what the folder takes; null = no folder has a list
      */
     public function __construct(
         private string $baseDir,
@@ -106,7 +107,7 @@ final class ChunkedUploadService
         private \Closure $store,
         private int $maxOpenPerOwner = self::DEFAULT_MAX_OPEN_PER_OWNER,
         private ?\Closure $freeSpace = null,
-        private ?\Closure $videoType = null,
+        private ?\Closure $folderTypes = null,
     ) {
         $this->baseDir = rtrim($baseDir, '/\\');
         if ($this->chunkBytes < 1) {
@@ -144,7 +145,7 @@ final class ChunkedUploadService
             },
             $open > 0 ? $open : self::DEFAULT_MAX_OPEN_PER_OWNER,
             null,
-            static fn (int $folderId): ?VideoType => SaveService::create()->effectiveVideoType($folderId),
+            static fn (int $folderId): ?FolderTypeList => FolderRules::create()->of($folderId)->list,
         );
     }
 
@@ -207,9 +208,9 @@ final class ChunkedUploadService
         if (!UploadTypes::isStorable(strtolower(pathinfo($name, PATHINFO_EXTENSION)))) {
             throw new ChunkUploadException(t('dms.upload.noExtension'), 415);
         }
-        $slot = $this->videoTypeOf($folderId);
-        if ($slot !== null && strtolower(pathinfo($name, PATHINFO_EXTENSION)) !== VideoSet::EXT) {
-            throw new ChunkUploadException($slot->refusal(), 415);
+        $list = $this->typesOf($folderId);
+        if ($list !== null && !$list->takesName($name)) {
+            throw new ChunkUploadException($list->refusal(), 415);
         }
 
         $this->ensureBaseDir();
@@ -407,7 +408,7 @@ final class ChunkedUploadService
     {
         $file = $this->withManifest($uploadId, function (array $m, \Closure $save, string $dir): VideoInfo {
             ($this->requireWrite)((int) $m['folderId']);
-            if ($this->videoTypeOf((int) $m['folderId']) === null) {
+            if (($this->typesOf((int) $m['folderId'])?->videoTypes ?? []) === []) {
                 throw new ChunkUploadException('Dieser Ordner hat keinen Videotyp.', 409);
             }
             if (isset($m['video'])) {
@@ -565,9 +566,9 @@ final class ChunkedUploadService
         return $data;
     }
 
-    private function videoTypeOf(int $folderId): ?VideoType
+    private function typesOf(int $folderId): ?FolderTypeList
     {
-        return $this->videoType !== null ? ($this->videoType)($folderId) : null;
+        return $this->folderTypes !== null ? ($this->folderTypes)($folderId) : null;
     }
 
     private static function notStaged(): ChunkUploadException

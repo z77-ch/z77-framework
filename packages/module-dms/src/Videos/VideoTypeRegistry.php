@@ -44,13 +44,13 @@ final class VideoTypeRegistry
                 if (!is_array($typeCfg)) {
                     throw new \InvalidArgumentException("{$where}video type '{$name}' must be a config array.");
                 }
-                // `default` would turn every unassigned folder of the partition into a video slot.
+                // `default` is what a folder WITHOUT a list follows, `admin` the framework's own.
                 if (in_array($name, [ImageProfileRegistry::ADMIN, ImageProfileRegistry::DEFAULT], true)) {
                     throw new \InvalidArgumentException("{$where}'{$name}' is a reserved profile name and cannot be a video type.");
                 }
                 $images ??= ImageProfileRegistry::fromConfig();
                 if ($images->has((string) $partitionIdent, $name)) {
-                    throw new \InvalidArgumentException("{$where}'{$name}' is already an image profile of this partition (imageProfilesConfig) — a folder stores one name for both.");
+                    throw new \InvalidArgumentException("{$where}'{$name}' is already an image profile of this partition (imageProfilesConfig) — a document records one name for both.");
                 }
                 try {
                     $byPartition[(string) $partitionIdent][$name] = VideoType::fromConfig($name, $typeCfg);
@@ -67,6 +67,12 @@ final class VideoTypeRegistry
     public function get(string $partitionIdent, string $name): ?VideoType
     {
         return $this->byPartition[$partitionIdent][$name] ?? null;
+    }
+
+    /** Whether the installation defines any video type. */
+    public function hasVideoType(): bool
+    {
+        return $this->byPartition !== [];
     }
 
     public function has(string $partitionIdent, string $name): bool

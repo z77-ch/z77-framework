@@ -4,6 +4,7 @@ namespace Z77\Module\Dms\Services;
 
 use Z77\Core\Exception\NotFoundException;
 use Z77\Module\Dms\Entities\Document;
+use Z77\Module\Dms\Types\FolderTypeList;
 use Z77\Module\Dms\Videos\Mp4Probe;
 use Z77\Module\Dms\Videos\VideoFile;
 use Z77\Module\Dms\Videos\VideoInfo;
@@ -14,7 +15,7 @@ use Z77\Shared\ValueObjects\UploadedFile;
 
 /**
  * Display videos (DMS-VIDEO-TYPE-001, video-type-bauplan §8): the files of ONE video assigned to the
- * sizes of its folder's video type, checked, and stored as one document. The service behind the
+ * sizes of a video type its folder lists, checked, and stored as one document. The service behind the
  * window «Video zuordnen»; HTTP-agnostic.
  *
  *   state(folder, uploads)             what the window shows after an upload
@@ -31,7 +32,7 @@ use Z77\Shared\ValueObjects\UploadedFile;
  * **Everything is judged again** (Rule 7): a request names upload ids, sizes, a display name and a
  * second — never a dimension. The upload ids are staged, the caller's own and begun for this
  * folder; `write` on the folder is asked again (a stored video: `manage` on the document); the
- * folder still has the type the window showed; every size exists in it, no file is named twice;
+ * folder's list still has the type the window showed; every size exists in it, no file is named twice;
  * every file passes the check of ITS size from what the server's probe read.
  *
  * Two people on one video: the window carries the record's stamp (`video.at`); it is compared under
@@ -60,25 +61,33 @@ final class VideoTypeService
     }
 
     /**
-     * What the window shows for freshly uploaded files. `fits` is the verdict per size (null = passes,
+     * What the window shows for freshly uploaded files. `types` are the candidates of the select
+     * «Videotyp»: the types of the folder's list that speak for the files equally well
+     * ({@see FolderTypeList::videoTypesFor()}), all its video types when no file fits any; one = no
+     * select. `type` is the first of them, or the one asked for with `$typeName` — how the window
+     * changes the type: it asks again, sizes and proposals are the other type's then. `fits` is the verdict per size (null = passes,
      * else the reason), `proposed` the size its dimensions speak for, filled or not (null = it fits none),
      * `assigned` the proposal for the whole set, `name` the first file's name.
      *
      * @param list<string> $uploadIds staged uploads, in the order they were chosen
-     * @return array{type: VideoType, name: string, seenAt: string, posterAt: ?float, assigned: array<string, string>,
+     * @param string|null  $typeName  a video type of the folder's list
+     * @return array{type: VideoType, types: list<VideoType>, name: string, seenAt: string, posterAt: ?float, assigned: array<string, string>,
      *               files: array<string, array{key: string, name: string, bytes: int, w: int, h: int, duration: ?float,
      *               hints: list<string>, stored: bool, poster: ?string, frame: bool, fits: array<string, ?string>, proposed: ?string}>}
      * @throws NotFoundException|VideoAssignRefused|ChunkUploadException
      */
-    public function state(int $folderId, array $uploadIds): array
+    public function state(int $folderId, array $uploadIds, ?string $typeName = null): array
     {
         $this->authz->require('folder', $folderId, 'write');
-        $type  = $this->typeOf($folderId);
-        $infos = [];
-        $files = $this->uploadRows($type, $folderId, $uploadIds, $infos);
+        $list   = $this->listOf($folderId);
+        $staged = $this->staged($folderId, $uploadIds);
+        $infos  = array_column($staged, 'info', 'id');
+        [$type, $types] = self::choose($list, $infos, $typeName);
+        $files  = self::uploadRows($type, $staged);
 
         return [
             'type'     => $type,
+            'types'    => $types,
             'name'     => $files !== [] ? reset($files)['name'] : '',
             'seenAt'   => '',
             'posterAt' => null,
@@ -89,19 +98,27 @@ final class VideoTypeService
 
     /**
      * The same for a stored video: its files are listed as `stored:<size>` and keep their sizes; new
-     * uploads are proposed for the sizes that are free. This is how a size is added later: the caller
+     * uploads are proposed for the sizes that are free. Its type is the only candidate while the
+     * folder's list has it. This is how a size is added later: the caller
      * names the DOCUMENT, never a file name (owner 2026-12-29), and the uploads were begun for its
-     * folder. A video that came from a folder of another type: the stored files are proposed for the
-     * sizes of this one they pass.
+     * folder. A video whose type the list does not have (it was moved here, or the config changed): the
+     * stored files are proposed for the sizes they pass.
      *
      * @param list<string> $uploadIds
      * @return array<string, mixed> as {@see state()}
      * @throws NotFoundException|VideoAssignRefused|ChunkUploadException
      */
-    public function stateOf(int $documentId, array $uploadIds = []): array
+    public function stateOf(int $documentId, array $uploadIds = [], ?string $typeName = null): array
     {
         [$doc, $set] = $this->target($documentId);
-        $type        = $this->typeOf((int) $doc->getFolderId());
+        $folderId    = (int) $doc->getFolderId();
+        $list        = $this->listOf($folderId);
+        $staged      = $this->staged($folderId, $uploadIds);
+        $infos       = array_column($staged, 'info', 'id');
+        foreach ($set->files as $size => $file) {
+            $infos[self::STORED . $size] = VideoInfo::accepted($file['w'], $file['h'], $file['w'], $file['h'], 0, null, '', 0, 0, []);
+        }
+        [$type, $types] = self::choose($list, $infos, $typeName, $doc->getProfile());
         $kept        = $doc->getProfile() === $type->name;
 
         $files    = [];
@@ -130,8 +147,7 @@ final class VideoTypeService
                 $assigned[$size] = $key;
             }
         }
-        $infos = [];
-        $files += $this->uploadRows($type, (int) $doc->getFolderId(), $uploadIds, $infos);
+        $files += self::uploadRows($type, $staged);
 
         // From the largest file down, stored ones first: the leading file must keep a place.
         $open = array_filter(array_keys($files), static fn (string $key): bool => !in_array($key, $assigned, true));
@@ -145,6 +161,7 @@ final class VideoTypeService
 
         return [
             'type'     => $type,
+            'types'    => $types,
             'name'     => $doc->getDisplayName(),
             'seenAt'   => $set->seenAt,
             'posterAt' => $set->posterAt,
@@ -246,7 +263,7 @@ final class VideoTypeService
     {
         [$doc]    = $this->target($documentId);
         $folderId = (int) $doc->getFolderId();
-        $type     = $this->typeOf($folderId);
+        $type     = $this->listOf($folderId)->videoTypes[(string) $doc->getProfile()] ?? throw new VideoAssignRefused('Diese Fassung gibt es nicht.');
         $bytes    = $frame->isOk() ? $frame->bytes() : null;
         if ($bytes === null) {
             throw new VideoAssignRefused('Das Standbild ist nicht angekommen.');
@@ -289,7 +306,8 @@ final class VideoTypeService
     /**
      * Store a display video from files on this server — for TRUSTED code (an importer, a module), as
      * {@see DocumentService::saveGenerated()}: it asks no session for a right, everything else is checked as in
-     * {@see apply()}. The files are MOVED into the store.
+     * {@see apply()}. The type is the one of the folder's list that has every size named; of several, the
+     * one that speaks for the files. The files are MOVED into the store.
      *
      * @param array<string, UploadedFile> $files size => the file; its `originalName` is recorded
      * @param array<string, string> $posters size => the bytes of a JPEG frame of that file; a bad one is left out
@@ -297,23 +315,29 @@ final class VideoTypeService
      */
     public function store(int $folderId, string $name, array $files, array $posters = [], ?float $posterAt = null, ?int $createdBy = null, bool $overwrite = false): Document
     {
-        $type  = $this->typeOf($folderId);
+        if ($files === []) {
+            throw self::noFile();
+        }
+        $list  = $this->listOf($folderId);
+        $types = $list->videoTypes;
+        foreach (array_keys($files) as $size) {
+            $types = array_filter($types, static fn (VideoType $type): bool => isset($type->sizes[$size]));
+            if ($types === []) {
+                throw new VideoAssignRefused("Die Fassung «{$size}» gibt es im Videotyp nicht.");
+            }
+        }
+        $infos = array_map(static fn (UploadedFile $file): VideoInfo => Mp4Probe::probe($file->tmpPath), $files);
+        $type  = (new FolderTypeList($list->path, array_values($types)))->videoTypeFor($infos) ?? reset($types);
         $ready = [];
         foreach ($files as $size => $file) {
             $size = (string) $size;
-            if (!isset($type->sizes[$size])) {
-                throw new VideoAssignRefused("Die Fassung «{$size}» gibt es im Videotyp nicht.");
-            }
-            $info = Mp4Probe::probe($file->tmpPath);
+            $info = $infos[$size];
             $this->pass($type->sizes[$size], $type->sizes[$size]->judge($info));
             $poster = $posters[$size] ?? null;
             if ($poster !== null && VideoFile::frameRefusal(@getimagesizefromstring($poster), $info->width, $info->height) !== null) {
                 $poster = null;
             }
             $ready[$size] = VideoFile::of($file, $info, null, $poster);
-        }
-        if ($ready === []) {
-            throw self::noFile();
         }
         $doc = $this->put($folderId, $type, $name, $ready, $posterAt, $overwrite, $createdBy, 'generated', gated: false);
         $this->docs->ensurePublicVideo($doc);
@@ -419,22 +443,41 @@ final class VideoTypeService
         }
     }
 
-    /**
-     * The folder's video type now; with `$shown` it must still be the one the window showed.
-     *
-     * @throws VideoAssignRefused
-     */
-    private function typeOf(int $folderId, ?string $shown = null): VideoType
+    /** The folder's list, which must have a video type. @throws VideoAssignRefused */
+    private function listOf(int $folderId): FolderTypeList
     {
-        $type = $this->save->effectiveVideoType($folderId);
-        if ($type === null) {
-            throw new VideoAssignRefused('Dieser Ordner hat keinen Videotyp.', $shown === null ? VideoAssignRefused::INVALID : VideoAssignRefused::STALE);
-        }
-        if ($shown !== null && $type->name !== $shown) {
-            throw new VideoAssignRefused('Der Videotyp des Ordners wurde inzwischen geändert. Bitte das Fenster neu laden.', VideoAssignRefused::STALE);
-        }
+        $list = $this->save->folderRules()->of($folderId)->list;
 
-        return $type;
+        return $list !== null && $list->videoTypes !== [] ? $list : throw new VideoAssignRefused('Dieser Ordner hat keinen Videotyp.');
+    }
+
+    /** The type the window showed, which the folder's list must still have. @throws VideoAssignRefused */
+    private function typeOf(int $folderId, string $shown): VideoType
+    {
+        return $this->save->folderRules()->of($folderId)->list?->videoTypes[$shown] ?? throw self::typeGone();
+    }
+
+    /**
+     * The type the window works with and the candidates it offers.
+     *
+     * @param array<string, VideoInfo> $infos  the files at hand
+     * @param string|null              $wanted the type a person chose
+     * @param string|null              $own    the type of a stored video
+     * @return array{0: VideoType, 1: list<VideoType>}
+     * @throws VideoAssignRefused the chosen type is not in the list
+     */
+    private static function choose(FolderTypeList $list, array $infos, ?string $wanted, ?string $own = null): array
+    {
+        $types = isset($list->videoTypes[(string) $own])
+            ? [$list->videoTypes[(string) $own]]
+            : ($list->videoTypesFor($infos) ?: array_values($list->videoTypes));
+        if ($wanted === null) {
+            return [$types[0], $types];
+        }
+        $type = $list->videoTypes[$wanted] ?? throw self::typeGone();
+
+        // The chosen one stays on offer when the files that came since speak for another.
+        return [$type, in_array($type, $types, true) ? $types : [$type, ...$types]];
     }
 
     /**
@@ -520,20 +563,34 @@ final class VideoTypeService
     }
 
     /**
+     * The staged uploads by id, all begun for this folder.
+     *
      * @param list<string> $uploadIds
-     * @param array<string, VideoInfo> $infos filled: upload id => what the probe read
-     * @return array<string, array<string, mixed>>
+     * @return array<string, array<string, mixed>> as {@see ChunkedUploadService::staged()}
+     * @throws VideoAssignRefused|ChunkUploadException
      */
-    private function uploadRows(VideoType $type, int $folderId, array $uploadIds, array &$infos): array
+    private function staged(int $folderId, array $uploadIds): array
     {
-        $rows = [];
-        foreach ($this->chunks->staged($uploadIds) as $id => $file) {
+        $staged = $this->chunks->staged($uploadIds);
+        foreach ($staged as $file) {
             if ($file['folderId'] !== $folderId) {
                 throw self::otherFolder();
             }
-            $info       = $file['info'];
-            $infos[$id] = $info;
-            $rows[$id]  = [
+        }
+
+        return $staged;
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $staged {@see staged()}
+     * @return array<string, array<string, mixed>>
+     */
+    private static function uploadRows(VideoType $type, array $staged): array
+    {
+        $rows = [];
+        foreach ($staged as $id => $file) {
+            $info      = $file['info'];
+            $rows[$id] = [
                 'key'      => $id,
                 'name'     => $file['name'],
                 'bytes'    => $file['bytes'],
@@ -569,6 +626,11 @@ final class VideoTypeService
         $second = max(0.0, (float) $second);
 
         return round($duration !== null ? min($second, $duration) : $second, 3);
+    }
+
+    private static function typeGone(): VideoAssignRefused
+    {
+        return new VideoAssignRefused('Der Videotyp des Ordners wurde inzwischen geändert. Bitte das Fenster neu laden.', VideoAssignRefused::STALE);
     }
 
     private static function noFile(): VideoAssignRefused

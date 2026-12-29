@@ -6,6 +6,7 @@ use Z77\Core\DI;
 use Z77\Module\Dms\Images\DocumentKind;
 use Z77\Module\Dms\Images\UploadTypes;
 use Z77\Module\Dms\Entities\Document;
+use Z77\Module\Dms\Types\FolderTypeList;
 use Z77\Module\Dms\Videos\VideoSet;
 use Z77\Shared\ValueObjects\UploadedFile;
 
@@ -215,10 +216,13 @@ final class UploadService
         bool $isHttpUpload,
         bool $adjustEach = false,
     ): Document {
-        // In a folder with a video type the probe decides, not the sniffed MIME (some cameras' MP4 reads as
-        // audio): SaveService probes the file and refuses what is no fitting MP4.
-        $slot         = $this->saveService->effectiveVideoType($folderId) !== null;
-        [$kind, $mime] = $slot ? [DocumentKind::Video, VideoSet::MIME] : $this->classify($file);
+        $list = $this->saveService->folderRules()->of($folderId)->list;
+        if ($list !== null && !$list->takes($file->originalName, $file->sniffMime())) {
+            throw new \RuntimeException($list->refusal());
+        }
+        // An MP4 into a folder's list: the probe decides, not the sniffed MIME (some cameras' MP4 reads
+        // as audio). SaveService probes the file and refuses what fits no size.
+        [$kind, $mime] = $list !== null && FolderTypeList::isVideoName($file->originalName) ? [DocumentKind::Video, VideoSet::MIME] : $this->classify($file);
 
         // The upload original is MOVED into the blob (never read into memory). Only an IMAGE
         // original is decoded in RAM (GD needs the pixels), so the memory pre-check applies

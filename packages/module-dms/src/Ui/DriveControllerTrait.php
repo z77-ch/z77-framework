@@ -1774,7 +1774,7 @@ trait DriveControllerTrait
                 if ($selectedDoc !== null && (int) $doc->getId() === $selectedDoc) {
                     $preview = $this->previewVm($doc, $svc);
                 }
-                // «Bildtyp des Ordners geändert» / «Fassungen fehlen»: the bar «Neu rechnen» (stage 5).
+                // «Typ passt nicht zum Ordner» / «Fassungen fehlen»: the bar «Neu rechnen» (stage 5).
                 if ($svc->waitsForImages($doc)) {
                     $waiting[] = (int) $doc->getId();
                 }
@@ -1913,7 +1913,7 @@ trait DriveControllerTrait
         // The image type the document's variants follow: only for a picture the type computes
         // (a GIF, an SVG, «Original ausliefern» in such a folder have none).
         $profile = $kind === DocumentKind::Image->value && !$doc->showOriginal() && \Z77\Module\Dms\Images\ImageTypeRenderer::isEligibleMime($doc->getMimeType())
-            ? \Z77\Module\Dms\Services\SaveService::create()->effectiveProfile($doc->getFolderId())
+            ? \Z77\Module\Dms\Services\SaveService::create()->folderRules()->of($doc->getFolderId())->imageProfileFor($doc)
             : null;
         $type    = $profile !== null && $profile->isImageType() ? $profile : null;
 

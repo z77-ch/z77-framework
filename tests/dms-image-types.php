@@ -22,7 +22,8 @@
  * Stage 3 (the computation, image-tool-bauplan §7–§9, §12, §15):
  *
  *   (E) the health check `dms.imaging`: closed without an image type; with one, open exactly
- *       when no vips/Imagick converts colours here, or when max_execution_time is below 300 s;
+ *       when no vips/Imagick converts colours here, or when max_execution_time is below 300 s, or
+ *       when a folder's stored profile names a type the config does not give it;
  *   (F) the adapter: centre crop, crop validation, the planned rows (never enlarged, no
  *       sharpening at the crop size), the package's outputs with `q` and `sharpen` on the row,
  *       every output through the metadata pass, the work directory removed;
@@ -30,12 +31,12 @@
  *       the source format, the record; smaller than the type (mark, no sharpening); a transparent
  *       picture into a JPG type refused BEFORE anything is stored (with «Bilder einzeln anpassen»
  *       stored without the type's sizes, «Fassungen fehlen»), an alpha channel without a
- *       transparent pixel computed; GIF gets the `admin` ladder; `showOriginal` ignored; the slug
+ *       transparent pixel computed; a GIF is refused, the list takes none; `showOriginal` ignored; the slug
  *       unique regardless of the extension; the pixel limit refused before storing; a failing
  *       engine leaves original and previews and the mark; the computation lock (busy = nothing
  *       stored, a legacy folder takes no lock); the variant's ETag carries its stamp;
  *   (H) a move recomputes in the same request (into another type, out to a legacy profile), a
- *       move without recompute is marked until `recomputeImage()`; a folder switched to an image
+ *       move without recompute is marked until `recomputeImage()`; a folder the config gives an image
  *       type marks its pictures, the recompute gives them a record; a slug collision is left
  *       untouched;
  *   (I) the rebuild through the real CLI entry: decided by the record (a second pass writes
@@ -77,7 +78,6 @@ use Z77\Module\Dms\Images\ImageTypeRenderer;
 use Z77\Module\Dms\Images\VariantSpec;
 use Z77\Module\Dms\ProjectHealth\ImagingCheck;
 use Z77\Module\Dms\Services\DocumentService;
-use Z77\Module\Dms\Services\FolderService;
 use Z77\Module\Dms\Services\SaveRequest;
 use Z77\Module\Dms\Services\SaveService;
 use Z77\Shared\Dashboard\Severity;
@@ -346,7 +346,8 @@ $colourEngine = false;
 foreach (Engines::all() as $engine) {
     $colourEngine = $colourEngine || ($engine->name() !== 'gd' && $engine->available() && $engine->convertsColours());
 }
-$healthCheck = new ImagingCheck();
+$typedFolders = [];
+$healthCheck = new ImagingCheck(static function () use (&$typedFolders): array { return $typedFolders; });
 $timeLimit   = (string) ini_get('max_execution_time');
 $configs->files['App/Config/imageProfilesConfig'] = ['front' => ['slider' => ['w800' => ['w' => 800]]]];
 ini_set('max_execution_time', '120');
@@ -364,11 +365,19 @@ check('E. an image type and max_execution_time 120: open, the line names 300 s',
 check('E. 300 s is enough; open exactly when no vips/Imagick converts colours here' . ($colourEngine ? '' : ' (none on this machine)'),
     $open300 === !$colourEngine && $open0 === !$colourEngine && !str_contains($label300, '300 s')
     && ($colourEngine || str_contains($label300, 'kein vips/Imagick')), $label300);
+$typedFolders = [['id' => 7, 'name' => 'Kacheln', 'type' => 'kachel', 'line' => "'front' => ['kacheln' => ['kachel']]"]];
+check('E. a stored profile that names a type without a config entry: open, folder and config line named', $healthCheck->isOpen() && str_contains($healthCheck->label(), '«Kacheln»')
+    && str_contains($healthCheck->label(), 'folderTypesConfig.inc.php') && str_contains($healthCheck->label(), "'front' => ['kacheln' => ['kachel']]"), $healthCheck->label());
+unset($configs->files['App/Config/imageProfilesConfig']);
+check('E. … not asked where the installation defines no type', !$healthCheck->isOpen());
+$configs->files['App/Config/videoTypesConfig'] = ['front' => ['film' => ['gross' => ['w' => 1920, 'h' => 1080]]]];
+check('E. … with video types only: asked, and nothing else', $healthCheck->isOpen() && !str_contains($healthCheck->label(), 'Bilder:'), $healthCheck->label());
+unset($configs->files['App/Config/videoTypesConfig']);
+$typedFolders = [];
 check('E. a health line on the Drive, todo', $healthCheck->id() === 'dms.imaging' && $healthCheck->category() === CheckCategory::Health
     && $healthCheck->order() === 0 && $healthCheck->target() === ['backend', 'documents', 'drive', 'list'] && $healthCheck->severity() === Severity::Todo);
 $shippedChecks = (require $repo . '/packages/module-dms/src/App/Config/dmsConfig.inc.php')['projectChecks'] ?? [];
 check('E. registered under the package dmsConfig\'s `projectChecks`', in_array(ImagingCheck::class, $shippedChecks, true));
-unset($configs->files['App/Config/imageProfilesConfig']);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "F. The adapter\n";
@@ -488,6 +497,12 @@ $setProfiles = static function (string $kachelFormat = 'webp', ?int $webpQuality
     removeTree($site . '/var/cache');
 };
 $setProfiles();
+/** The folders that list a type. */
+$setLists = static function (array $front) use ($site): void {
+    file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => $front], true) . ";\n");
+    removeTree($site . '/var/cache');
+};
+$setLists(['kachel' => ['kachel'], 'band' => ['band']]);
 
 // 1 Drive › 2 front (public) › 3 kachel (WebP 3:2) · 4 band (JPG, no aspect) · 5 alt and 6 ablage (legacy).
 $folder = static fn (int $id, ?int $parent, string $name, array $extra = []): array => $extra + ['id' => $id, 'name' => $name, 'active' => true, 'slug' => strtolower($name), 'delivery_mode' => null, 'sort_key' => $id, 'parent_id' => $parent, 'system' => false];
@@ -495,8 +510,8 @@ mkdir($site . '/data/documents', 0777, true);
 file_put_contents($site . '/data/documents/folders.json', json_encode([
     $folder(1, null, 'Drive', ['key' => 'drive', 'system' => true]),
     $folder(2, 1, 'front', ['delivery_mode' => 'public']),
-    $folder(3, 2, 'kachel', ['profile' => 'kachel']),
-    $folder(4, 2, 'band', ['profile' => 'band']),
+    $folder(3, 2, 'kachel'),
+    $folder(4, 2, 'band'),
     $folder(5, 2, 'alt', ['profile' => 'alt']),
     $folder(6, 2, 'ablage', ['profile' => 'alt']),
 ], JSON_PRETTY_PRINT));
@@ -514,7 +529,7 @@ final class ImageTypesFakeAuth
         return new \Z77\Shared\Auth\AuthUser(['id' => 9, 'user_name' => 'chef', 'roles' => ['superUser'], 'realm' => \Z77\Shared\Auth\AuthUser::REALM_BACKEND]);
     }
 }
-DI::getInstance(true)
+$wire = static fn () => DI::getInstance(true)
     ->set('CacheManager', \Z77\Core\Libraries\CacheManager::class, true)
     ->set('FileFinder', fn ($c) => new \Z77\Core\Libraries\FileFinder($c->get('CacheManager')), true)
     ->set('ConfigManager', fn ($c) => new \Z77\Core\Libraries\ConfigManager($c->get('FileFinder'), $c->get('CacheManager')), true)
@@ -523,6 +538,7 @@ DI::getInstance(true)
     ->set('DataSourceResolver', fn () => new \Z77\Persistence\Resolver\DataSourceResolver(['file' => 'File']), true)
     ->set('UnifiedEntityManager', fn ($c) => new \Z77\Persistence\Resolver\UnifiedEntityManager($c->get('DataSourceResolver')), true)
     ->set('AuthService', fn () => new ImageTypesFakeAuth(), true);
+$wire();
 DI::getCacheManager()->setCacheDir($site . '/var/cache');
 
 $blobDir = static fn (int $id): string => "{$site}/data/blobs/0/{$id}";
@@ -621,9 +637,14 @@ $gif = imagecreatetruecolor(240, 160);
 imagefill($gif, 0, 0, imagecolorallocate($gif, 10, 200, 10));
 ob_start();
 imagegif($gif);
-$gifDoc = $docs->saveGenerated((string) ob_get_clean(), $req('bild.gif', 'image/gif', 3));
-check('G. a GIF in the type folder: the `admin` ladder by GD, no record, no mark', isset($gifDoc->getVariants()['s']) && !isset($gifDoc->getVariants()['t300'])
-    && $gifDoc->getImage() === [] && $gifDoc->getProfile() === 'kachel' && $docs->imageMarks($gifDoc) === [], json_encode($gifDoc->getVariants()));
+$gifRefusal = '';
+$before     = $count();
+try {
+    $docs->saveGenerated((string) ob_get_clean(), $req('bild.gif', 'image/gif', 3));
+} catch (\RuntimeException $e) {
+    $gifRefusal = $e->getMessage();
+}
+check('G. a GIF in the type folder: refused, the list named, nothing stored', $gifRefusal === 'Dieser Ordner nimmt nur Kachel (Bild) auf.' && $count() === $before, $gifRefusal);
 $plain = $docs->saveGenerated(TestJpeg::quadrants(600, 400), $req('original.jpg', 'image/jpeg', 3, ['showOriginal' => true]));
 check('G. «Originalbild unverändert ausliefern» is ignored in a type folder', !$plain->showOriginal() && isset($plain->getVariants()['t600']));
 $legacyPlain = $docs->saveGenerated(TestJpeg::quadrants(600, 400), $req('original.jpg', 'image/jpeg', 5, ['showOriginal' => true]));
@@ -670,7 +691,7 @@ proc_close($holder);
 check('G. … released, the save goes through', isset($busy->saveGenerated($square, $req('danach.jpg', 'image/jpeg', 3))->getVariants()['t300']));
 
 // ═══════════════════════════════════════════════════════════════════════════════════
-echo "H. Move, folder profile, recompute\n";
+echo "H. Move, folder types, recompute\n";
 $kid = (int) $klein->getId();
 $docs->move($kid, 4);
 $moved = $stored($kid);
@@ -683,23 +704,25 @@ $moved = $stored($kid);
 check('H. moved out to a legacy profile: the legacy sizes by GD', ($moved['profile'] ?? null) === 'alt' && $keys($moved['variants'] ?? []) === ['m', 's', 'w400'] && $blobs($kid) === ['m.jpg', 'orig.jpg', 's.jpg', 'w400.jpg'], json_encode($blobs($kid)));
 check('H. … no mark there', DocumentService::create()->imageMarks($docs->get($kid)) === []);
 $docs->move($kid, 3, recompute: false);
-check('H. a move without recompute (several documents): marked «Bildtyp des Ordners geändert», variants as they were',
-    DocumentService::create()->imageMarks($docs->get($kid)) === [ImageMarks::TYPE_CHANGED => 'Bildtyp des Ordners geändert'] && $keys($stored($kid)['variants'] ?? []) === ['m', 's', 'w400']);
+check('H. a move without recompute (several documents): marked «Typ passt nicht zum Ordner», variants as they were',
+    DocumentService::create()->imageMarks($docs->get($kid)) === [ImageMarks::TYPE_CHANGED => 'Typ passt nicht zum Ordner'] && $keys($stored($kid)['variants'] ?? []) === ['m', 's', 'w400']);
 $re = $docs->recomputeImage($kid);
 check('H. recomputeImage(): changed, the reason named, the marks of the new state', $re['status'] === SaveService::REBUILD_CHANGED && str_contains($re['reason'], 'profile alt -> kachel')
     && $re['marks'] === [ImageMarks::SMALLER => 'Kleiner als Bildtyp'], json_encode($re));
 check('H. … a second call changes nothing', $docs->recomputeImage($kid)['status'] === SaveService::REBUILD_UNCHANGED);
 check('H. recomputeImage() of an unknown document: not found', thrown(static fn () => $docs->recomputeImage(9999)) === NotFoundException::class);
 
-// Folder 5 (legacy) switched to the WebP type: «foto.jpg» and «foto.png» share one slug there.
+// The config gives folder 5 (legacy) the WebP type: «foto.jpg» and «foto.png» share one slug there.
 $altJpg = $docs->saveGenerated(TestJpeg::quadrants(900, 900), $req('foto.jpg', 'image/jpeg', 5));
 $altPng = $docs->saveGenerated(alphaPng(900, 900, false), $req('foto.png', 'image/png', 5));
 $wiese  = $docs->saveGenerated(TestJpeg::quadrants(900, 900), $req('wiese.jpg', 'image/jpeg', 5));
 check('H. a legacy folder keeps the slug rule per extension', $altJpg->getSlug() === 'foto' && $altPng->getSlug() === 'foto');
-FolderService::create()->setProfile(5, 'kachel');
+$setLists(['kachel' => ['kachel'], 'band' => ['band'], 'alt' => ['kachel']]);
+$wire();
+DI::getCacheManager()->setCacheDir($site . '/var/cache');
 $fresh = DocumentService::create();
-check('H. the folder switched to an image type: its pictures marked, no record yet',
-    $fresh->imageMarks($fresh->get((int) $wiese->getId())) === [ImageMarks::TYPE_CHANGED => 'Bildtyp des Ordners geändert'] && ($stored((int) $wiese->getId())['image'] ?? []) === []);
+check('H. the folder lists an image type now: its pictures marked, no record yet',
+    $fresh->imageMarks($fresh->get((int) $wiese->getId())) === [ImageMarks::TYPE_CHANGED => 'Typ passt nicht zum Ordner'] && ($stored((int) $wiese->getId())['image'] ?? []) === []);
 $re = $fresh->recomputeImage((int) $wiese->getId());
 check('H. … recomputed: a record, the type\'s sizes, the auto crop marked', $re['status'] === SaveService::REBUILD_CHANGED && str_contains($re['reason'], 'no image record')
     && $re['marks'] === [ImageMarks::AUTO_CROP => 'Ausschnitt automatisch'] && isset($stored((int) $wiese->getId())['variants']['t300']) && !isset($stored((int) $wiese->getId())['variants']['w400']), json_encode($re));
