@@ -8,17 +8,18 @@ answered (owner, 2026-12-29), the boards of stage 6 are decided (§3 «Board dec
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-VIDEO-TYPE-001; this plan
 implements them and does not reopen them. §16 holds the questions and their answers; the text above
 them follows the answers.
-> **Superseded in part (owner 2026-12-29):** a display video no longer needs a folder with a video
-> type (owner decision 1) — the FIELD names the type, a folder is storage only. New plan:
-> [`field-decides-type-bauplan.md`](field-decides-type-bauplan.md) (its §4.2 lists unit by unit what
-> stays, changes and goes; its stage 4 replaces stage 6 here). Void here: §3 decision 1, the folder
-> half of decision 2, board decisions D10 and D11, the Drive half of D3 as a separate action, the
-> list «assumed and built»; §5 «Folder assignment»; §6 the table rows «Move» and the mark «Videotyp
-> des Ordners geändert»; §8 and §9 wherever the SHOWN or TARGET folder decides (video slot, the
-> notes on a folder without a type, the gates by folder type); §11 B (Drive), C (folder dialog,
-> D11), §14 stage 3's `setProfile()` and stage 4's gates. Everything else stands: the probe (§7),
-> the config and the size check (§5), the record and the set (§6), the window, the poster (§10, §11
-> A), the delivery (§12), the answers of §16 that do not concern a folder.
+> **Refined (owner 2026-12-29):** the folder stays the key to the video type (owner decision 1 as far
+> as «the folder names the type»). Refined by [`folder-key-bauplan.md`](folder-key-bauplan.md): the
+> assignment is written in the config by folder path with placeholders, and a folder may allow
+> several types — so a display video MAY lie beside pictures when the folder's list holds an image
+> type and a video type; what is not in the list is refused. Changed by it here: the second half of
+> §3 decision 1 («never in an image-type folder»), board decision D10 (the folder dialog field), the
+> list «assumed and built» (replaced by the list rule), §5 «Folder assignment», the gates of §8 by
+> «video slot» / «image-type folder», §9 (`accept` of the field); D11 is put to the owner again in a
+> wider form (that plan's §12 Q2). Its §6.2 lists unit by unit what stays and what changes; its
+> stages 3c and 4 replace stage 6 here. Everything else stands. (A note of the same day that called
+> decision 1 void — «the field names the type» — rested on a misreading of the owner and is
+> withdrawn.)
 
 **Model:** [`image-tool-bauplan.md`](image-tool-bauplan.md) — the video type mirrors the image type
 wherever the same thing happens (folder assignment, marks, picker, window after the upload).

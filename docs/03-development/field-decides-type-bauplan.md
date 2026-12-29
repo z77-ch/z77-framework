@@ -1,5 +1,14 @@
 # Bauplan — the field decides the type (image types and video types, module-dms)
 
+> **WITHDRAWN 2026-12-29 — do not build from this plan.** It rests on a misreading of the owner: the
+> main session took his objection to «one folder = one type» as «the FIELD decides the type, the
+> folder is storage only». He stated his model the same day, step by step, and it is the opposite at
+> the root: **the folder is the key to the config**; what he wanted changed is that the assignment is
+> written in the config by folder path with placeholders and that one folder may allow several types.
+> The valid plan is [`folder-key-bauplan.md`](folder-key-bauplan.md) (documents.md
+> DMS-FOLDER-KEY-001). This file stays as the record of the misreading; its code inventory (§4) was
+> read correctly and was used again there, its model (§2), stages (§5) and questions (§9) are void.
+
 **Status:** `[PLAN]` — 2026-12-29. Nothing of it is built. Written after the owner overturned the base
 rule «one slot = one folder, the folder's profile names the type» the same day. Recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-FIELD-TYPE-001.
