@@ -250,12 +250,23 @@ return [
                     'adjustDiscardAction' => AuthRole::EDITOR,
                     // «Video zuordnen» and the staged upload before it are ADMIN like the Drive's other
                     // `chunk-*` actions, pinned: they write files, and a project that opens the Drive to
-                    // its editors does not hand them along by accident. The picker gets actions of its own.
+                    // its editors does not hand them along by accident. Editors reach films through the
+                    // picker's own actions alone (`pickChunk*`, `pickVideo*`, MediaVideoTrait): each runs the
+                    // picker's checks first, then the same services.
                     'chunkStageAction'    => AuthRole::ADMIN,
                     'videoAction'         => AuthRole::ADMIN,
                     'videoFrameAction'    => AuthRole::ADMIN,
                     'videoApplyAction'    => AuthRole::ADMIN,
                     'videoDiscardAction'  => AuthRole::ADMIN,
+                    'pickChunkBeginAction'   => AuthRole::EDITOR,
+                    'pickChunkAppendAction'  => AuthRole::EDITOR,
+                    'pickChunkStatusAction'  => AuthRole::EDITOR,
+                    'pickChunkStageAction'   => AuthRole::EDITOR,
+                    'pickChunkAbortAction'   => AuthRole::EDITOR,
+                    'pickVideoAction'        => AuthRole::EDITOR,
+                    'pickVideoFrameAction'   => AuthRole::EDITOR,
+                    'pickVideoApplyAction'   => AuthRole::EDITOR,
+                    'pickVideoDiscardAction' => AuthRole::EDITOR,
                 ],
             ],
         ],

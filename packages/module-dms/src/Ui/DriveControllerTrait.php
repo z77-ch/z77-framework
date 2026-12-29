@@ -286,12 +286,11 @@ trait DriveControllerTrait
     {
         $request = DI::getRequest();
 
-        return [$this->videoCommand(
-            $file['id'],
-            $file['folderId'],
+        return [$this->videoCommand($file['id'], $this->videoUrl(
             (int) $request->getPostParameter('doc') ?: null,
+            $file['folderId'],
             self::adjustRegion($request->getPostParameter('region')),
-        )];
+        ))];
     }
 
     /**
@@ -387,11 +386,6 @@ trait DriveControllerTrait
      */
     private function driveUploadPolicy(?int $chunkedMax = null): UploadPolicy
     {
-        // The hint states the chunked reach (F3): with the script, a file bigger than one
-        // chunk is not bounded by the transport cap — only by `maxUploadBytes` and the disk.
-        $hint = 'mehrere · grosse Dateien werden in Teilen übertragen'
-            . ($chunkedMax !== null ? ' · bis ' . UploadPolicy::formatBytes($chunkedMax) : '');
-
         return new UploadPolicy(
             endpoint:    $this->groupBase() . '/drive/upload',
             field:       'files[]',
@@ -399,9 +393,19 @@ trait DriveControllerTrait
             maxBytes:    UploadService::serverMaxBytes(),
             onConflict:  UploadPolicy::CONFLICT_ASK,
             label:       'Dateien hierher ziehen',
-            hint:        $hint,
+            hint:        $this->chunkedHint($chunkedMax),
             maxBytesPer: ['image/*' => UploadService::effectiveMaxUploadBytes()],
         );
+    }
+
+    /**
+     * The upload hint where the chunked transport stands behind it (F3): with the script a big file is
+     * not bounded by the transport cap — only by `maxUploadBytes` and the disk.
+     */
+    private function chunkedHint(?int $chunkedMax): string
+    {
+        return 'mehrere · grosse Dateien werden in Teilen übertragen'
+            . ($chunkedMax !== null ? ' · bis ' . UploadPolicy::formatBytes($chunkedMax) : '');
     }
 
     /**

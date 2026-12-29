@@ -9,6 +9,8 @@
  *    that dialog reports `dms-adjusted {region, id}`. With several nothing is chosen: a click does.
  *    Choosing = the picker's own form, submitted by its hidden button; the server judges the id like
  *    that of a clicked tile and answers with the commands that fill the field.
+ *    A film has no id until its window «Video zuordnen» is applied: its run says `video` instead, and
+ *    `dms-adjusted {region, id, video}` brings the id. All films of a run are ONE video.
  *
  * 2. The enlargement by HOVER. The buttons open it by `popovertarget`; here a mouse resting on a
  *    picture does too, beside the tile, and leaving closes it again. A click keeps it open.
@@ -24,7 +26,7 @@
     /* ── the choice ──────────────────────────────────────────────────────── */
 
     var fresh   = {};   // region → {ids, adjust} of the run whose commands are running
-    var pending = {};   // region → the element that waits for its «Bild anpassen»
+    var pending = {};   // region → the element that waits for its «Bild anpassen», 'video' for a film's window
 
     function choose(region, id) {
         var root = document.querySelector('[data-dms-pick="' + CSS.escape(region) + '"]');
@@ -36,8 +38,8 @@
 
     /* A run's commands arrive one after the other in one go: decided after the last one. */
     _Z77.core.fetch.registerCommand('dms-pick-fresh', function (cmd) {
-        var id = parseInt(cmd && cmd.id, 10);
-        if (!(id > 0) || typeof cmd.region !== 'string') return;
+        var id = cmd && cmd.video === true ? 'video' : parseInt(cmd && cmd.id, 10);
+        if (!(id === 'video' || id > 0) || typeof cmd.region !== 'string') return;
         var region = cmd.region;
         if (!fresh[region]) {
             fresh[region] = { ids: [], adjust: false };
@@ -46,7 +48,7 @@
                 var run = fresh[region];
                 delete fresh[region];
                 if (run.ids.length !== 1) return;
-                if (run.adjust) pending[region] = run.ids[0];
+                if (run.adjust || run.ids[0] === 'video') pending[region] = run.ids[0];
                 else choose(region, run.ids[0]);
             }, 0);
         }
@@ -55,8 +57,8 @@
     });
 
     _Z77.core.fetch.registerCommand('dms-adjusted', function (cmd) {
-        if (!cmd || typeof cmd.region !== 'string' || pending[cmd.region] !== parseInt(cmd.id, 10)) return;
-        var id = pending[cmd.region];
+        var id = parseInt(cmd && cmd.id, 10);
+        if (!(id > 0) || typeof cmd.region !== 'string' || pending[cmd.region] !== (cmd.video === true ? 'video' : id)) return;
         delete pending[cmd.region];
         // After the commands of the same answer: the dialog closes first.
         setTimeout(function () { choose(cmd.region, id); }, 0);

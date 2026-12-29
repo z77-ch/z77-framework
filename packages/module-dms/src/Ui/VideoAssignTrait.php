@@ -44,6 +44,7 @@ use Z77\Core\DI,
  * URL (host-relative): `drive/video?folder=|doc=&uploads=[&type=&assign=&shown=&fresh=&name=&part=1][&region=]`
  * · `drive/video-frame` (multipart) · `drive/video-apply` · `drive/video-discard`. `region` as in
  * {@see ImageAdjustTrait}: the fetch region that follows «Übernehmen» instead of the Drive's panes.
+ * The media picker has actions of its own over the same work ({@see MediaVideoTrait}, {@see VideoMount}).
  *
  * Needs from its host: {@see ImageAdjustTrait} (`adjustRegion()`, `videoTypeLine()`), `groupBase()`, `paneRefresh()`, `humanSize()`,
  * `renderPane()`, and the host base's `html()`, `fetch()`, `fetchError()`, `$layoutManager`, `$messageService`.
@@ -60,6 +61,14 @@ trait VideoAssignTrait
         $request = DI::getRequest();
         $docId   = (int) $request->getGetParameter('doc') ?: null;
         $folder  = (int) $request->getGetParameter('folder');
+
+        return $this->videoWindow($docId, $folder, $this->driveVideoMount($docId, $folder, self::adjustRegion($request->getGetParameter('region'))));
+    }
+
+    /** The window for a stored video (`$docId`) or for a new one in `$folder`, at the place it was opened from. */
+    private function videoWindow(?int $docId, int $folder, VideoMount $mount): HtmlResponse|FetchResponse
+    {
+        $request = DI::getRequest();
         $uploads = self::videoUploads($request->getGetParameter('uploads'));
         $type    = $request->getGetParameter('type');
         $type    = is_string($type) && $type !== '' ? $type : null;
@@ -91,8 +100,7 @@ trait VideoAssignTrait
             return $response;
         }
 
-        $region   = self::adjustRegion($request->getGetParameter('region'));
-        $response = $this->html(['video' => $vm + $this->videoShell($docId, $folder, $region) + ['uploads' => $uploads]]);
+        $response = $this->html(['video' => $vm + $this->videoShell($docId, $folder, $mount) + ['uploads' => $uploads]]);
         $this->layoutManager->addPartials('_video', 'Documents/DriveController', self::DMS_NS);
         foreach (['documents/chunk-upload' => null, 'documents/image-adjust' => null, 'documents/video-assign' => 'dms-video-assign'] as $script => $init) {
             $response->addCommand('load-script', [
@@ -115,8 +123,15 @@ trait VideoAssignTrait
     protected function videoFrameAction(): FetchResponse
     {
         $request = DI::getRequest();
-        $frame   = $request->getUploadedFile('frame');
         $docId   = (int) $request->getPostParameter('doc') ?: null;
+
+        return $this->videoFrame($docId, $this->driveVideoMount($docId, 0, self::adjustRegion($request->getPostParameter('region'))));
+    }
+
+    private function videoFrame(?int $docId, VideoMount $mount): FetchResponse
+    {
+        $request = DI::getRequest();
+        $frame   = $request->getUploadedFile('frame');
         if ($docId === null) {
             try {
                 ChunkedUploadService::create()->frame((string) $request->getPostParameter('upload_id'), $frame ?? new UploadedFile('', '', 0, '', UPLOAD_ERR_NO_FILE));
@@ -163,7 +178,7 @@ trait VideoAssignTrait
         }
 
         $behind = (bool) $request->getPostParameter('last') ? $this->readableDoc($docId) : null;
-        $answer = $behind !== null ? $this->videoBehind($behind, self::adjustRegion($request->getPostParameter('region'))) : $this->fetch();
+        $answer = $behind !== null ? ($mount->behind)($behind) : $this->fetch();
 
         return $answer->setStatus($status)->setData($doc !== null ? ['seenAt' => VideoSet::of($doc)?->seenAt] : []);
     }
@@ -180,6 +195,13 @@ trait VideoAssignTrait
         $body   = DI::getRequest()->getJsonBody();
         $docId  = (int) ($body['doc'] ?? 0) ?: null;
         $folder = (int) ($body['folder'] ?? 0);
+
+        return $this->videoSave($docId, $folder, $body, $this->driveVideoMount($docId, $folder, self::adjustRegion($body['region'] ?? null)));
+    }
+
+    /** @param array<string, mixed> $body the posted choice; the target is the caller's */
+    private function videoSave(?int $docId, int $folder, array $body, VideoMount $mount): FetchResponse
+    {
         if (!$this->videoToken((string) (is_string($body['entity_csrf'] ?? null) ? $body['entity_csrf'] : ''), $docId !== null ? 'document' : 'folder', $docId ?? $folder)) {
             return $this->fetchError('Invalid token');
         }
@@ -209,7 +231,7 @@ trait VideoAssignTrait
         }
 
         $this->messageService->pushFlash('success', 'Video «' . $doc->getDisplayName() . '» gespeichert');
-        $answer = (int) ($body['frames'] ?? 0) > 0 ? $this->fetch() : $this->videoBehind($doc, self::adjustRegion($body['region'] ?? null));
+        $answer = (int) ($body['frames'] ?? 0) > 0 ? $this->fetch() : ($mount->behind)($doc);
 
         return $answer->setStatus('success')->setData(['id' => (int) $doc->getId(), 'seenAt' => VideoSet::of($doc)?->seenAt]);
     }
@@ -217,6 +239,11 @@ trait VideoAssignTrait
     /** The window was closed: the uploads it still holds go. Another person's or a used id is passed over. */
     #[Fetch, HttpMethod('POST')]
     protected function videoDiscardAction(): FetchResponse
+    {
+        return $this->videoDiscard();
+    }
+
+    private function videoDiscard(): FetchResponse
     {
         $ids = DI::getRequest()->getJsonBody()['ids'] ?? null;
         VideoTypeService::create()->discard(self::videoUploads(is_array($ids) ? implode(',', array_filter($ids, 'is_string')) : ''));
@@ -230,9 +257,28 @@ trait VideoAssignTrait
      *
      * @return array{action: string, id: string, url: string, always: bool}
      */
-    private function videoCommand(string $uploadId, int $folderId, ?int $docId = null, ?string $region = null): array
+    private function videoCommand(string $uploadId, string $url): array
     {
-        return ['action' => 'dms-video', 'id' => $uploadId, 'url' => $this->videoUrl($docId, $folderId, $region), 'always' => true];
+        return ['action' => 'dms-video', 'id' => $uploadId, 'url' => $url, 'always' => true];
+    }
+
+    /** The window in the Drive: ADMIN actions, the panes (or `$region`) follow. */
+    private function driveVideoMount(?int $docId, int $folderId, ?string $region): VideoMount
+    {
+        $base = $this->groupBase() . '/drive/';
+
+        return new VideoMount(
+            urls: [
+                'window'  => $this->videoUrl($docId, $folderId, $region),
+                'upload'  => $base . 'upload',
+                'frame'   => $base . 'video-frame',
+                'apply'   => $base . 'video-apply',
+                'discard' => $base . 'video-discard',
+            ],
+            transport: $this->driveChunkTransport(ChunkedUploadService::create()) + ['always' => true, 'finish' => 'chunk-stage', 'doc' => $docId, 'region' => $region],
+            behind: fn (Document $doc): FetchResponse => $this->videoBehind($doc, $region),
+            region: $region,
+        );
     }
 
     private function videoUrl(?int $docId, int $folderId, ?string $region = null): string
@@ -356,35 +402,28 @@ trait VideoAssignTrait
      *
      * @return array<string, mixed>
      */
-    private function videoShell(?int $docId, int $folderId, ?string $region): array
+    private function videoShell(?int $docId, int $folderId, VideoMount $mount): array
     {
         $folderId = $docId !== null ? (int) $this->readableDoc($docId)?->getFolderId() : $folderId;
-        $chunks   = ChunkedUploadService::create();
-        $url      = $this->videoUrl($docId, $folderId, $region);
 
         return [
             'docId'      => $docId,
             'folderId'   => $folderId,
-            'region'     => $region,
+            'region'     => $mount->region,
             'entityCsrf' => DI::getCsrfService()->generateEntityToken($docId !== null ? 'document' : 'folder', $docId ?? $folderId),
-            'urls'       => [
-                'window'  => $url,
-                'frame'   => $this->groupBase() . '/drive/video-frame',
-                'apply'   => $this->groupBase() . '/drive/video-apply',
-                'discard' => $this->groupBase() . '/drive/video-discard',
-            ],
+            'urls'       => array_diff_key($mount->urls, ['upload' => true]),
             'frameMax'   => UploadService::serverMaxBytes(),
             // THE upload component with the chunked transport for every file: nothing is stored by it.
             'uploadPolicy' => new UploadPolicy(
-                endpoint: $this->groupBase() . '/drive/upload',
+                endpoint: $mount->urls['upload'],
                 field:    'files[]',
                 multiple: true,
                 maxBytes: UploadService::serverMaxBytes(),
                 accept:   ['.' . VideoSet::EXT],
                 label:    'Dateien hierher ziehen',
-                hint:     'mehrere · grosse Dateien werden in Teilen übertragen' . ($chunks->maxBytes() !== null ? ' · bis ' . UploadPolicy::formatBytes($chunks->maxBytes()) : ''),
+                hint:     $this->chunkedHint(ChunkedUploadService::create()->maxBytes()),
             ),
-            'transport'  => $this->driveChunkTransport($chunks) + ['always' => true, 'finish' => 'chunk-stage', 'doc' => $docId, 'region' => $region],
+            'transport'  => $mount->transport,
         ];
     }
 

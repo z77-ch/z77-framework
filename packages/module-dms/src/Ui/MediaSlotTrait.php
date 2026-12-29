@@ -13,16 +13,14 @@ use Z77\Core\DI,
     Z77\Shared\Listing\Column,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Listing\Parsers,
-    Z77\Shared\Upload\ImageHint,
     Z77\Module\Dms\Entities\Document,
     Z77\Module\Dms\Entities\Folder,
-    Z77\Module\Dms\Images\ImageProfile,
     Z77\Module\Dms\Services\Authz,
+    Z77\Module\Dms\Services\ChunkedUploadService,
     Z77\Module\Dms\Services\ImageAdjustService,
     Z77\Module\Dms\Services\UploadService,
     Z77\Module\Dms\Types\FolderRules,
-    Z77\Module\Dms\Types\FolderTypeList,
-    Z77\Module\Dms\Videos\VideoType
+    Z77\Module\Dms\Types\FolderTypeList
 ;
 
 /**
@@ -33,7 +31,7 @@ use Z77\Core\DI,
  *
  * Two tabs, each a load of the same window:
  *   - «In diesem Ordner» — the folder's elements (a click chooses, as in the picker without a slot)
- *     and the upload into it;
+ *     and the upload into it, films through {@see MediaVideoTrait};
  *   - «Aus dem Drive» (`view=drive`) — the pictures of the whole readable Drive that fit
  *     ({@see MediaSources}), as tiles with an enlargement; only its «Übernehmen» takes one.
  *
@@ -178,7 +176,9 @@ trait MediaSlotTrait
         $this->layoutManager->removeSection('main');
         $this->layoutManager->addPartials('_pickSlot', 'Documents/DriveController', MediaField::NS);
         if ($refusal === null) {
-            foreach (['documents/image-adjust', 'documents/media-pick'] as $script) {
+            // The films' two only where the folder takes one: the transport and the window of a run.
+            $scripts = ['documents/image-adjust', 'documents/media-pick', ...(($vm['videoTransport'] ?? null) !== null ? ['documents/chunk-upload', 'documents/video-assign'] : [])];
+            foreach ($scripts as $script) {
                 $response->addCommand('load-script', ['src' => $this->layoutManager->resolveJsPath($script, MediaField::NS)]);
             }
             $response->addCommand('bind-upload', ['selector' => '#' . $this->pickDomId($state['target'])]);
@@ -196,7 +196,10 @@ trait MediaSlotTrait
      */
     private function pickSlotVm(array $state, Folder $folder, FolderTypeList $list, array $keep, bool $upload): array
     {
-        $names = array_map(static fn (Folder $f): string => $f->getName(), $this->pickSlotChain($folder));
+        $names  = array_map(static fn (Folder $f): string => $f->getName(), $this->pickSlotChain($folder));
+        $types  = $this->folderTypeLines(FolderRules::create()->of((int) $folder->getId()));
+        $videos = $upload && $list->videoTypes !== [];
+        $video  = $videos ? $this->pickFieldVideo($state, $folder) : null;
 
         return [
             'folder'       => [
@@ -205,45 +208,18 @@ trait MediaSlotTrait
                 'up'   => array_slice($names, 0, -1),
                 'mode' => $this->docService()->effectiveFolderDeliveryMode($folder),
             ],
-            'imageLine'    => implode(', ', array_map($this->imageTypeLine(...), array_values($list->imageTypes))),
-            'videoLine'    => implode(', ', array_map(self::pickVideoLine(...), array_values($list->videoTypes))),
-            'imageTypes'   => count($list->imageTypes),
-            'videoTypes'   => count($list->videoTypes),
-            'uploadPolicy' => $upload ? $this->pickUploadPolicy('', self::pickImageHint($list)) : null,
+            'imageLine'    => $types['image'],
+            'videoLine'    => $types['video'],
+            // What an MP4 does while the field holds a video: it adds to that one, or why it cannot.
+            'videoNote'    => $video instanceof Document
+                ? ($types['image'] !== [] ? 'Neue Videos' : 'Neue Dateien') . ' ergänzen «' . $video->getDisplayName() . '».'
+                : $video,
+            'uploadPolicy' => $upload
+                ? $this->pickUploadPolicy('', $types['hint'], $videos ? $this->chunkedHint(ChunkedUploadService::create()->maxBytes()) : '')
+                : null,
+            'videoTransport' => $videos ? $this->pickVideoTransport($state) : null,
             'grid'         => $this->pickGrid($state, $folder, $keep, $this->pickDefinition()->readRequest(DI::getRequest())),
         ];
-    }
-
-    /** «Kachel Video · 1100 × 1600, 550 × 800 · MP4», the largest size first. */
-    private static function pickVideoLine(VideoType $type): string
-    {
-        $sizes = array_values($type->sizes);
-        usort($sizes, static fn ($a, $b): int => $b->width * $b->height <=> $a->width * $a->height);
-
-        return $type->label() . ' · ' . implode(', ', array_map(static fn ($size): string => $size->width . ' × ' . $size->height, $sizes)) . ' · MP4';
-    }
-
-    /**
-     * What the upload component asks of a picture before sending: the least every image type of the
-     * list asks for — the type follows from the picture, which only the server judges.
-     */
-    private static function pickImageHint(FolderTypeList $list): ?ImageHint
-    {
-        if ($list->imageTypes === []) {
-            return null;
-        }
-        $widths  = [];
-        $heights = [];
-        foreach ($list->imageTypes as $type) {
-            $widths[]  = $type->largest()->width;
-            $heights[] = $type->aspect() !== null ? $type->largest()->height : null;
-        }
-
-        return new ImageHint(
-            min($widths),
-            in_array(null, $heights, true) ? null : min($heights),
-            array_filter($list->imageTypes, static fn (ImageProfile $type): bool => $type->format !== 'jpg') === [],
-        );
     }
 
     /**

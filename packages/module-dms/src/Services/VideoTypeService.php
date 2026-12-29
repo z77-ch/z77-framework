@@ -175,6 +175,17 @@ final class VideoTypeService
     }
 
     /**
+     * Whether the caller may change this display video at all — asked before files are sent for it.
+     *
+     * @throws NotFoundException no `manage`, or no display video
+     * @throws VideoAssignRefused sealed, or under retention
+     */
+    public function assertChangeable(int $documentId): void
+    {
+        $this->target($documentId);
+    }
+
+    /**
      * «Übernehmen» for the files of an upload: a new document, or — when a display video of this
      * name lies in the folder and the person agreed — the whole set of that one replaced (id, slug,
      * address and access stay; `manage`, not sealed, no retention).

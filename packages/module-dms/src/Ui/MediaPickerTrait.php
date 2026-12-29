@@ -56,7 +56,7 @@ use Z77\Core\DI,
  *
  * With `slot` (a folder id the host names) the window is another one, bound to that folder and its
  * list of types: {@see MediaSlotTrait}. `root`, `accept` and `folder` are then not read. Without it
- * everything here is as described above.
+ * everything here is as described above. Films for its folder: {@see MediaVideoTrait}.
  *
  * Every read is gated in the domain as everywhere in the Drive (RF-4a): a folder or document the
  * session may not `read` is not listed, and a crafted id gets «nicht gefunden». The `root` is
@@ -67,6 +67,7 @@ use Z77\Core\DI,
 trait MediaPickerTrait
 {
     use MediaSlotTrait;
+    use MediaVideoTrait;
 
     /** Tiles per page of the picker's grid — a list's page (owner 2026-12-20). */
     private const PICK_LIMIT = 50;
@@ -453,9 +454,9 @@ trait MediaPickerTrait
      * `accept` sniffed on the server, the transport cap for every file, the memory cap for images
      * (GD decodes them), «überschreiben?» asked as in the Drive. `$image`: the shown folder's
      * image type asks it of a picture (UPLOAD-IMAGE-001) — the client's courtesy; the save path
-     * re-reads the picture and decides.
+     * re-reads the picture and decides. `$hint`: the zone's own words instead of the default.
      */
-    private function pickUploadPolicy(string $accept, ?ImageHint $image = null): UploadPolicy
+    private function pickUploadPolicy(string $accept, ?ImageHint $image = null, string $hint = ''): UploadPolicy
     {
         $imageMax = min(UploadService::serverMaxBytes(), UploadService::effectiveMaxUploadBytes());
 
@@ -469,7 +470,7 @@ trait MediaPickerTrait
             shape:       'drop',
             label:       $accept === 'image' ? 'Bilder hierher ziehen' : 'Dateien hierher ziehen',
             // The component's own hint would read «IMAGE/*»: what a user cannot guess, in words.
-            hint:        $accept === 'image' ? 'Bilder · bis ' . UploadPolicy::formatBytes($imageMax) . ' · mehrere' : '',
+            hint:        $accept === 'image' ? 'Bilder · bis ' . UploadPolicy::formatBytes($imageMax) . ' · mehrere' : $hint,
             maxBytesPer: ['image/*' => UploadService::effectiveMaxUploadBytes()],
             image:       $image,
         );

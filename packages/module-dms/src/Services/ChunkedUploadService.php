@@ -353,6 +353,12 @@ final class ChunkedUploadService
         ]);
     }
 
+    /** The folder an upload of the caller was begun for. @throws ChunkUploadException unknown, or another person's */
+    public function folderOf(string $uploadId): int
+    {
+        return $this->withManifest($uploadId, static fn (array $m): int => (int) $m['folderId']);
+    }
+
     /**
      * All chunks there → the data file goes through THE upload pipeline. The upload
      * directory is removed afterwards — on success AND on a refusal (type, duplicate, …) —

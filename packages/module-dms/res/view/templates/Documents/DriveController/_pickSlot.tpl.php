@@ -24,10 +24,10 @@
  * @var bool        $drive       the tab «Aus dem Drive»
  * @var string|null $uploadNote  why nothing can come into the folder
  * @var array{id: int, name: string, up: list<string>, mode: string} $folder  tab «In diesem Ordner», as all below
- * @var string      $imageLine   «Kachel hoch · 1100 × 1600 · WebP, …», '' = no image type
- * @var string      $videoLine   '' = no video type
- * @var int         $imageTypes
- * @var int         $videoTypes
+ * @var list<string> $imageLine  «Kachel hoch · 1100 × 1600 · WebP», one per image type
+ * @var list<string> $videoLine  one per video type
+ * @var string|null $videoNote   the field holds a video: new films add to it, or why they cannot
+ * @var array<string, mixed>|null $videoTransport  the `dms-chunk` config for films, null = the folder takes none
  * @var \Z77\Shared\Upload\UploadPolicy|null $uploadPolicy
  * @var array<string, mixed> $grid     what `_pickGrid` renders
  * @var array<string, mixed>|null $sources  what `_pickSource` renders (tab «Aus dem Drive»)
@@ -76,18 +76,16 @@ $tab = static fn (string $text, string $href, bool $active): string => '<a class
         <input type="hidden" name="<?= e($name) ?>" value="<?= e((string) $value) ?>">
         <?php endforeach; ?>
         <div class="be-form__grid be-form__grid--single">
-            <?php if ($imageLine !== ''): ?>
-            <p class="be-form__hint"><?= $imageTypes === 1 ? 'Bildtyp' : 'Bildtypen' ?>: <?= e($imageLine) ?></p>
+            <?= $this->partial('partials/uploadImageType', ['part' => 'line', 'typeLine' => $imageLine, 'videoLine' => $videoLine], MediaField::NS) ?>
+            <?php if ($videoNote !== null): ?>
+            <p class="be-form__hint" data-dms-pick-video><?= e($videoNote) ?></p>
             <?php endif; ?>
-            <?php if ($videoLine !== ''): ?>
-            <p class="be-form__hint"><?= $videoTypes === 1 ? 'Videotyp' : 'Videotypen' ?>: <?= e($videoLine) ?></p>
-            <?php endif; ?>
-            <?php if ($imageLine !== ''): ?>
             <?= $this->partial('partials/uploadImageType', ['part' => 'switch', 'typeLine' => $imageLine], MediaField::NS) ?>
-            <?php endif; ?>
         </div>
         <?php $uploadFields = (string) ob_get_clean(); ?>
-        <?= $this->partial('partials/upload', ['policy' => $uploadPolicy, 'fields' => $uploadFields], 'Z77\\Shared') ?>
+        <?= $this->partial('partials/upload', ['policy' => $uploadPolicy, 'fields' => $uploadFields] + ($videoTransport !== null
+            ? ['transport' => 'dms-chunk', 'transportConfig' => $videoTransport]
+            : []), 'Z77\\Shared') ?>
         <?php elseif ($uploadNote !== null): ?>
         <p class="be-form__hint dms-pick__note"><?= e($uploadNote) ?></p>
         <?php endif; ?>

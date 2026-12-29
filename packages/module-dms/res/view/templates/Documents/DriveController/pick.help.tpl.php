@@ -17,6 +17,15 @@
     <li>Mit <strong>Bilder einzeln anpassen</strong> öffnet sich für jedes neue Bild «Bild anpassen». Sonst liegt der Ausschnitt in der Mitte.</li>
 </ul>
 
+<h3>Videos</h3>
+<p>Nimmt der Ordner Videos (Zeile «Videotyp»), ziehst du die MP4-Dateien <strong>eines</strong> Videos zusammen in die Ablage, eine je Grösse. Danach öffnet sich «Video zuordnen»; erst <strong>Übernehmen</strong> speichert das Video. Kam es allein, steht es danach gleich im Feld.</p>
+<ul>
+    <li><strong>Das Feld ist leer oder enthält ein Bild:</strong> Es entsteht ein neues Video.</li>
+    <li><strong>Das Feld enthält schon ein Video dieses Ordners:</strong> Neue MP4 ergänzen dieses Video, zum Beispiel um die Grösse für das Handy. Passt die Datei nur auf eine besetzte Grösse, ersetzt sie dort die alte. Die Änderung gilt überall, wo das Video verwendet wird.</li>
+    <li><strong>Ein ganz anderes Video:</strong> zuerst im Formular <strong>Entfernen</strong>, dann hochladen.</li>
+    <li>Ergänzen kannst du nur ein Video, das du selbst hochgeladen hast oder verwalten darfst.</li>
+</ul>
+
 <h3>Aus dem Drive</h3>
 <p>Zeigt die Bilder aus allen Ordnern, die du lesen darfst, die neusten zuerst. <strong>Ordner</strong> grenzt auf einen Ordner und seine Unterordner ein.</p>
 <p>Fahre mit der Maus über ein Bild oder klicke darauf (am Handy geht auch der Info-Knopf): Die Vergrösserung zeigt das ganze Bild, seinen Ordner und seine Masse. <strong>Übernehmen</strong> legt eine Kopie in den Ordner des Feldes und öffnet «Bild anpassen». Nach dem Übernehmen dort steht das Bild im Feld.</p>

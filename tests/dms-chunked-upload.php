@@ -333,7 +333,7 @@ check('client: CSRF header, no HTML insertion, no storage, no eval',
 check('client: registers the dms-chunk transport, the upload component offers transports',
     str_contains($js, "transport('dms-chunk'") && str_contains($src('packages/kernel/shared/res/assets/js/upload.js'), 'function transport(name, impl)'));
 check('client: a film for a video type ends in chunk-stage, decided by the server\'s config, never in chunk-finish',
-    str_contains($js, "base + '/chunk-stage'") && str_contains($js, 'if (opts.stage) return stage(uploadId);') && str_contains($js, "config.finish === 'chunk-stage'") && str_contains($js, 'config.videoFolders'));
+    str_contains($js, "endpoint('chunk-stage')") && str_contains($js, 'if (opts.stage) return stage(uploadId);') && str_contains($js, "config.finish === 'chunk-stage'") && str_contains($js, 'config.videoFolders'));
 check('client: .min.js present', is_file(__DIR__ . '/../packages/module-dms/res/assets/js/documents/chunk-upload.min.js'));
 
 echo "(K) staging bounds (EXT-DMS-01, DMS-CHUNK-SPACE-001)\n";

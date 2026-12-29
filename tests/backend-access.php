@@ -109,6 +109,15 @@ $expect = [
     ['system',  'backend-user', 'list',          AuthRole::ADMIN],
     ['content', 'navigation', 'list',            AuthRole::ADMIN],
     ['content', 'meta-data',  'list',            AuthRole::ADMIN],
+    // Films: editors through the picker's own actions, the Drive's stay ADMIN (DMS-FOLDER-KEY-001 stage 4).
+    ...array_map(static fn (string $action): array => ['documents', 'drive', $action, AuthRole::EDITOR], [
+        'pick', 'pick-upload', 'pick-copy', 'pick-chunk-begin', 'pick-chunk-append', 'pick-chunk-status', 'pick-chunk-stage', 'pick-chunk-abort',
+        'pick-video', 'pick-video-frame', 'pick-video-apply', 'pick-video-discard',
+    ]),
+    ...array_map(static fn (string $action): array => ['documents', 'drive', $action, AuthRole::ADMIN], [
+        'list', 'upload', 'chunk-begin', 'chunk-append', 'chunk-status', 'chunk-finish', 'chunk-stage', 'chunk-abort',
+        'video', 'video-frame', 'video-apply', 'video-discard',
+    ]),
     ['service', 'backup',     'list',            AuthRole::SUPER_USER],
     ['service', 'log-file',   'list',            AuthRole::SUPER_USER],   // the files in logs/ (2026-12-15)
     ['service', 'log-file',   'download',        AuthRole::SUPER_USER],

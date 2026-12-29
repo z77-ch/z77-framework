@@ -44,6 +44,11 @@
  *   (K) the services behind it: `MediaField::refusal()` for a host's save, `copyFrom()` with its
  *       names, its record, its activity event, a sealed source, a JPG folder.
  *
+ *   (L) films in the picker of one folder, as an editor (stage 4): an MP4 is staged on the picker's own
+ *       endpoints and opens «Video zuordnen» over the picker; a new video is his, the field's video gets
+ *       the next size; forged requests — another folder, the Drive's actions, another person's video or
+ *       upload, a file that is no film — are refused and store nothing.
+ *
  * Run: php tests/dms-media-picker.php
  */
 
@@ -60,6 +65,7 @@ require $repo . '/vendor/autoload.php';
 require_once $repo . '/packages/kernel/core/src/autoload/prod/php/Helper.php';
 require __DIR__ . '/support/real-flow-site.php';
 require_once __DIR__ . '/support/TestPng.php';
+require_once __DIR__ . '/support/TestMp4.php';
 
 use Z77\Core\DI;
 use Z77\Core\Services\TemplateRenderer;
@@ -134,9 +140,10 @@ file_put_contents($site . '/config/fileFinder.inc.php', str_replace(
     $finder
 ));
 // The installer publishes the DMS assets into public/assets/dms; the «Bild anpassen» script is the
-// one this harness loads (section I: the upload window and the dialog's `load-script`), beside `media-pick` (J).
+// one this harness loads (section I: the upload window and the dialog's `load-script`), beside `media-pick` (J)
+// and the two of the films (L).
 mkdir($site . '/public/assets/dms/js/documents', 0777, true);
-foreach (['image-adjust.js', 'image-adjust.min.js', 'media-pick.js', 'media-pick.min.js'] as $asset) {
+foreach (['image-adjust.js', 'image-adjust.min.js', 'media-pick.js', 'media-pick.min.js', 'chunk-upload.js', 'chunk-upload.min.js', 'video-assign.js', 'video-assign.min.js'] as $asset) {
     copy($repo . '/packages/module-dms/res/assets/js/documents/' . $asset, $site . '/public/assets/dms/js/documents/' . $asset);
 }
 // One image type in the partition «Andere» (slug `andere`): JPG 3:2, largest 600 × 400 — given to its
@@ -548,8 +555,8 @@ check('the window: named after the field, mask and entity as without a slot', $s
     && str_contains($html, 'data-window-entity="media-field:tile"') && str_contains($html, 'data-window-title="Kachel auswählen"'), "{$s} " . substr($html, 0, 400));
 check('… no tree; the path leads to the folder, with its delivery', !str_contains($html, 'dms-pick__tree') && str_contains($html, '<span class="dms-pick__up">Elemente › Haus › </span><strong>Kachel</strong>') && str_contains($html, '>öffentlich<'));
 check('… two tabs, «In diesem Ordner» first and active', preg_match('#<nav class="be-viewtabs[^>]*>\s*<a class="be-viewtabs__tab is-active"[^>]*data-window-link aria-current="page">In diesem Ordner</a>\s*<a class="be-viewtabs__tab" href="[^"]*view=drive"[^>]*>Aus dem Drive</a>#', $html) === 1);
-check('… the type lines: a label from the config, else the name as words; the video\'s sizes', str_contains($html, 'Bildtypen: Tile hoch · 200 × 300 · WebP, Breite Kachel · 300 × 200 · WebP</p>')
-    && str_contains($html, 'Videotyp: Kachel Video · 1100 × 1600, 550 × 800 · MP4</p>'), substr(strip_tags($html), 0, 600));
+check('… the type lines: a label from the config, else the name as words; the video\'s sizes in the order of the config', str_contains(strip_tags($html), 'Bildtypen: Tile hoch · 200 × 300 · WebP, Breite Kachel · 300 × 200 · WebP')
+    && str_contains(strip_tags($html), 'Videotyp: Kachel Video · 550 × 800, 1100 × 1600 · MP4'), substr(strip_tags($html), 0, 600));
 check('… the hint asks for the least of both types, not opaque', str_contains(html_entity_decode($html, ENT_QUOTES | ENT_HTML5), 'data-upload-image="{"width":200,"height":200}"'));
 check('… the upload form names the slot and no other target; `root`, `accept`, `folder` are not read', str_contains($html, 'name="slot" value="21"') && !str_contains($html, 'name="folder_id"') && !str_contains($html, 'name="root"') && !str_contains($html, 'name="accept"'));
 check('… the element the field holds is marked', str_contains($b = $item($html, 212), 'is-fresh') && str_contains($b, 'aria-current="true"') && str_contains($b, '331 × 210'), $b);
@@ -653,6 +660,182 @@ $env = $json($multipart($erna, $token, $slot, 'preisliste.pdf', $pdf));
 check('… a PDF: what the folder takes, named', ($env['data']['message'] ?? '') === 'Dieser Ordner nimmt: Tile hoch, Breite Kachel, Kachel Video', json_encode($env, JSON_UNESCAPED_UNICODE));
 $env = $json($multipart($erna, $token, ['slot' => '22'] + $slot, 'x.png', TestPng::bytes(342, 220)));
 check('… a folder without a type takes nothing', str_contains((string) ($env['data']['message'] ?? ''), 'kein Typ konfiguriert') && count($storeDocs()) === $count + 2, json_encode($env));
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "(L) films in the picker of one folder\n";
+$vSlot = ['target' => 'tile', 'slot' => '21', 'public' => '1'];
+/** A request to one of the Drive controller's actions: the picker's state in the query, as the script sends it. */
+$send = static function (Closure $who, string $t, string $action, array $query, array $fields = [], array $files = []) use ($fetchHeaders, $json): array {
+    $boundary = 'z77' . bin2hex(random_bytes(8));
+    $body     = '';
+    foreach ($fields as $name => $value) {
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$name}\"\r\n\r\n{$value}\r\n";
+    }
+    foreach ($files as $name => $bytes) {
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$name}\"; filename=\"blob\"\r\nContent-Type: application/octet-stream\r\n\r\n{$bytes}\r\n";
+    }
+    [$s, $raw] = $who('/backend/documents/drive/' . $action . '?' . http_build_query($query), $body . "--{$boundary}--\r\n", array_merge($fetchHeaders($t), ["Content-Type: multipart/form-data; boundary={$boundary}"]));
+
+    return ['http' => $s] + $json([$s, $raw]);
+};
+$begin = static fn (Closure $who, string $t, array $q, string $name, string $bytes, array $extra = [], string $action = 'pick-chunk-begin'): array
+    => $send($who, $t, $action, $q, $extra + ['name' => $name, 'size' => (string) strlen($bytes)]);
+/** begin, append, stage: the answer of the last one, with the upload id. */
+$film = static function (Closure $who, string $t, array $q, string $name, string $bytes) use ($send, $begin): array {
+    $id = (string) ($begin($who, $t, $q, $name, $bytes)['uploadId'] ?? '');
+    $send($who, $t, 'pick-chunk-append', $q, ['upload_id' => $id, 'index' => '0', 'sha256' => hash('sha256', $bytes)], ['chunk' => $bytes]);
+
+    return ['uploadId' => $id] + $send($who, $t, 'pick-chunk-stage', $q, ['upload_id' => $id]);
+};
+$videoWindow = static fn (Closure $who, string $t, array $q): array => $who('/backend/documents/drive/pick-video?' . http_build_query($q), null, $fetchHeaders($t));
+$videoApply  = static function (Closure $who, string $t, array $q, string $html, array $body, string $action = 'pick-video-apply') use ($fetchHeaders, $json): array {
+    preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $ec);
+    preg_match('/name="seen_at" value="([^"]*)"/', $html, $sa);
+    $body += ['entity_csrf' => $ec[1] ?? '', 'seen_at' => html_entity_decode($sa[1] ?? '', ENT_QUOTES), 'type' => 'tile-video', 'second' => 1];
+
+    return $json($who('/backend/documents/drive/' . $action . '?' . http_build_query($q), (string) json_encode($body), array_merge($fetchHeaders($t), ['Content-Type: application/json'])));
+};
+$waiting = static fn (): int => count(glob($site . '/data/dms/chunks/*/manifest.json') ?: []);
+$says    = static fn (array $env, string $word): bool => str_contains((string) json_encode($env, JSON_UNESCAPED_UNICODE), $word);
+$jpeg    = static function (int $w, int $h): string {
+    ob_start();
+    imagejpeg(imagecreatetruecolor($w, $h), null, 80);
+
+    return (string) ob_get_clean();
+};
+$count = count($storeDocs());
+
+[, $html] = $pick($eddi, $eddiToken, $slot);
+preg_match('/data-upload-transport-config="([^"]*)"/', $html, $m);
+$wire = (array) json_decode(html_entity_decode($m[1] ?? '', ENT_QUOTES | ENT_HTML5), true);
+check('the upload zone: films alone go in pieces, to the picker\'s endpoints, and end staged', str_contains($html, 'data-upload-transport="dms-chunk"') && ($wire['prefix'] ?? '') === 'pick-' && ($wire['only'] ?? '') === '.mp4'
+    && ($wire['always'] ?? false) === true && ($wire['finish'] ?? '') === 'chunk-stage' && ($wire['query'] ?? '') === 'target=tile&public=1&slot=21' && ($wire['chunkBytes'] ?? 0) > 0, json_encode($wire));
+check('… its scripts, the hint; an empty field names no video', str_contains($html, 'chunk-upload') && str_contains($html, 'video-assign') && str_contains($html, 'grosse Dateien werden in Teilen übertragen') && !str_contains($html, 'data-dms-pick-video'));
+[, $html] = $pick($erna, $token, ['slot' => '23'] + $slot);
+check('… a folder without a video type: neither transport nor scripts', str_contains($html, 'data-upload="drop"') && !str_contains($html, 'data-upload-transport') && !str_contains($html, 'video-assign'));
+
+$small = TestMp4::bytes(550, 800, 'small');
+$large = TestMp4::bytes(1100, 1600, 'large');
+$one   = $film($eddi, $eddiToken, $vSlot, 'hof-film.mp4', $small);
+$fid   = $one['uploadId'];
+$url   = '/backend/documents/drive/pick-video?target=tile&public=1&slot=21';
+check('an editor\'s MP4 into the empty field: staged, the window asked for, the picker told of ONE film', ($one['status'] ?? '') === 'success' && $fid !== ''
+    && ($one['commands'] ?? null) == [['action' => 'dms-video', 'id' => $fid, 'url' => $url, 'always' => true], ['action' => 'dms-pick-fresh', 'region' => 'dms-pick-tile-list', 'video' => true]], json_encode($one));
+check('… nothing stored yet', count($storeDocs()) === $count && $waiting() === 1);
+$env = $send($eddi, $eddiToken, 'pick-chunk-stage', $vSlot + ['in_window' => '1'], ['upload_id' => $fid]);
+check('… dropped into the open window: only the window hears of it', $actions($env) === ['dms-video'], json_encode($env));
+[$s, $html] = $videoWindow($eddi, $eddiToken, $vSlot + ['uploads' => $fid]);
+preg_match('/<script type="application\/json" data-video-data>(.*?)<\/script>/s', $html, $m);
+$config = (array) json_decode($m[1] ?? '', true);
+check('the window over the picker: a new video, the file in its size, the other one missing', $s === 200 && str_contains($html, 'Kachel Video: Video zuordnen') && str_contains($html, 'name="name" value="hof-film"')
+    && preg_match('/data-video-size="klein".*?<option value="' . $fid . '" selected>/s', $html) === 1 && str_contains($html, 'Grösse Gross fehlt.'), "{$s} " . substr(strip_tags($html), 0, 300));
+check('… every address is the picker\'s own, its zone too', ($config['urls']['window'] ?? '') === $url && preg_match('#drive/(video|chunk|upload)#', json_encode($config, JSON_UNESCAPED_SLASHES) . html_entity_decode($html, ENT_QUOTES | ENT_HTML5)) === 0
+    && str_contains(html_entity_decode($html, ENT_QUOTES | ENT_HTML5), 'in_window=1') && str_contains($config['urls']['apply'] ?? '', 'pick-video-apply?target=tile'), json_encode($config['urls'] ?? []));
+$env = $send($eddi, $eddiToken, 'pick-video-frame', $vSlot, ['upload_id' => $fid], ['frame' => $jpeg(550, 800)]);
+check('… a frame lies beside the file', ($env['status'] ?? '') === 'success', json_encode($env));
+$env = $videoApply($eddi, $eddiToken, $vSlot, $html, ['folder' => 3, 'name' => 'hof-film', 'assign' => ['klein' => $fid]]);
+$vid = (int) ($env['data']['id'] ?? 0);
+check('«Übernehmen»: one video in the slot, whatever folder the body names, owned by the editor', ($env['status'] ?? '') === 'success' && count($storeDocs()) === $count + 1 && (int) ($rowOf($vid)['folder_id'] ?? 0) === 21
+    && (int) ($rowOf($vid)['owner_id'] ?? 0) === 6 && ($rowOf($vid)['profile'] ?? '') === 'tile-video' && isset($rowOf($vid)['variants']['poster-klein']), json_encode($env, JSON_UNESCAPED_UNICODE));
+check('… the grid follows, the window closes, the picker hears the id', $actions($env) === ['refresh-region', 'close-modal', 'dms-adjusted'] && $env['commands'][2] == ['action' => 'dms-adjusted', 'region' => 'dms-pick-tile-list', 'id' => $vid, 'video' => true], json_encode($env['commands'] ?? []));
+$env = $json($choose($eddi, $eddiToken, $slot + ['doc' => (string) $vid]));
+check('… and the choice fills the field', $actions($env) === ['close-modal', 'set-value', 'replace-html', 'focus'] && ($env['commands'][1]['value'] ?? '') === (string) $vid, json_encode($env));
+
+$held = $vSlot + ['value' => (string) $vid];
+[, $html] = $pick($eddi, $eddiToken, $slot + ['value' => (string) $vid]);
+check('the field holds the video: the picker says that new ones add to it', str_contains($html, 'Neue Videos ergänzen «hof-film».'), substr(strip_tags($html), 0, 600));
+[, $html] = $pick($eddi, $eddiToken, $slot + ['value' => '212']);
+check('… not while it holds a picture', !str_contains($html, 'data-dms-pick-video'));
+$two = $film($eddi, $eddiToken, $held, 'ganz-anders.mp4', $large);
+check('an MP4 for it opens the window of that video', ($two['commands'][0]['url'] ?? '') === $url . '&value=' . $vid, json_encode($two));
+[, $html] = $videoWindow($eddi, $eddiToken, $held + ['uploads' => $two['uploadId']]);
+$html2 = html_entity_decode(implode('', array_column((array) ($json($videoWindow($eddi, $eddiToken, $held + ['uploads' => $two['uploadId'], 'fresh' => $two['uploadId'], 'part' => '1', 'shown' => 'tile-video', 'assign' => 'klein:stored:klein']))['commands'] ?? []), 'html')), ENT_QUOTES);
+check('… the size proposed from its dimensions, the stored one kept, changeable', str_contains($html, 'Kachel Video: Video anpassen') && !str_contains($html, 'name="name"')
+    && preg_match('/data-video-size="gross".*?<option value="' . $two['uploadId'] . '" selected>/s', $html) === 1 && preg_match('/data-video-size="klein".*?<option value="stored:klein" selected>/s', $html) === 1
+    && preg_match('/data-video-size="gross".*?<option value="' . $two['uploadId'] . '" selected>/s', $html2) === 1, substr(strip_tags($html), 0, 400));
+$both = ['doc' => $vid, 'assign' => ['klein' => 'stored:klein', 'gross' => $two['uploadId']]];
+$env  = $videoApply($eddi, $eddiToken, $held, $html, ['seen_at' => 'vorher'] + $both);
+check('… a stale window is told so', ($env['status'] ?? '') === 'stale', json_encode($env));
+$env = $videoApply($eddi, $eddiToken, $vSlot, $html, $both);
+check('… a document the field does not hold is refused', ($env['status'] ?? '') !== 'success' && $says($env, 'nicht das Video dieses Feldes') && !isset($rowOf($vid)['variants']['gross']), json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $videoApply($eddi, $eddiToken, $held, $html, $both + ['frames' => 1]);
+check('«Übernehmen»: the same document has both sizes', ($env['status'] ?? '') === 'success' && (int) ($env['data']['id'] ?? 0) === $vid && count($storeDocs()) === $count + 1 && isset($rowOf($vid)['video']['at'])
+    && ($rowOf($vid)['video']['leading'] ?? '') === 'klein' && ($rowOf($vid)['width'] ?? 0) === 550 && isset($rowOf($vid)['variants']['gross'], $rowOf($vid)['variants']['poster-klein']) && array_keys((array) ($rowOf($vid)['video']['names'] ?? [])) == ['klein', 'gross'] && $actions($env) === [] && $waiting() === 0, json_encode([$env, $rowOf($vid)['variants'] ?? null], JSON_UNESCAPED_UNICODE));
+preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $ec);
+$env = $send($eddi, $eddiToken, 'pick-video-frame', $held, ['doc' => (string) $vid, 'entity_csrf' => $ec[1] ?? '', 'size' => 'klein', 'second' => '2', 'seen_at' => (string) ($env['data']['seenAt'] ?? ''), 'last' => '1'], ['frame' => $jpeg(550, 800)]);
+check('… the last poster closes the window and chooses the video again', ($env['status'] ?? '') === 'success' && $actions($env) === ['refresh-region', 'close-modal', 'dms-adjusted'], json_encode($env, JSON_UNESCAPED_UNICODE));
+
+// Forged requests: nothing past the picker's limits.
+$docsBefore = json_encode($storeDocs());
+foreach ([
+    ['no slot', $eddi, $eddiToken, ['slot' => ''], 'x.mp4', 'Ablageort nicht gefunden'],
+    ['an unreadable folder as the slot', $eddi, $eddiToken, ['slot' => '5'], 'x.mp4', 'Ablageort nicht gefunden'],
+    ['a folder without a list', $erna, $token, ['slot' => '22'], 'x.mp4', 'kein Typ konfiguriert'],
+    ['a folder without a video type', $erna, $token, ['slot' => '23'], 'x.mp4', 'Dieser Ordner nimmt'],
+    ['a folder that is not public', $erna, $token, ['slot' => '25'], 'x.mp4', 'liefert nicht öffentlich aus'],
+    ['no write on the slot', $leo, $leoToken, [], 'x.mp4', 'darfst du nichts hochladen'],
+    ['a picture in pieces, past the upload policy', $eddi, $eddiToken, [], 'gross.png', 'nur Videos'],
+    ['a script', $eddi, $eddiToken, [], 'x.php', 'nur Videos'],
+] as [$label, $who, $t, $q, $name, $word]) {
+    $env = $begin($who, $t, $q + $vSlot, $name, $small);
+    check("begin refused: {$label}", ($env['ok'] ?? null) === false && !isset($env['uploadId']) && $says($env, $word), json_encode($env, JSON_UNESCAPED_UNICODE));
+}
+check('… nothing waits', $waiting() === 0);
+$env = $begin($eddi, $eddiToken, $vSlot, 'x.mp4', $small, ['folder_id' => '9', 'overwrite' => '1']);
+$sly = (string) ($env['uploadId'] ?? '');
+$manifest = (array) json_decode((string) @file_get_contents("{$site}/data/dms/chunks/{$sly}/manifest.json"), true);
+check('a posted folder and a posted overwrite are not read: begun for the slot', (int) ($manifest['folderId'] ?? 0) === 21 && ($manifest['overwrite'] ?? null) === false, json_encode($env));
+foreach (['pick-chunk-append', 'pick-chunk-status', 'pick-chunk-stage', 'pick-chunk-abort'] as $action) {
+    $env = $send($erna, $token, $action, $vSlot, ['upload_id' => $sly, 'index' => '0', 'sha256' => hash('sha256', $small)], ['chunk' => $small]);
+    check("{$action}: another person's upload is unknown", ($env['ok'] ?? null) === false && $waiting() === 1, json_encode($env, JSON_UNESCAPED_UNICODE));
+}
+$send($eddi, $eddiToken, 'pick-chunk-abort', $vSlot, ['upload_id' => $sly]);
+check('… its owner takes it back', $waiting() === 0);
+
+$away = (string) ($begin($erna, $token, ['folder_id' => '1'], 'fremd.mp4', $small, ['folder_id' => '24'], 'chunk-begin')['uploadId'] ?? '');
+$send($erna, $token, 'chunk-append', [], ['upload_id' => $away, 'index' => '0', 'sha256' => hash('sha256', $small)], ['chunk' => $small]);
+$env = $send($erna, $token, 'pick-chunk-stage', $vSlot, ['upload_id' => $away]);
+check('an upload begun for another folder: refused by the picker', $away !== '' && ($env['ok'] ?? null) === false && $says($env, 'anderen Ordner'), json_encode($env, JSON_UNESCAPED_UNICODE));
+$send($erna, $token, 'chunk-stage', [], ['upload_id' => $away]);
+$env = $send($erna, $token, 'pick-video-frame', $vSlot, ['upload_id' => $away], ['frame' => $jpeg(550, 800)]);
+check('… no frame for it', ($env['status'] ?? '') === 'error', json_encode($env, JSON_UNESCAPED_UNICODE));
+[, $h] = $videoWindow($erna, $token, $vSlot + ['uploads' => $away]);
+check('… no window', !str_contains($h, 'data-dms-video '), substr($h, 0, 300));
+$mine = $film($erna, $token, $vSlot, 'ernas.mp4', TestMp4::bytes(550, 800, 'erna'));
+[, $h] = $videoWindow($erna, $token, $vSlot + ['uploads' => $mine['uploadId']]);
+$env   = $videoApply($erna, $token, $vSlot, $h, ['name' => 'x', 'assign' => ['klein' => $away]]);
+check('… and no «Übernehmen»', ($env['status'] ?? '') !== 'success' && $says($env, 'anderen Ordner'), json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $videoApply($erna, $token, $vSlot, $h, ['name' => 'Ernas Film', 'assign' => ['klein' => $mine['uploadId']]]);
+$eid = (int) ($env['data']['id'] ?? 0);
+check('erna\'s own video lies in the slot', ($env['status'] ?? '') === 'success' && $eid > 0, json_encode($env, JSON_UNESCAPED_UNICODE));
+
+$foreign = $vSlot + ['value' => (string) $eid];
+[, $html] = $pick($eddi, $eddiToken, $slot + ['value' => (string) $eid]);
+check('the field holds a video the editor may not manage: the picker says so', str_contains($html, '«Ernas Film» darfst du nicht ändern.'), substr(strip_tags($html), 0, 600));
+$docsBefore = json_encode($storeDocs());
+$waits      = $waiting();
+$env = $begin($eddi, $eddiToken, $foreign, 'x.mp4', $large);
+check('… refused before a byte is sent', ($env['ok'] ?? null) === false && $says($env, 'darfst du nicht ändern') && $waiting() === $waits, json_encode($env, JSON_UNESCAPED_UNICODE));
+[, $h] = $videoWindow($eddi, $eddiToken, $foreign);
+check('… no window', !str_contains($h, 'data-dms-video ') && str_contains($h, 'darfst du nicht'), substr($h, 0, 300));
+$own = $film($eddi, $eddiToken, $vSlot, 'eddis.mp4', $large);
+[, $h] = $videoWindow($eddi, $eddiToken, $vSlot + ['uploads' => $own['uploadId']]);
+$env = $videoApply($eddi, $eddiToken, $foreign, $h, ['doc' => $eid, 'assign' => ['klein' => 'stored:klein', 'gross' => $own['uploadId']]]);
+check('… no «Übernehmen» into it', ($env['status'] ?? '') !== 'success', json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $videoApply($eddi, $eddiToken, $vSlot, $h, ['name' => 'Ernas Film', 'overwrite' => true, 'assign' => ['gross' => $own['uploadId']]]);
+check('… nor by its name with «Überschreiben»', ($env['status'] ?? '') !== 'success', json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $send($eddi, $eddiToken, 'pick-video-frame', $foreign, ['doc' => (string) $eid, 'size' => 'klein', 'entity_csrf' => 'x', 'last' => '1'], ['frame' => $jpeg(550, 800)]);
+check('… no poster for it', ($env['status'] ?? '') !== 'success', json_encode($env, JSON_UNESCAPED_UNICODE));
+check('… every document as before', json_encode($storeDocs()) === $docsBefore);
+foreach (['chunk-begin', 'chunk-append', 'chunk-status', 'chunk-stage', 'chunk-finish', 'video-frame', 'video-apply', 'video-discard', 'upload'] as $action) {
+    $env = $send($eddi, $eddiToken, $action, $vSlot, ['folder_id' => '21', 'name' => 'x.mp4', 'size' => '10', 'upload_id' => $own['uploadId']]);
+    check("the Drive's {$action} stays closed to the editor", ($env['ok'] ?? false) !== true && ($env['status'] ?? '') !== 'success' && $waiting() === $waits + 1, json_encode($env, JSON_UNESCAPED_UNICODE));
+}
+[$s] = $eddi('/backend/documents/drive/pick-chunk-begin?' . http_build_query($vSlot), ['name' => 'x.mp4', 'size' => '10'], ['Sec-Fetch-Mode: cors', 'X-Requested-With: XMLHttpRequest']);
+check('without the CSRF token nothing begins', $waiting() === $waits + 1, (string) $s);
+$env = $json($eddi('/backend/documents/drive/pick-video-discard?' . http_build_query($vSlot), (string) json_encode(['ids' => [$own['uploadId'], $away]]), array_merge($fetchHeaders($eddiToken), ['Content-Type: application/json'])));
+check('closing takes his upload off the server, not another person\'s', ($env['status'] ?? '') === 'success' && $waiting() === $waits && is_dir("{$site}/data/dms/chunks/{$away}"), json_encode($env));
+check('the documents are as before', json_encode($storeDocs()) === $docsBefore);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(E) the field partial\n";

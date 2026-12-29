@@ -111,9 +111,11 @@ const MARKERS = [
     'packages/module-dms/res/assets/js/documents/chunk-upload.js' => [
         'Z77ChunkUpload',           // the standalone API a project page calls (F3, 2026-10-31)
         'dms-chunk',                // the upload component's transport
-        '/chunk-status?upload_id=', // resume after a broken chunk
+        'chunk-status',             // resume after a broken chunk
         'dms.js.upload.finishLost', // its messages in the reader's language (ADR-056, 2026-11-07)
-        '/chunk-stage',             // a film for a video type ends in the staging area (DMS-VIDEO-TYPE-001, 2026-12-29)
+        'chunk-stage',              // a film for a video type ends in the staging area (DMS-VIDEO-TYPE-001, 2026-12-29)
+        '.only',                    // the picker sends films alone this way, to its own endpoints (2026-12-29)
+        '.prefix',
     ],
     'packages/module-dms/res/assets/js/documents/chunk-download.js' => [
         'Z77ChunkDownload',         // the standalone API a project page calls (DMS-CHUNK-DL-001, 2026-10-31)
@@ -137,6 +139,7 @@ const MARKERS = [
     'packages/module-dms/res/assets/js/documents/video-assign.js' => [
         'dms-video-assign',         // «Video zuordnen», its load-script init (DMS-VIDEO-TYPE-001, 2026-12-29)
         'data-video-second',        // … and the poster moment
+        '[data-z77-popup][open]',   // refused rows are taken from an OPEN upload window only (2026-12-29)
     ],
     'packages/module-backend/res/assets/js/content/editor.js' => [
         'data-ce-row-up',           // a gallery's image order: ↑ / ↓ of an object row (media picker P2b, 2026-11-11)
@@ -150,6 +153,7 @@ const MARKERS = [
     'packages/module-dms/res/assets/js/documents/media-pick.js' => [
         'dms-pick-fresh',           // a new element of the picker's folder is chosen (DMS-FOLDER-KEY-001, 2026-12-29)
         'dms-adjusted',             // … after its «Bild anpassen»
+        'cmd.video',                // … or its «Video zuordnen»
         'data-dms-pick-tile',       // the enlargement by hover
     ],
     'packages/module-api/res/assets/js/app.js' => [

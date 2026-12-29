@@ -14,6 +14,8 @@
  *
  *   Z77ChunkUpload.upload(file, {
  *       base,          // URL of the controller that `use`s ChunkedUploadTrait, e.g. '/member/projekt/dokumente'
+ *       prefix, query, // optional: other endpoints of that controller (`<base>/<prefix>chunk-begin?<query>`),
+ *                      // the media picker's own, which ask more first
  *       folderId,      // target folder
  *       overwrite,     // true = replace a same-named document (the user confirmed)
  *       showOriginal,  // optional, Drive flag
@@ -51,6 +53,9 @@
  *                     `finish: 'chunk-stage'` ends it
  *   videoFolders,     the target is a select (`folderField` = its id): an MP4 is staged when the
  *   folderField       folder chosen there is one of `videoFolders`, everything else as above
+ *
+ *   only              an extension ('.mp4'): every other file keeps the component's one POST
+ *   prefix, query     as above
  *
  *   Z77ChunkUpload.file(uploadId)    the File behind a staged upload — the window takes the poster from it
  *   Z77ChunkUpload.forget(uploadId)  drops that reference
@@ -182,6 +187,8 @@ window.Z77ChunkUpload = (function () {
     function upload(file, opts) {
         opts = opts || {};
         var base       = String(opts.base || '').replace(/\/+$/, '');
+        var prefix     = String(opts.prefix || '');
+        var query      = String(opts.query || '');
         var signal     = opts.signal || null;
         var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : function () {};
         var kept       = _pending ? _pending.get(file) : null;
@@ -199,11 +206,16 @@ window.Z77ChunkUpload = (function () {
         }
         return fresh();
 
+        function endpoint(action, params) {
+            var all = [query, params || ''].filter(Boolean).join('&');
+            return base + '/' + prefix + action + (all ? '?' + all : '');
+        }
+
         function fresh() {
             var ctx = { uploadId: '', chunkBytes: 0, chunks: 0, received: {} };
 
             return retried(function () {
-                return request('POST', base + '/chunk-begin', form({
+                return request('POST', endpoint('chunk-begin'), form({
                     folder_id:     opts.folderId,
                     name:          file.name,
                     size:          String(file.size),
@@ -222,7 +234,7 @@ window.Z77ChunkUpload = (function () {
                 // Nothing will resume this upload any more — free the server's disk. A
                 // conflict is not an error: finish() kept it on purpose.
                 if (ctx.uploadId && !err.gone) {
-                    request('POST', base + '/chunk-abort', form({ upload_id: ctx.uploadId }), null).catch(function () {});
+                    request('POST', endpoint('chunk-abort'), form({ upload_id: ctx.uploadId }), null).catch(function () {});
                 }
                 throw err;
             });
@@ -266,7 +278,7 @@ window.Z77ChunkUpload = (function () {
 
             return sha256(piece).then(function (hash) {
                 return retried(function () {
-                    return request('POST', base + '/chunk-append', form({
+                    return request('POST', endpoint('chunk-append'), form({
                         upload_id: ctx.uploadId,
                         index:     String(index),
                         sha256:    hash,
@@ -281,7 +293,7 @@ window.Z77ChunkUpload = (function () {
         /** Resume: the server says which chunks it holds. */
         function status(ctx) {
             return retried(function () {
-                return request('GET', base + '/chunk-status?upload_id=' + encodeURIComponent(ctx.uploadId), null, signal);
+                return request('GET', endpoint('chunk-status', 'upload_id=' + encodeURIComponent(ctx.uploadId)), null, signal);
             }, signal).then(function (answer) {
                 ctx.received = {};
                 (answer.received || []).forEach(function (i) { ctx.received[i] = true; });
@@ -295,7 +307,7 @@ window.Z77ChunkUpload = (function () {
             Object.keys(opts.stageFields || {}).forEach(function (key) { fields[key] = opts.stageFields[key]; });
 
             return retried(function () {
-                return request('POST', base + '/chunk-stage', form(fields), signal);
+                return request('POST', endpoint('chunk-stage'), form(fields), signal);
             }, signal).then(function (answer) {
                 _files[uploadId] = file;
                 return answer;
@@ -307,7 +319,7 @@ window.Z77ChunkUpload = (function () {
             var data = form({ upload_id: uploadId, overwrite: opts.overwrite ? '1' : null });
             if (opts.poster instanceof Blob) data.append('poster', opts.poster, 'poster.jpg');
 
-            return request('POST', base + '/chunk-finish', data, signal).then(function (r) {
+            return request('POST', endpoint('chunk-finish'), data, signal).then(function (r) {
                 var answer = r.json || {};
                 if (answer.status === 'success' || answer.status === 'duplicate') {
                     if (_pending) _pending.delete(file);
@@ -327,8 +339,15 @@ window.Z77ChunkUpload = (function () {
         }
     }
 
+    /** Whether the config leaves this file to the component's one POST. */
+    function left(file, config) {
+        var only = String(config.only || '').toLowerCase();
+        return only !== '' && file.name.toLowerCase().slice(-only.length) !== only;
+    }
+
     /** Whether a file for this folder ends in the staging area; the server refuses it there otherwise. */
     function staged(file, config, folderId) {
+        if (left(file, config)) return false;
         if (config.finish === 'chunk-stage') return true;
         return /\.mp4$/i.test(file.name) && (config.videoFolders || []).indexOf(parseInt(folderId, 10)) !== -1;
     }
@@ -348,7 +367,7 @@ window.Z77ChunkUpload = (function () {
     if (window._Z77 && _Z77.upload && _Z77.upload.transport) {
         _Z77.upload.transport('dms-chunk', {
             accepts: function (file, config) {
-                return !!config.base && config.chunkBytes > 0
+                return !!config.base && config.chunkBytes > 0 && !left(file, config)
                     && (config.always === true || file.size > config.chunkBytes || staged(file, config, chosenFolder(config)));
             },
             max: function (config) {
@@ -357,6 +376,8 @@ window.Z77ChunkUpload = (function () {
             send: function (file, ctx) {
                 return upload(file, {
                     base:         ctx.config.base,
+                    prefix:       ctx.config.prefix,
+                    query:        ctx.config.query,
                     folderId:     ctx.fields.folder_id,
                     overwrite:    ctx.overwrite,
                     showOriginal: !!ctx.fields.show_original,

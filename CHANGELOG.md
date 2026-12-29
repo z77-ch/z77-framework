@@ -16,6 +16,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-dms, module-backend — videos in the media picker, for editors too.** A picker opened with `slot` on a folder with a video type
+  takes MP4 files, large ones in pieces, and opens «Video zuordnen» over the picker. An empty field gets a new video, chosen at once after
+  «Übernehmen»; a field that holds a video of the folder gets the missing or a replaced size (needs `manage` on it, which the
+  uploader has). New picker actions, all EDITOR; the Drive's `chunk-*` and `video*` stay ADMIN. The picker's type lines name a video's sizes
+  in the order of the config. **Upgrade:** a project that overrides `backendConfig` with its own role list for the Drive adds
+  `pickChunkBeginAction`, `pickChunkAppendAction`, `pickChunkStatusAction`, `pickChunkStageAction`, `pickChunkAbortAction`,
+  `pickVideoAction`, `pickVideoFrameAction`, `pickVideoApplyAction`, `pickVideoDiscardAction`, each `=> AuthRole::EDITOR`. No migration.
+  Ctrl+F5 for `chunk-upload.min.js`, `media-pick.min.js`, `video-assign.min.js`.
 - **module-dms, module-backend — «Video zuordnen» and «Video anpassen …» in the Drive (video types).** An MP4 uploaded into a folder
   with a video type opens a window after the upload: one select per size with the files that fit, dimensions and file size, a missing size
   named, the files that fit nowhere with the reason, the name, the posters. «Poster ändern» plays the film as the

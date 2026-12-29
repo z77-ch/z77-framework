@@ -1,5 +1,5 @@
 /**
- * documents/video-assign.js — «Video zuordnen» in the Drive (DMS-VIDEO-TYPE-001, board «Videotyp
+ * documents/video-assign.js — «Video zuordnen» in the Drive and over the media picker (DMS-VIDEO-TYPE-001, board «Videotyp
  * Drive» V1, V2, owner 2026-12-29). Loaded with the upload window (it collects the `dms-video`
  * commands of a run into ONE window) and with the window itself (`load-script`, init `dms-video-assign`).
  *
@@ -566,7 +566,8 @@
         _Z77.core.fetch.registerCommand('dms-video', function (cmd) {
             if (!cmd || !/^[0-9a-f]{32}$/.test(cmd.id) || typeof cmd.url !== 'string') return;
             if (current && current.root.isConnected && current.url === cmd.url) { current.add(cmd.id); return; }
-            Array.prototype.forEach.call(document.querySelectorAll('[data-z77-popup-body] .z77-upload-row--error'), function (row) {
+            // Only the open upload window: a closed popup keeps its last body, and the picker's rows stay in the picker.
+            Array.prototype.forEach.call(document.querySelectorAll('[data-z77-popup][open] [data-z77-popup-body] .z77-upload-row--error'), function (row) {
                 if (carried.indexOf(row) === -1) carried.push(row);
             });
             if (_Z77.dms && _Z77.dms.collect) _Z77.dms.collect(cmd.url, 'uploads', cmd.id);
