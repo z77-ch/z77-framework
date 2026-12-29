@@ -918,7 +918,7 @@ Both boards on the developer canvas (`project/PickerSlot.dc.html`, `project/Vide
 
 ## Status and next steps (2026-12-29, end of day)
 
-**State.** Everything of this plan and of the video-type plan is built on branch `video-type` (worktree `z77-framework-wt-video-type`), last code commit `b2987c2a`, docs up to this commit. NOT merged into `main`, NOT pushed (owner decision: commit only). `main` is at `67249986`.
+**State.** Everything of this plan and of the video-type plan is built on branch `video-type` (worktree `z77-framework-wt-video-type`), last code commit `b2987c2a`, docs up to this commit. NOT merged into `main`, NOT pushed (owner decision: commit only). `origin/main` is at `67249986`; local `main` is two docs commits ahead (`c6c1de1d`, `8ca1accd`: the video-type plan and its review), also not pushed.
 
 **Tests.** Last run 2026-12-29: `php tests/run.php dms backend-access content-media-editor` — 30 harnesses, 30 ok. No browser has run any of the new scripts (`media-pick.js`, `video-assign.js`, the type select in `image-adjust.js`) — the hand checks are their first real test.
 
