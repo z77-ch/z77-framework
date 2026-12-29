@@ -16,116 +16,72 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
-- **module-dms, module-backend — videos in the media picker, for editors too.** A picker opened with `slot` on a folder with a video type
-  takes MP4 files, large ones in pieces, and opens «Video zuordnen» over the picker. An empty field gets a new video, chosen at once after
-  «Übernehmen»; a field that holds a video of the folder gets the missing or a replaced size (needs `manage` on it, which the
-  uploader has). New picker actions, all EDITOR; the Drive's `chunk-*` and `video*` stay ADMIN. The picker's type lines name a video's sizes
-  in the order of the config. **Upgrade:** a project that overrides `backendConfig` with its own role list for the Drive adds
-  `pickChunkBeginAction`, `pickChunkAppendAction`, `pickChunkStatusAction`, `pickChunkStageAction`, `pickChunkAbortAction`,
-  `pickVideoAction`, `pickVideoFrameAction`, `pickVideoApplyAction`, `pickVideoDiscardAction`, each `=> AuthRole::EDITOR`. No migration.
-  Ctrl+F5 for `chunk-upload.min.js`, `media-pick.min.js`, `video-assign.min.js`.
-- **module-dms, module-backend — «Video zuordnen» and «Video anpassen …» in the Drive (video types).** An MP4 uploaded into a folder
-  with a video type opens a window after the upload: one select per size with the files that fit, dimensions and file size, a missing size
-  named, the files that fit nowhere with the reason, the name, the posters. «Poster ändern» shows each file
-  whole, one tab per size that has a file; the slider is one moment for all of them, each file gets its own frame as poster. Nothing is stored before «Übernehmen»; a taken name asks «Überschreiben».
-  «Video anpassen …» (⋮ and details) opens the same window for a stored display video. New Drive actions `chunk-stage`,
-  `video`, `video-frame`, `video-apply`, `video-discard`, all ADMIN in `backendConfig`. New harness
-  `tests/dms-video-assign.php` (group `dms`). No migration. Ctrl+F5 for `upload.min.js`, `chunk-upload.min.js`, `image-adjust.min.js`, `dms.css`.
-- **kernel (upload component) — a command may ask to run after a partly refused run.** `always: true` on an envelope command: it runs
-  for the files that arrived although another one was refused. Without the mark nothing changes.
-- **module-dms — the types of a folder stand in the config, by its path; a folder may allow several.** A third file beside
-  `imageProfilesConfig.inc.php` and `videoTypesConfig.inc.php`: `folderTypesConfig.inc.php`, partition →
-  `'projekte/*/kachel' => ['kachel-hoch', 'kachel-quer', 'kachel-video']`; `*` stands for exactly one folder level, a literal beats it,
-  subfolders inherit, a malformed file throws at load. The server picks the type of a file: a picture by its shape, a film by its orientation
-  and the sizes it passes. In a folder with a list everything else is refused on every way in (also a PDF, an SVG, a GIF), naming what the
-  folder takes; a slug is unique there regardless of the extension. A folder without a list behaves as before. Renaming or moving a folder
-  is refused while a folder in it holds documents and would get another list. New field `Document.transparent`. New harness
-  `tests/dms-folder-types.php` (group `dms`). No migration of data. **Upgrade:** image and video types are assigned by path in
-  `folderTypesConfig.inc.php`; the name of a profile with `format` stored on a folder no longer types its uploads. The health check
-  `dms.imaging` and the trial run of `bin/dms-rebuild-variants.php` list such folders with the line to write: check them BEFORE
-  `--apply`. Profiles without `format` stay assigned in the Drive's folder dialog.
-- **module-dms — the Drive shows what a folder takes.** «Dateien hochladen» names all image and video types of the target folder;
-  «Ordner bearbeiten» shows them read-only with the path of the config, and «Bildprofil» offers only profiles without `format`. «Bild
-  anpassen» has the select «Bildtyp» in a folder with several image types. A video has a camera icon; a display video shows its type,
-  its files and its marks («Grösse Mobile fehlt», «Poster fehlt»). A refused rename or move of a folder stands at the field, and a new
-  key of a partition is refused like a rename when a folder with documents would get other types by it.
-- **module-dms — the media picker opens on the element's folder, with two ways.** `partials/mediaField` takes `slot` (the folder's id,
-  named by the controller). «In diesem Ordner» uploads into it, «Aus dem Drive» shows the pictures of the readable Drive that fit
-  (search, folder filter, enlargement) and stores a copy with its own crop: `UploadService::copyFrom()`. A single fresh picture is
-  chosen at once. New shared check for a host's save: `MediaField::refusal($id, ['slot' => …])`. Optional key `label` per image and video
-  type, shown instead of its name. New activity action `document.copied` (`ActivityEvent::$sourceDocumentId`). Without `slot` the picker is
-  unchanged. **Upgrade:** `label` is now a reserved key in `imageProfilesConfig` and `videoTypesConfig`; a project that overrides
-  `backendConfig` with its own role list for the Drive adds `'pickCopyAction' => AuthRole::EDITOR`; hosts should judge a saved id
-  with `MediaField::refusal()`.
-- **module-dms — a header probe for MP4 files (video types, stage 2).** `Videos\Mp4Probe::probe($path)`
-  reads display size, turn, duration, picture codec and H.264 profile in pure PHP, by seeking (a file of several GB costs a few
-  small reads), and refuses with a typed reason what browsers do not play everywhere — HEVC and other codecs with the hint to
-  export as H.264. It reads what the file declares; it decodes nothing.
-- **module-dms — video types in the config (first part, no screen yet).** A project may define display videos in
-  `videoTypesConfig.inc.php` beside `imageProfilesConfig.inc.php`: per partition a type with its sizes (`w`, `h`, a CSS `media`
-  condition per size, one base without) and an optional `fit`. The file is checked strictly at load; a name must not be an image
-  profile of the same partition. A folder gets it through `folderTypesConfig.inc.php`. Without the file nothing changes.
-- **module-dms — display videos are checked and stored as one document (video types, stage 4; no screen yet).**
-  `Services\VideoTypeService` stores one MP4 per configured size with its posters (`apply()`, `applyTo()`, `poster()`, for importers
-  `store()`); files wait in the chunk staging area and nothing is stored before `apply`. A folder takes an MP4 only when it passes a size
-  of a video type in its list; several types that speak for a film equally well are reported for a person's choice. Such a document is changed as
-  a set; an ordinary overwrite of it is refused. New activity action `document.video-changed`, new field `Document.video`
-  (absent = a plain file). Window and picker follow. No migration.
-- **module-dms — the template helper `mediaVideo()` (video types, stage 5).** `mediaVideo('front/slider/see.mp4')` returns
-  `{sources, poster, width, height, fit}` for a publicly delivered display video, else null: one source per configured size with its
-  media condition, the size without one last; `fit` for `object-fit`. A size without a file is filled by a stored one; when its shape
-  differs, a type without `fit` hands out `cover`, a `contain` type keeps showing the whole film. Template example in `docs/01-handbook/dms-images.md`. New harness `tests/dms-video-delivery.php` (group
-  `dms`). No migration.
-- **module-dms, module-backend — the media picker's upload is equipped like the Drive's (image tool).** Into a folder with an image
-  type the picker's upload shows «Bildtyp: …», warns of a smaller picture and refuses a transparent one into a JPG type before
-  sending, and offers «Bilder einzeln anpassen»: after the upload «Bild anpassen» opens over the picker for the new pictures in
-  turn, each «Übernehmen» refreshes the picker's grid, and the picker stays open for the choice. Legacy folders are unchanged.
-  The line and the switch are one partial for both uploads (`partials/uploadImageType`); `documents/image-adjust.js` now collects
-  the upload's `dms-adjust` commands (moved from drive.js). The backend's `adjust*` actions are EDITOR (the gate stays `manage` on
-  the document). Ctrl+F5 for `drive.min.js` / `image-adjust.min.js`.
-- **kernel (upload component) — an image target warns before sending.** A new optional `ImageHint` (largest width / height of the
-  image type, `opaque` for JPEG) on `UploadPolicy::$image` or on a target `<option>` (`data-upload-image`): the browser reads each
-  picture's header first; a smaller one shows «2000 px, verlangt 3300 px» in its row in the warning colour and is still sent, a
-  transparent PNG / WebP into a JPG type is not sent and names the way out, unless the form's `data-upload-image-adjust` switch is
-  on. Without a hint nothing changes. The endpoint still decides (UPLOAD-IMAGE-001). Ctrl+F5 for `upload.min.js` / `base.css`.
-- **imaging (new package `z77/imaging`), module-dms — the computing core of the image tool (stage 1, nothing uses it yet).** A
-  standalone library (`Z77\Imaging\`, PHP only, no kernel, no config): one job crops a JPEG / PNG / WebP in display orientation,
-  converts it to sRGB, scales it down (never up), sharpens it in four steps (none / light / medium / strong) and writes WebP, JPEG or
-  PNG without metadata, several outputs from one decoded master — with vips, else Imagick (both only with colour management), else
-  GD (then without colour conversion, reported on the result). Sources above 150 MP are refused from the header. `module-dms` now
-  requires `z77/imaging`; its own behaviour is unchanged. New harness `tests/imaging.php` (group `dms`, GD only on a dev machine);
-  the vips and Imagick paths are verified by the package's host script `packages/imaging/tests/engines.php`. No migration.
-  **Upgrade:** `composer update` pulls the new package; it is not on Packagist yet (owner step before release).
-- **module-dms — image types in the config (image tool, stage 2; config only, not yet computed).** A profile in `imageProfilesConfig.inc.php` that names `format` (`jpg` / `webp` / `png`) is an image type: optional `quality` per lossy format and `sharpen` as a step (`none` / `light` / `medium` / `strong`) as its deviation from the new installation base `dmsConfig['imageTypeDefaults']` (default JPG 60, WebP 75, `medium`); its sizes share one aspect and carry no `q` or `format`. Malformed values throw when the config is read, nothing is cast. The three levels (installation → type → one image) are resolved by `ImageOutputSettings::resolve()`. Until the upload computes image types (stage 3) such a profile is computed like one without `format` — do not set `format` in a live project yet. Profiles without `format`, `imageVariantQuality`, per-size `q` and the boolean `sharpen` are unchanged. `format` and `quality` are now reserved profile keys (a size of that name throws). No migration.
-- **module-dms — image types are computed (image tool, stage 3).** A JPEG, PNG or WebP saved into a folder whose image profile
-  names `format` gets the type's sizes in the type's format, quality and sharpening, from the centre crop to the type's aspect,
-  computed by `z77/imaging` (vips, else Imagick, else GD) and cleaned of metadata; the Drive previews stay GD's in the source format.
-  Refused before anything is stored: a picture above 150 MP, a transparent picture into a JPG type. One computation at a time per
-  installation (`var/lib/dms/imaging.lock`). The Drive names «Ausschnitt automatisch», «Kleiner als Bildtyp», «Typ passt nicht zum
-  Ordner», «Fassungen fehlen» and «Farben nicht umgerechnet» in the row and the details. A single move into or out of an image
-  type recomputes the picture; a new Drive action `recomputeImage` recomputes one document. `bin/dms-rebuild-variants.php` decides
-  an image type by the stored record (a second pass and an engine update write nothing), names the reason per row, reports two
-  pictures on one address (`collision`) and takes `--reencode`. A variant's ETag carries its content stamp. New dashboard health line
-  `dms.imaging` while an image type is configured (no vips / Imagick, or `max_execution_time` below 300 s). In an image-type folder
-  «Originalbild unverändert ausliefern» is ignored and a new slug is unique regardless of the extension. Without `format` nothing
-  changes. No migration. **Upgrade:** none; a project switches a folder by listing the type for its path in
-  `folderTypesConfig.inc.php`, then runs the rebuild.
-- **module-dms — srcset of image types and the template helper `mediaSrcset()` (image tool, stage 4).** `mediaSrcset('front/kacheln/see.jpg')` returns `{src, srcset, width, height, alt, caption}` for a publicly delivered image — the same candidates as the `media-image` / `media-gallery` blocks, `src` the largest, `null` for anything `/media` would not hand out; the template writes `sizes` and `e()`-escapes every value. For a document of an image type (a profile with `format`) the srcset is the type's sizes, cropped to the slot, without the Drive previews; when one is missing the block renders nothing and the helper returns `null` (never the original). Documents of profiles without `format` render exactly as before. No migration.
-- **module-dms, kernel — «Bild anpassen» and «Neu rechnen» in the Drive (image tool, stage 5).** In the upload window an
-  image-type folder shows «Bildtyp: Kachel · 1100 × 1600 · WebP» under «Zielordner», offers the switch «Bilder einzeln anpassen»
-  and hides «Originalbild unverändert ausliefern»; each folder option carries the type's upload hint. With the switch on, the run's
-  pictures open «Bild anpassen» one after the other («2 von 10»); later it opens from the details and the ⋮ menu. Two steps:
-  «Ausschnitt wählen» (frame on a large picture, «Motiv heranholen», «Schärfe-Reserve», «Zuschneiden») and «Vorschau» (original
-  against our version with their weights, Ganzes Bild / 100 % / 200 %, format, sharpening and quality with «Vorgabe», «Übernehmen»).
-  The server checks everything again (crop inside the picture and in the type's shape, known values, no JPG for a transparent
-  picture, `manage` on the document), refuses a stale edit from a second browser, throttles the preview per person and removes its
-  files on apply and on close. After a move of several documents, a folder move or a folder's profile change the Drive recomputes
-  the waiting pictures in a window («Neu rechnen · 12 von 200», × stops); the list offers «Neu rechnen» for what still waits. A
-  document moved into a folder where its slug is taken gets the next free one (`foto` → `foto-2`; in an image-type folder whatever
-  the extension). A legacy rebuild drops a left-over image-type record, a stale image-type document never lets its original into
-  the srcset, a transparent picture in a JPG type waits for «Bild anpassen» instead of failing in the rebuild. Kernel: a tree
-  picker node may carry `attrs` (`data-*` only) onto its `<option>`. New harness `tests/dms-image-adjust.php` (group `dms`). No
-  migration. Ctrl+F5 for `dms.css`, `drive.min.js`, `chunk-upload.min.js`.
+- **module-dms — image types: pictures in the format, crop and quality of their slot.** A profile in `imageProfilesConfig.inc.php`
+  that names `format` (`jpg` / `webp` / `png`) is an image type: its sizes share one aspect and are cut to it, with an optional
+  `quality` per lossy format, `sharpen` as a step (`none` / `light` / `medium` / `strong`) and a `label` for the screen; the
+  installation's base is `dmsConfig['imageTypeDefaults']` (JPG 60, WebP 75, `medium`). A JPEG, PNG or WebP is computed at the upload from the
+  centre crop by `z77/imaging` and cleaned of metadata; the Drive previews stay as they were. Refused before anything is stored: above
+  150 MP, a transparent picture into a JPG type. Marks in the row and the details: «Ausschnitt automatisch», «Kleiner als Bildtyp», «Typ
+  passt nicht zum Ordner», «Fassungen fehlen», «Farben nicht umgerechnet». Malformed values throw when the config is read. New
+  health line `dms.imaging`. Profiles without `format`, `imageVariantQuality`, per-size `q` and the boolean `sharpen` are unchanged. No migration.
+- **module-dms — which folder takes which types stands in the config, by its path.** A third file, `folderTypesConfig.inc.php`:
+  partition → `'projekte/*/kachel' => ['kachel-hoch', 'kachel-quer', 'kachel-video']`; `*` stands for exactly one folder, a written-out
+  name beats it, subfolders inherit, a malformed file throws at load. A folder may allow several types; the server picks one from the file:
+  a picture by its shape, a film by its orientation and the sizes it passes. What is not in the list is refused on every way in (also a PDF,
+  an SVG, a GIF), naming what the folder takes; a slug is unique there regardless of the extension. A folder with documents is not
+  renamed, moved or re-keyed when a list would change by it. A folder without a list behaves as before. New field
+  `Document.transparent`. No migration.
+- **module-dms — video types: a display video is one document with a checked MP4 and a poster per size.** `videoTypesConfig.inc.php`
+  defines the sizes (`w`, `h`, a CSS `media` condition, exactly one size without) and an optional `fit`. The server converts
+  nothing; `Videos\Mp4Probe` reads dimensions, turn and codec from the header (a file of several GB costs a few small reads) and refuses
+  what browsers do not play everywhere, HEVC with the hint to export as H.264. Not every size needs a file. Files wait in the chunk
+  staging, nothing is stored before «Übernehmen»; the video changes as a set (`Services\VideoTypeService`, `store()` for importers), an ordinary
+  overwrite of it is refused. New field `Document.video`, activity action `document.video-changed`. Videos in a folder without a list stay plain files. No migration.
+- **module-dms, module-backend — the Drive shows and serves the types.** «Dateien hochladen» names the types of the target folder;
+  «Ordner bearbeiten» shows them read-only with the path of the config, and «Bildprofil» offers only profiles without `format`.
+  **«Bild anpassen»**: crop, then a preview original against our version, format, sharpening, quality, and with several image types the select
+  «Bildtyp»; after an upload with the switch «Bilder einzeln anpassen» for each picture in turn, later from the details and the ⋮. **«Neu
+  rechnen»** recomputes pictures that wait after a move or a changed config. **«Video zuordnen»** opens after an MP4 upload: one file per
+  size, a missing size named, the files that fit nowhere with the reason, the name; a taken name asks «Überschreiben». «Poster ändern» shows
+  each file whole, one tab per size that has a file; one slider for all, each file gets its own frame. **«Video
+  anpassen …»** opens the same window for a stored video. Every video has a camera icon. A slug taken in the target folder of a move gets the next free one.
+- **module-dms, module-backend — the media picker opens on the element's folder.** `partials/mediaField` takes `slot` (the folder's id, named by
+  the controller). «In diesem Ordner» uploads into it, pictures and MP4, large files in pieces; «Aus dem Drive» shows the pictures of the readable Drive that
+  fit (search, folder filter, enlargement) and stores a copy with its own crop (`UploadService::copyFrom()`, activity action
+  `document.copied`). A single fresh picture or video is chosen at once; a field that holds a video of the folder gets the missing or a
+  replaced size (needs `manage` on it, which the uploader has). `MediaField::refusal($id, ['slot' => …])` is the shared check for a
+  host's save. Without `slot` the picker keeps its folder tree; in a folder with an image type its upload has the type line and
+  «Bilder einzeln anpassen» too.
+- **module-dms — the template helpers `mediaSrcset()` and `mediaVideo()`.** `mediaSrcset('front/kacheln/see.jpg')` returns
+  `{src, srcset, width, height, alt, caption}`, the same candidates as the content blocks: for an image type exactly its sizes, `null` when one is missing, never
+  the original. `mediaVideo('front/slider/see.mp4')` returns `{sources, poster, width, height, fit}`: one source per configured size
+  with its media condition, the size without one last; a size without a file is filled by a stored one, and when its shape differs a type
+  without `fit` hands out `cover`. Both return `null` for anything `/media` does not hand out. Examples in `docs/01-handbook/dms-images.md`.
+- **module-dms — `bin/dms-rebuild-variants.php` knows image types.** It decides them by the stored record (a second pass and an engine update
+  write nothing), names the reason per row, reports two pictures on one address (`collision`), takes `--reencode`, records transparency with
+  `--apply`, and lists folders whose stored profile names a type the config does not give them.
+- **module-dms, module-backend — upgrade notes for image types, folder types and video types.** Nothing changes until a project
+  writes the config. (1) Types are assigned by path in `folderTypesConfig.inc.php`; the name of a profile with `format` stored on a folder
+  has no effect: run the rebuild as a trial run and settle the folders it lists BEFORE `--apply`. (2) `format`, `quality` and `label` are
+  reserved keys in `imageProfilesConfig`, `label` and `fit` in `videoTypesConfig`: rename a size of that name. (3) A project that overrides `backendConfig` with
+  its own role list for the Drive adds as `AuthRole::EDITOR`: `adjustAction`, `adjustApplyAction`, `adjustPreviewAction`, `adjustStageAction`,
+  `adjustFileAction`, `adjustDiscardAction`, `pickCopyAction`, `pickChunkBeginAction`, `pickChunkAppendAction`, `pickChunkStatusAction`,
+  `pickChunkStageAction`, `pickChunkAbortAction`, `pickVideoAction`, `pickVideoFrameAction`, `pickVideoApplyAction`, `pickVideoDiscardAction`; as
+  `AuthRole::ADMIN`: `chunkStageAction`, `videoAction`, `videoFrameAction`, `videoApplyAction`, `videoDiscardAction`. (4) A host judges a saved id with
+  `MediaField::refusal()`. (5) Image types need vips or Imagick for colour conversion (else GD, marked) and 300 s of time limit. Ctrl+F5 for `dms.css`, `base.css`,
+  `upload.min.js` and the scripts under `documents/`. Handbook: `dms-images.md`, with «Migrating an existing project».
+- **kernel (upload component) — a picture's target warns before sending, and a command may run after a partly refused run.** A new optional
+  `ImageHint` (largest width / height, `opaque` for JPEG) on `UploadPolicy::$image` or on a target `<option>` (`data-upload-image`): a
+  smaller picture shows «2000 px, verlangt 3300 px» in its row and is still sent, a transparent PNG / WebP into a JPG type is not sent
+  and names the way out, unless the form's `data-upload-image-adjust` switch is on. `always: true` on an envelope command runs it for the
+  files that arrived although another one was refused. A tree picker node may carry `attrs` (`data-*` only) onto its `<option>`. Without them
+  nothing changes; the endpoint still decides (UPLOAD-IMAGE-001).
+- **imaging (new package `z77/imaging`) — the computing core of the image types.** A standalone library (`Z77\Imaging\`, PHP only, no
+  kernel, no config): one job crops a JPEG / PNG / WebP in display orientation, converts it to sRGB, scales it down (never up), sharpens
+  it in four steps and writes WebP, JPEG or PNG without metadata, several outputs from one decoded master — with vips, else Imagick (both
+  only with colour management), else GD (then without colour conversion, reported on the result). Sources above 150 MP are refused from
+  the header. `module-dms` requires it. The vips and Imagick paths are verified by the package's host script
+  `packages/imaging/tests/engines.php`. No migration. **Upgrade:** `composer update` pulls the new package; it is not on Packagist yet (owner step before release).
 - **module-api — a full-screen picture viewer for every screen of the z77 App.** A screen marks its pictures (`data-app-gallery`
   on a container, or `data-app-zoom` on a single `<img>`, also pictures inserted later) and a tap opens them full screen: pinch,
   wheel and double-tap zoom up to 5×, pan while zoomed, swipe or ← → to the next picture, «n / m» and the `alt` as caption; close
