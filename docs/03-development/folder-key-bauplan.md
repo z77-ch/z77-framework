@@ -770,3 +770,15 @@ Way 1 for videos (Q4); a cardinality per folder entry (Q3 B); «Kopieren nach �
 reserved list name for «plain files too» in a typed folder; `accept` `video` / `file` for a field
 without a slot; a poster picture of one's own; WebM; TIFF / HEIC as sources; an indexed source query
 for database persistence.
+
+## Board decisions (owner 2026-12-29, evening)
+
+Both boards on the developer canvas (`project/PickerSlot.dc.html`, `project/VideotypDrive.dc.html`) are accepted. Answers:
+
+- **Q3 = A.** The host record stores the chosen entry's id, as today; the folder decides nothing about which entry counts. No cardinality in the config.
+- **Q4 = A.** Existing videos are not offered for choosing; videos enter by upload only. Later, if needed: offer only videos that pass the target type's sizes (the owner's idea).
+- **Picker, «Aus dem Drive»:** a click on a picture opens the enlargement; only «Übernehmen» takes it (each take makes a copy).
+- **Picker, upload:** a single freshly uploaded file is chosen at once (the picker closes, the field is filled); with several files one click chooses.
+- **Type names on screen:** an optional `label` per type in the config; without it the derived name.
+- **Drive menu entry for a stored display video:** «Video anpassen …» (not «Grösse ergänzen …»), for every display video.
+- The picker has two tabs, «In diesem Ordner» and «Aus dem Drive»; the upload zone stands above the folder's entries.
