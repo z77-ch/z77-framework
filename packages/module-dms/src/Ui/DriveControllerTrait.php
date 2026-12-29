@@ -18,9 +18,13 @@ use Z77\Core\Config\AuthRole,
     Z77\Module\Dms\Services\ChunkedUploadService,
     Z77\Module\Dms\Services\DocumentService,
     Z77\Module\Dms\Services\DuplicateUploadException,
+    Z77\Module\Dms\Services\FolderChangeRefused,
     Z77\Module\Dms\Services\FolderService,
     Z77\Module\Dms\Services\NameConflictException,
     Z77\Module\Dms\Services\UploadService,
+    Z77\Module\Dms\Types\FolderRules,
+    Z77\Module\Dms\Videos\VideoSet,
+    Z77\Module\Dms\Videos\VideoType,
     Z77\Shared\Tree\TreeService,
     Z77\Shared\Upload\UploadPolicy
 ;
@@ -183,7 +187,7 @@ trait DriveControllerTrait
         'html'    => ['text',     'i-text'],
         'archive' => ['archive',  'i-archive'],
         'audio'   => ['audio',    'i-audio'],
-        'video'   => ['video',    'i-audio'],
+        'video'   => ['video',    'i-video'],
         'file'    => ['document', 'i-doc'],   // allowed by extension (dmsConfig extraUploadTypes)
     ];
 
@@ -315,8 +319,9 @@ trait DriveControllerTrait
     }
 
     /**
-     * After a move of several documents, a folder move or a folder's profile change (stage 5,
-     * §15 Q3): the documents that wait for «Neu rechnen» are recomputed by the Drive ONE request
+     * After a move of several documents, a folder move or a folder's profile change (stage 5, §15 Q3;
+     * the last two find something only under a partition whose `default` is an image type, a list of
+     * types never changes by them): the documents that wait for «Neu rechnen» are recomputed by the Drive ONE request
      * per document in turn (`drive/recompute-image`), in a progress window «12 von 200»; ×
      * stops, the rest keeps its mark. Null when nothing waits.
      *
@@ -432,8 +437,9 @@ trait DriveControllerTrait
             'folderId'       => $target,
             'folderOptions'  => $options,
             'targetDelivery' => $targetDelivery,
-            // The image type of the folder shown first (stage 5); drive.js follows a change.
-            'targetType'     => $shownRow['attrs']['data-dms-image-type'] ?? null,
+            // The types of the folder shown first; drive.js follows a change.
+            'targetImages'   => json_decode($shownRow['attrs']['data-dms-image-type'] ?? '[]', true),
+            'targetVideos'   => json_decode($shownRow['attrs']['data-dms-video-type'] ?? '[]', true),
             'base'           => $this->groupBase(),
         ]);
         $this->layoutManager->addPartials('_upload', 'Documents/DriveController', self::DMS_NS);
@@ -460,25 +466,30 @@ trait DriveControllerTrait
     }
 
     /**
-     * The upload dialog's target folders: {@see folderOptions()}, and for a folder whose effective
-     * profile is an image type its upload hint (`data-upload-image`, UPLOAD-IMAGE-001 — the
-     * component checks size and transparency before sending) and the line «Kachel · 1100 × 1600 ·
-     * WebP» (`data-dms-image-type`) written on its option (stage 5). The server judges the folder
-     * and the switch again on every file (Rule 7).
+     * The upload dialog's target folders: {@see folderOptions()}, and for a folder that names types
+     * ({@see folderTypeLines()}) their lines on its option, a JSON list per kind (`data-dms-image-type`,
+     * `data-dms-video-type`), with an image type also the upload hint (`data-upload-image`,
+     * UPLOAD-IMAGE-001 — the component checks size and transparency before sending). The server
+     * judges the folder and the switch again on every file (Rule 7).
      *
      * @return list<array{id:int, parent:?int, name:string, attrs?: array<string, string>}>
      */
     private function uploadFolderOptions(): array
     {
-        $save    = \Z77\Module\Dms\Services\SaveService::create();
+        $rules   = FolderRules::create();
         $options = $this->folderOptions();
+        $json    = static fn (array $lines): string => (string) json_encode($lines, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         foreach ($options as $i => $option) {
-            $type = $this->folderImageType($option['id'], $save);
-            if ($type !== null) {
-                $options[$i]['attrs'] = [
-                    'data-upload-image'   => $this->imageHintOf($type)->attribute(),
-                    'data-dms-image-type' => $this->imageTypeLine($type),
-                ];
+            $types = $this->folderTypeLines($rules->of($option['id']));
+            $attrs = [];
+            if ($types['hint'] !== null) {
+                $attrs += ['data-upload-image' => $types['hint']->attribute(), 'data-dms-image-type' => $json($types['image'])];
+            }
+            if ($types['video'] !== []) {
+                $attrs['data-dms-video-type'] = $json($types['video']);
+            }
+            if ($attrs !== []) {
+                $options[$i]['attrs'] = $attrs;
             }
         }
 
@@ -642,13 +653,18 @@ trait DriveControllerTrait
                 $oldProfile = $type === 'folder' ? $this->folderRepo()->find($id)?->getProfile() : null;
                 try {
                     $this->applyEditSave($type, $id, $body);
+                } catch (FolderChangeRefused $e) {
+                    // The name is saved before the key: still another one = the name is what was refused.
+                    $renames = $this->folderRepo()->find($id)?->getName() !== trim((string) ($body['name'] ?? ''));
+                    return $this->fetch()->setStatus('error')->setField($renames ? 'name' : 'key', false, $e->getMessage());
                 } catch (\InvalidArgumentException | \RuntimeException | NotFoundException $e) {
                     return $this->fetchError($e->getMessage());
                 }
                 $this->messageService->pushFlash('success', ($type === 'folder' ? 'Ordner' : 'Dokument') . ' gespeichert');
                 $folderId = $type === 'folder' ? $id : $this->docService()->get($id)?->getFolderId();
                 $response = $this->paneRefresh($folderId, $type === 'document' ? $id : null);
-                // A folder's image profile changed: its pictures (and those below) wait for «Neu rechnen».
+                // Another profile where the partition's `default` is an image type: the pictures of the
+                // folder (and those below) wait for «Neu rechnen». A list of types never changes here.
                 if ($type === 'folder' && $this->folderRepo()->find($id)?->getProfile() !== $oldProfile
                     && ($loop = $this->recomputeCommand($this->docService()->waitingForImagesIn($id), $id)) !== null) {
                     unset($loop['action']);
@@ -775,12 +791,17 @@ trait DriveControllerTrait
             && $this->folderRepo()->find($folder->getParentId())?->getParentId() === null;
         $isSuper     = Authz::create()->isSuperUser();
 
-        // Image profile (folder-assigned, inherited down): offer the field only when the
-        // folder's partition has project profiles at all — no dead dropdown.
+        // What the folder takes: the types the config gives its path are shown, not chosen
+        // (DMS-FOLDER-KEY-001). Without a list the folder-assigned profile (inherited down) is offered,
+        // when the partition has one without `format` at all — no dead dropdown.
+        $rule           = FolderRules::create()->of($id);
         $profileOptions = [];
-        if (!$isDriveRoot) {
-            $ident          = $svc->partitionIdentOf($id);
-            $profileOptions = $ident !== null ? ImageProfileRegistry::fromConfig()->names($ident) : [];
+        if ($rule->list === null && $rule->ident !== null) {
+            $profiles       = ImageProfileRegistry::fromConfig();
+            $profileOptions = array_values(array_filter(
+                $profiles->names($rule->ident),
+                static fn (string $name): bool => !($profiles->get($rule->ident, $name)?->isImageType() ?? true),
+            ));
         }
 
         return [
@@ -796,7 +817,8 @@ trait DriveControllerTrait
             'keyEditable'      => $isSuper && $isPartition && !$folder->isSystem(),
             'key'              => $folder->getKey(),
             'ownProfile'       => $folder->getProfile(),
-            'effectiveProfile' => $svc->effectiveFolderProfile($folder),
+            'effectiveProfile' => $rule->profile?->name,
+            'types'            => $rule->list,
             'profileOptions'   => $profileOptions,
             'aces'             => $this->aceRows('folder', $id),
             'entityCsrf'       => $csrf,
@@ -1167,6 +1189,8 @@ trait DriveControllerTrait
             $target = (int) ($body['folder_id'] ?? 0) ?: null;
             try {
                 $this->folderService()->move($id, $target);
+            } catch (FolderChangeRefused $e) {
+                return $this->fetch()->setStatus('error')->setField('folder_id', false, $e->getMessage());
             } catch (\InvalidArgumentException | NotFoundException | \RuntimeException $e) {
                 return $this->fetchError($e->getMessage());
             }
@@ -1885,9 +1909,9 @@ trait DriveControllerTrait
             // A public image whose format has no public copy: `/media` withholds its original
             // (ADR-016 addendum 2026-12-26). The row checks the format only and makes no copy.
             'publicHint'   => $svc->publicOriginalWithheld($doc, build: false) ? self::PUBLIC_WITHHELD_HINT : null,
-            // Image type marks (DMS-IMAGE-OUT-001): derived from the record and the folder's
-            // image type, never stored; empty outside image-type folders.
-            'imageMarks'   => array_values($svc->imageMarks($doc)),
+            // The marks of a picture or a display video: derived from the record and what the folder
+            // takes now, never stored; empty for every other file.
+            'marks'        => array_values($svc->imageMarks($doc) + $svc->videoMarks($doc)),
             'isActive'     => $id === $selectedDoc,
             'sortToken'    => DI::getCsrfService()->generateEntityToken('document', $id), // drag & drop → sortAction
         ];
@@ -1916,6 +1940,8 @@ trait DriveControllerTrait
             ? \Z77\Module\Dms\Services\SaveService::create()->folderRules()->of($doc->getFolderId())->imageProfileFor($doc)
             : null;
         $type    = $profile !== null && $profile->isImageType() ? $profile : null;
+        // A display video's type while the folder's list has it (else the mark says so).
+        $videoType = $doc->isDisplayVideo() ? FolderRules::create()->of($doc->getFolderId())->videoTypeFor($doc) : null;
 
         return [
             'id'           => $id,
@@ -1931,15 +1957,31 @@ trait DriveControllerTrait
             // The preview also names a file the stripper judged malformed (it makes the public
             // copy when missing, as the first public hit would).
             'publicHint'   => $svc->publicOriginalWithheld($doc) ? self::PUBLIC_WITHHELD_HINT : null,
-            'imageMarks'   => array_values($svc->imageMarks($doc)),
-            // The image type and what was computed (board 2026-12-28: «Bildtyp» · «Fassungen»).
+            'marks'        => array_values($svc->imageMarks($doc) + $svc->videoMarks($doc)),
+            // The type and what is stored of it («Bildtyp» / «Videotyp» · «Fassungen»).
             'imageType'    => $type !== null ? $this->imageTypeLine($type) : null,
-            'imageOutput'  => $type !== null ? $this->imageOutputLine($doc, $type) : null,
+            'videoType'    => $videoType !== null ? $this->videoTypeLine($videoType) : null,
+            'versions'     => $type !== null ? $this->imageOutputLine($doc, $type) : $this->videoFilesLine($doc, $videoType),
             'adjustUrl'    => $this->adjustUrlOf($doc),
             'previewUrl'   => $this->groupBase() . '/document/preview?id=' . $id,
             'downloadUrl'  => $this->groupBase() . '/document/download?id=' . $id,
             'chunk'        => $this->chunkedDownload($doc),
         ];
+    }
+
+    /**
+     * «Desktop 1920 × 1080 · 48 MB, Mobile 768 × 1024 · 12 MB»: the files of a display video, the sizes
+     * in the order of its type; null for every other document.
+     */
+    private function videoFilesLine(Document $doc, ?VideoType $type): ?string
+    {
+        $files = VideoSet::of($doc)?->files ?? [];
+        $lines = [];
+        foreach (array_replace(array_intersect_key($type?->sizes ?? [], $files), $files) as $size => $file) {
+            $lines[] = ucfirst((string) $size) . " {$file['w']} × {$file['h']} · " . $this->humanSize($file['bytes']);
+        }
+
+        return $lines !== [] ? implode(', ', $lines) : null;
     }
 
     /** The «Bild anpassen …» dialog of a document, or null where it is not offered. */

@@ -1229,34 +1229,6 @@ final class DocumentService
     }
 
     /**
-     * The effective profile ASSIGNMENT of a folder: its own `profile` if set, else the nearest
-     * ancestor folder's — the {@see effectiveFolderDeliveryMode} inheritance pattern,
-     * without a default (null = no assignment anywhere). Display helper of the folder dialog:
-     * what a file really gets is {@see \Z77\Module\Dms\Types\FolderRules::of()} — a list of types
-     * from the config goes before it, and a type's name stored here counts for nothing.
-     */
-    public function effectiveFolderProfile(Folder $folder): ?string
-    {
-        $own = $folder->getProfile();
-        if ($own !== null) {
-            return $own;
-        }
-
-        $index   = $this->folderIndex();
-        $current = $folder->getParentId() !== null ? ($index[$folder->getParentId()] ?? null) : null;
-        $guard   = Folder::MAX_CHAIN;
-        while ($current !== null && $guard-- > 0) {
-            if ($current->getProfile() !== null) {
-                return $current->getProfile();
-            }
-            $pid     = $current->getParentId();
-            $current = $pid !== null ? ($index[$pid] ?? null) : null;
-        }
-
-        return null;
-    }
-
-    /**
      * Resolve an effective delivery mode: own mode if set, else the nearest ancestor
      * folder's mode, else the default `protected`; a `sealed` anywhere in
      * `own + ancestors` caps the whole result to `sealed`. `$ancestorStartId` is where the
@@ -1752,17 +1724,17 @@ final class DocumentService
     }
 
     /**
-     * Whether a folder may be renamed or moved: no folder of its subtree that holds documents gets
-     * another list of types by it ({@see \Z77\Module\Dms\Types\FolderRules::changeRefusal()}). Asked
-     * by {@see FolderService::rename()} and {@see FolderService::move()}.
+     * Whether a folder may be renamed, moved or (a partition) get another key: no folder of its subtree
+     * that holds documents gets another list of types by it ({@see \Z77\Module\Dms\Types\FolderRules::changeRefusal()}).
+     * Asked by {@see FolderService::rename()}, {@see FolderService::move()} and {@see FolderService::setKey()}.
      *
      * @param Folder $changed the folder as it would be afterwards
-     * @throws \RuntimeException the reason, naming the folder and one document
+     * @throws FolderChangeRefused the reason, naming the folder and one document
      */
     public function assertFolderMayChange(Folder $changed): void
     {
         if (($refusal = $this->saveService->folderRules()->changeRefusal($changed)) !== null) {
-            throw new \RuntimeException($refusal);
+            throw new FolderChangeRefused($refusal);
         }
     }
 

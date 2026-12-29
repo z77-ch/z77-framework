@@ -492,7 +492,7 @@ check('D. … and its trial run prints them', str_contains($out, "folder 14 «Al
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "\nE. The byte paths\n";
 $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>';
-$all = 'Dieser Ordner nimmt nur Hoch, Quer (Bild) und Film (MP4) auf.';
+$all = 'Dieser Ordner nimmt: Hoch, Quer (Bild) und Film (MP4)';
 foreach ($saves as $path => $put) {
     $doc = $put("{$path}-hoch.jpg", 'image/jpeg', $jpeg(120, 160), 5);
     check("E. {$path}: an upright picture becomes the upright type", $doc->getProfile() === 'hoch' && isset($doc->getVariants()['h60']) && !isset($doc->getVariants()['q80']), (string) $doc->getProfile());
@@ -505,9 +505,9 @@ foreach ($saves as $path => $put) {
         'a PDF'            => ['a.pdf', 'application/pdf', "%PDF-1.4\n%%EOF", 5, $all],
         'an SVG'           => ['a.svg', 'image/svg+xml', $svg, 5, $all],
         'a GIF'            => ['a.gif', 'image/gif', $png(20, 20, false, 'imagegif'), 5, $all],
-        'a film among pictures' => ['b.mp4', 'video/mp4', TestMp4::bytes(640, 360, 'x'), 7, 'Dieser Ordner nimmt nur Inhalt (Bild) auf.'],
-        'a picture among films' => ['b.jpg', 'image/jpeg', $jpeg(50, 50), 11, 'Dieser Ordner nimmt nur Film (MP4) auf.'],
-        'a film that fits no size' => ['c.mp4', 'video/mp4', TestMp4::bytes(320, 180), 5, "{$all} Gross: 320 × 180, verlangt mindestens 640 × 360."],
+        'a film among pictures' => ['b.mp4', 'video/mp4', TestMp4::bytes(640, 360, 'x'), 7, 'Dieser Ordner nimmt: Inhalt (Bild)'],
+        'a picture among films' => ['b.jpg', 'image/jpeg', $jpeg(50, 50), 11, 'Dieser Ordner nimmt: Film (MP4)'],
+        'a film that fits no size' => ['c.mp4', 'video/mp4', TestMp4::bytes(320, 180), 5, "{$all}. Gross: 320 × 180, verlangt mindestens 640 × 360."],
     ] as $label => [$name, $mime, $bytes, $folderId, $want]) {
         $got = $ends(static fn () => $put($name, $mime, $bytes, $folderId));
         check("E. {$path}: {$label} is refused, what the folder takes named", $got === $want && $count() === $before, $got);
@@ -539,7 +539,7 @@ $wide   = $save('wiese.jpg', 'image/jpeg', $jpeg(160, 120), 13);
 $screen = $save('screen.mp4', 'video/mp4', TestMp4::bytes(640, 360, 'screen'), 11);
 check('F. a picture moved into a list: computed as the type of its shape', $ends(static fn () => $docs()->move((int) $wide->getId(), 5)) === '' && $row((int) $wide->getId())['profile'] === 'quer' && isset($row((int) $wide->getId())['variants']['q80']));
 check('F. a PDF is refused and stays', $ends(static fn () => $docs()->move((int) $pdf->getId(), 5)) === $all && $row((int) $pdf->getId())['folder_id'] === 12);
-check('F. a film with a listed type goes, into a list of pictures it does not', $ends(static fn () => $docs()->move((int) $screen->getId(), 5)) === '' && str_contains($ends(static fn () => $docs()->move((int) $screen->getId(), 7)), 'nimmt nur Inhalt (Bild)') && $row((int) $screen->getId())['folder_id'] === 5);
+check('F. a film with a listed type goes, into a list of pictures it does not', $ends(static fn () => $docs()->move((int) $screen->getId(), 5)) === '' && str_contains($ends(static fn () => $docs()->move((int) $screen->getId(), 7)), 'nimmt: Inhalt (Bild)') && $row((int) $screen->getId())['folder_id'] === 5);
 // Written past the gate: what lies there although the list does not take it.
 $rows = json_decode((string) file_get_contents($documentsFile), true);
 foreach ($rows as &$each) {
@@ -565,19 +565,19 @@ echo "\nG. A folder renamed or moved\n";
 $folders = static fn (): FolderService => FolderService::create();
 $slug    = static fn (int $id): string => array_column(json_decode((string) file_get_contents($site . '/data/documents/folders.json'), true), 'slug', 'id')[$id];
 $got = $ends(static fn () => $folders()->rename(5, 'Titelbild'));
-check('G. a listed folder with documents renamed out of its list: refused, folder, types and one document named', str_contains($got, 'nicht umbenennen oder verschieben') && str_contains($got, '«Kachel»') && str_contains($got, 'bisher: Hoch, Quer (Bild) und Film (MP4); danach: keine') && str_contains($got, 'liegt «') && $slug(5) === 'kachel', $got);
-check('G. the folder above it would do the same', str_contains($ends(static fn () => $folders()->rename(3, 'Werke')), '«Kachel»') && $slug(3) === 'projekte');
+check('G. a listed folder with documents renamed out of its list: refused, one document named', str_starts_with($got, 'Der Ordner bekäme andere Typen und ist nicht leer: «') && $slug(5) === 'kachel', $got);
+check('G. the folder above it would do the same: the way down to the folder named', preg_match('/^«Projekte › [^«]+ › Kachel» bekäme andere Typen/u', $ends(static fn () => $folders()->rename(3, 'Werke'))) === 1 && $slug(3) === 'projekte');
 check('G. the project between them is free: the list stays', $ends(static fn () => $folders()->rename(4, 'Haus am Fluss')) === '' && $slug(4) === 'haus-am-fluss' && names($rule(5)->list) === ['hoch', 'quer', 'film']);
 check('G. … a new spelling with the same slug too', $ends(static fn () => $folders()->rename(5, 'Kachel!')) === '' && $slug(5) === 'kachel', $ends(static fn () => $folders()->rename(5, 'Kachel!')));
 check('G. an empty folder is renamed freely, out of a list and into one', $ends(static fn () => $folders()->rename(9, 'Entwurf')) === '' && $rule(9)->list === null && $ends(static fn () => $folders()->rename(9, 'Kachel')) === '' && $rule(9)->list !== null);
-check('G. a folder with documents brought INTO a list: refused', str_contains($ends(static fn () => $folders()->move(12, 11)), 'bisher: keine; danach: Film (MP4)'));
+check('G. a folder with documents brought INTO a list: refused', str_starts_with($ends(static fn () => $folders()->move(12, 11)), 'Der Ordner bekäme andere Typen'));
 $got = $ends(static fn () => $folders()->move(5, 12));
-check('G. moved out of its list: refused', str_contains($got, 'nicht umbenennen oder verschieben') && str_contains($got, 'danach: keine'), $got);
+check('G. moved out of its list: refused', str_starts_with($got, 'Der Ordner bekäme andere Typen'), $got);
 $got = $ends(static fn () => $folders()->move(4, 10));
 check('G. the project moved where the config gives the tile folder the same types in another order: it goes', $got === '' && names($rule(5)->list) === ['quer', 'hoch', 'film'], $got);
 check('G. … nothing was lost or marked by it', $docs()->waitingForImagesIn(4) === [] && $ends(static fn () => $folders()->move(4, 3)) === '');
 $save('bild.jpg', 'image/jpeg', $jpeg(100, 100), 7);
-check('G. … with a picture in «Bilder», which «archiv» does not list: refused for that folder', str_contains($ends(static fn () => $folders()->move(4, 10)), '«Bilder»') && $rule(7)->list !== null);
+check('G. … with a picture in «Bilder», which «archiv» does not list: refused for that folder', str_contains($ends(static fn () => $folders()->move(4, 10)), '› Bilder» bekäme') && $rule(7)->list !== null);
 check('G. an empty folder moves freely', $ends(static fn () => $folders()->move(9, 12)) === '' && $rule(9)->list === null);
 check('G. a folder without any list moves with its documents', $ends(static fn () => $folders()->move(13, 10)) === '');
 $gone = $save('weg.pdf', 'application/pdf', "%PDF-1.4\n%%EOF weg", 9);

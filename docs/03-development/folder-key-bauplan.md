@@ -1,7 +1,7 @@
 # Bauplan — the folder is the key (types by folder path, several types per folder, picker with two ways)
 
-**Status:** `[PLAN]` — 2026-12-29. Stages 1 (config and resolver) and 2 (the save path on lists) are
-built, see §7 «As built»; the screens (3a–4) are not. §12: Q1 and Q2 answered, Q3 and Q4 open. Recorded in
+**Status:** `[PLAN]` — 2026-12-29. Stages 1 (config and resolver), 2 (the save path on lists) and
+3b (the Drive) are built, see §7 «As built»; 3a, 3c and 4 are not merged. §12: Q1 and Q2 answered, Q3 and Q4 open. Recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-FOLDER-KEY-001.
 **Refines** (does not overturn): [`image-tool-bauplan.md`](image-tool-bauplan.md) (owner decision 4),
 [`video-type-bauplan.md`](video-type-bauplan.md) (owner decision 1, board decisions D3, D10, D11, the
@@ -616,14 +616,40 @@ legacy path). What a later stage builds on, and where the build differs from the
 - **`begin` of a chunked upload** refuses what the name alone makes certain; the rest is refused at the end.
 - **`dms-video-poster`** needed a change after all: its folder of image types, two sentences, and the
   overwrite above. `VideoType::label()` went with the two sentences (`FolderTypeList::label()`).
-- **Not guarded:** `FolderService::setKey()` on a partition changes its ident, and with it the config
-  block that applies (super-user only; outside the wording of Q2).
-- **Left for 3b, visible until then:** the dialog's «Bildprofil» still offers image types (refused by the
-  server), the upload line names the first image type of a list, the help's wording of the mark, the two
-  dead triggers of «Neu rechnen».
+- **Not guarded then:** `FolderService::setKey()` on a partition changes its ident, and with it the config
+  block that applies. **Guarded since stage 3b.**
 - **Owed for the merge** (not run): `dms-media-invalidate`, `dms-activity`, `dms-chunked-upload`,
   `dms-media-picker` (the fixture «Kacheln» needs a list), `content-media-blocks`, `content-media-editor`,
   `upload-component`, `dms-image-metadata`; then the group `dms` once.
+
+**As built — stage 3b (2026-12-29), the Drive.** `dms-activity` 205/0 (a new part of section B through the
+real stack), `dms-image-types` 196/0, `upload-component` 141/0, `js-min-markers` 157/0. What the other
+stages rely on, and where the build differs from the plan or the board:
+
+- **Upload window.** `ImageAdjustTrait::folderTypeLines(FolderRule)` answers the lines per kind and the
+  picture hint; `partials/uploadImageType` takes a line or a list (`typeLine`) and `videoLine`. The options
+  carry JSON lists (`data-dms-image-type`, `data-dms-video-type`). «Originalbild unverändert ausliefern»
+  is offered only without any type.
+- **The hint with several image types** asks for what ALL of them ask for (smallest width, smallest
+  height, JPG only if every type is JPG), because the server picks the type by the picture. So the
+  warning names the common minimum, not the size of the type the picture will get, as the board has it.
+- **«Sofort abgelehnt» comes from the server,** not from the browser: the row shows the same sentence
+  (a chunked file already at `begin`). A check before sending needs `upload.js` (kernel).
+- **«Bild anpassen».** `drive/adjust?…&type=<name>` draws the dialog for a type of the list (step 1, the
+  widest frame in the middle), `image_type` rides with preview and «Übernehmen». `region` and the
+  `dms-adjust` command are unchanged: the picker needs nothing for the select.
+- **Refusals.** `Services\FolderChangeRefused` (a `RuntimeException`) carries the board's sentence; the
+  dialogs show it at the field `name`, `key` or `folder_id`.
+- **`FolderService::setKey()` is guarded** by the same comparison: `assertFolderMayChange()` with a
+  re-keyed copy (`FolderRules` reads the ident from the changed folder, so nothing else was needed).
+- **The two triggers of «Neu rechnen»** (folder move, profile change) stay: they still have work under a
+  partition whose `default` is an image type. With a list they find nothing.
+- **A left-over type name in `Folder::$profile`** (folder without a list) is no longer an option of
+  «Bildprofil»; saving the dialog clears it.
+- **Type names** are still the config names, capitalised (`imageTypeName()`, `videoTypeLine()`); at the
+  merge with 3a both read the optional `label`.
+- **Owed for the merge** (not run): `dms-folder-types`, `dms-video-types`, `dms-video-poster` (their
+  sentences are adapted), `dms-image-adjust`, `dms-media-picker`, `dms-chunked-upload`.
 
 **Side by side.** 0 ‖ 1. Stage 2 alone: it owns the services every later stage reads. Then
 **3a ‖ 3b ‖ 3c** — their file lists do not overlap: `DriveControllerTrait::storeUpload()` is called by

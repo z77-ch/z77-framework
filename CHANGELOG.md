@@ -27,6 +27,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   `folderTypesConfig.inc.php`; the name of a profile with `format` stored on a folder no longer types its uploads. The health check
   `dms.imaging` and the trial run of `bin/dms-rebuild-variants.php` list such folders with the line to write: check them BEFORE
   `--apply`. Profiles without `format` stay assigned in the Drive's folder dialog.
+- **module-dms — the Drive shows what a folder takes.** «Dateien hochladen» names all image and video types of the target folder;
+  «Ordner bearbeiten» shows them read-only with the path of the config, and «Bildprofil» offers only profiles without `format`. «Bild
+  anpassen» has the select «Bildtyp» in a folder with several image types. A video has a camera icon; a display video shows its type,
+  its files and its marks («Grösse Mobile fehlt», «Poster fehlt»). A refused rename or move of a folder stands at the field, and a new
+  key of a partition is refused like a rename when a folder with documents would get other types by it.
 - **module-dms — a header probe for MP4 files (video types, stage 2).** `Videos\Mp4Probe::probe($path)`
   reads display size, turn, duration, picture codec and H.264 profile in pure PHP, by seeking (a file of several GB costs a few
   small reads), and refuses with a typed reason what browsers do not play everywhere — HEVC and other codecs with the hint to

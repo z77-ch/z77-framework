@@ -43,10 +43,13 @@ $chunkAttr = $chunk !== null
           <?php if (($preview['imageType'] ?? null) !== null): /* the folder's image type (DMS-IMAGE-OUT-001, board 2026-12-28) */ ?>
           <span class="dms-preview__meta-key">Bildtyp</span><span class="dms-preview__meta-value"><?= e($preview['imageType']) ?></span>
           <?php endif; ?>
-          <?php if (($preview['imageOutput'] ?? null) !== null): ?>
-          <span class="dms-preview__meta-key">Fassungen</span><span class="dms-preview__meta-value"><?= e($preview['imageOutput']) ?></span>
+          <?php if (($preview['videoType'] ?? null) !== null): ?>
+          <span class="dms-preview__meta-key">Videotyp</span><span class="dms-preview__meta-value"><?= e($preview['videoType']) ?></span>
           <?php endif; ?>
-          <?php $web = array_merge(($preview['publicHint'] ?? null) !== null ? [$preview['publicHint']] : [], $preview['imageMarks'] ?? []); ?>
+          <?php if (($preview['versions'] ?? null) !== null): ?>
+          <span class="dms-preview__meta-key">Fassungen</span><span class="dms-preview__meta-value"><?= e($preview['versions']) ?></span>
+          <?php endif; ?>
+          <?php $web = array_merge(($preview['publicHint'] ?? null) !== null ? [$preview['publicHint']] : [], $preview['marks'] ?? []); ?>
           <?php if ($web !== []): /* ADR-016 addendum 2026-12-26; the image type marks, derived */ ?>
           <span class="dms-preview__meta-key">Web</span><span class="dms-preview__meta-value"><?= e(implode(' · ', $web)) ?></span>
           <?php endif; ?>
