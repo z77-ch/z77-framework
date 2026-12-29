@@ -1,9 +1,9 @@
 # Bauplan — the folder is the key (types by folder path, several types per folder, picker with two ways)
 
-**Status:** `[PLAN]` — 2026-12-29. Stages 1 (config and resolver), 2 (the save path on lists),
-3a (the picker), 3b (the Drive) and 3c (the video window) are built and merged on branch `video-type`, see §7
-«As built»; on the merged tree group `dms`, `backend-access` and `content-media-editor` 30/30 green on 2026-12-29, after three stale assertions were fixed (cde287a6).
-Stage 4 (videos in the picker) is built on the same branch, its group run and the check in a browser are owed. §12: Q1 to Q4 answered. Recorded in
+**Status:** `[PLAN]` — 2026-12-29. **All stages built on branch `video-type`** (1 config and resolver, 2 the save path, 3a the
+picker, 3b the Drive, 3c the video window, 4 videos in the picker, 5 docs), see §7 «As built»; group `dms`,
+`backend-access` and `content-media-editor` 30/30 green on 2026-12-29 on the finished code. **Owed: the merge into main**, the
+hand check in a browser, the owner's approval of the ADR-016 addendum 2026-12-29. §12: Q1 to Q4 answered. Recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-FOLDER-KEY-001.
 **Refines** (does not overturn): [`image-tool-bauplan.md`](image-tool-bauplan.md) (owner decision 4),
 [`video-type-bauplan.md`](video-type-bauplan.md) (owner decision 1, board decisions D3, D10, D11, the
@@ -569,14 +569,14 @@ merging session runs the runner on the merged tree and registers new harnesses i
 
 | Stage | Deliverable | Files it owns | Depends on | Harness | Owner checks by hand |
 |---|---|---|---|---|---|
-| **0** | §12 answered; ADR-016 addendum drafted (§11); the boards of §8, agent-checked | docs, canvas | — | — | the boards |
-| **1** | **Config and resolver.** `folderTypesConfig`, registry, list, grammar, precedence, inheritance, type by shape / by files | new files under `Types/` only | — (can start before stage 0 ends: Q1–Q4 do not touch it) | new `dms-folder-types` A–C (offline) | — |
-| **2** | **The save path on lists.** Resolution, the list rule on every byte path, move / rename / folder move / restore, slug, marks, rebuild and migration listing, `Document.transparent`, `setProfile()` legacy only, `VideoTypeService` and the staging on lists | `Services/SaveService`, `DocumentService`, `FolderService`, `UploadService`, `ChunkedUploadService`, `VideoTypeService`, `ImageAdjustService` (`typeOf()`), `VariantRebuild`, `Images/ImageMarks`, `Videos/VideoMarks`, `Videos/VideoType` (sentences), `Entities/Document`, `ProjectHealth/ImagingCheck`, `bin/` | 1; Q1, Q2 | `dms-folder-types` D–G; `dms-image-types`, `dms-image-adjust`, `dms-video-types`, `dms-video-delivery`, `dms-media-invalidate`, `dms-activity`, `dms-chunked-upload` | — (no screen changes but the refusal sentences) |
+| **0** (done; the addendum drafted with stage 5) | §12 answered; ADR-016 addendum drafted (§11); the boards of §8, agent-checked | docs, canvas | — | — | the boards |
+| **1** (built 2026-12-29) | **Config and resolver.** `folderTypesConfig`, registry, list, grammar, precedence, inheritance, type by shape / by files | new files under `Types/` only | — (can start before stage 0 ends: Q1–Q4 do not touch it) | new `dms-folder-types` A–C (offline) | — |
+| **2** (built 2026-12-29) | **The save path on lists.** Resolution, the list rule on every byte path, move / rename / folder move / restore, slug, marks, rebuild and migration listing, `Document.transparent`, `setProfile()` legacy only, `VideoTypeService` and the staging on lists | `Services/SaveService`, `DocumentService`, `FolderService`, `UploadService`, `ChunkedUploadService`, `VideoTypeService`, `ImageAdjustService` (`typeOf()`), `VariantRebuild`, `Images/ImageMarks`, `Videos/VideoMarks`, `Videos/VideoType` (sentences), `Entities/Document`, `ProjectHealth/ImagingCheck`, `bin/` | 1; Q1, Q2 | `dms-folder-types` D–G; `dms-image-types`, `dms-image-adjust`, `dms-video-types`, `dms-video-delivery`, `dms-media-invalidate`, `dms-activity`, `dms-chunked-upload` | — (no screen changes but the refusal sentences) |
 | **3a** (built, merged; group run green 2026-12-29) | **Picker.** Slot, the three parts, way 1 (source list with `ImageProfile::largest()`, popover, `copyFrom()`), way 2 into the slot, `MediaField::refusal()`, `ContentDocuments` | `Ui/MediaField`, `Ui/MediaPickerTrait`, `Images/ImageProfile` (`largest()`), `_pick*.tpl.php`, `partials/mediaField*`, `media-field.js`, new `media-pick.js`, `_media.scss`, `Content/ContentDocuments`, `UploadService::copyFrom()` (one new method), `ValueObjects/ActivityEvent` | 2; Q3; the picker board | `dms-media-picker`, `content-media-blocks`, `content-media-editor`, `js-min-markers` | a tile chosen from the Drive, cropped, saved; the same as an editor; on a phone: the info button |
 | **3b** (built, merged; group run green 2026-12-29) | **Drive.** Upload window line for a list, folder dialog (legacy field, read-only line), «Bild anpassen» with the select «Bildtyp», details, marks wording, help | `Ui/DriveControllerTrait`, `Ui/ImageAdjustTrait`, `_upload`, `_edit`, `_adjust`, `_list`, `_actions`, `partials/uploadImageType`, `drive.js`, `image-adjust.js`, `edit.help`, `list.help` | 2; Q1 | `dms-image-adjust`, `upload-component`, `js-min-markers` | upload an upright and a landscape picture into `kachel`; switch one to the other type |
 | **3c** (built, merged; group run green 2026-12-29) | **The video window** — video plan §11 A, B (Drive half), C (icon, marks, upload line), E, F: «Video zuordnen», poster screen, `video-assign.js`, `chunk-upload.js`, kernel `upload.js` mark, role lines | new `Ui/VideoAssignTrait`, its template, `video-assign.js`, `chunk-upload.js`, kernel `upload.js`, `module-backend` `backendConfig` | 2 | new `dms-video-assign`; `dms-chunked-upload`, `upload-component`, `js-min-markers` | a video with two sizes in the Drive; a size added a week later; the window closed half-way |
-| **4** (built; group run owed) | **Videos in the picker.** `pickChunk*` actions, the field's video as the target (`doc`), the window over the picker | new `Ui/MediaVideoTrait`, `Ui/VideoMount`; `Ui/MediaSlotTrait`, `Ui/VideoAssignTrait`, `Ui/ChunkedUploadTrait`, `_pickSlot.tpl.php`, `media-pick.js`, `chunk-upload.js`, `backendConfig` | 3a, 3c | `dms-media-picker`, `dms-video-assign` | a tile video through the record's form, as an editor |
-| **5** | Docs: `dms-images.md` («Assigning a profile to a folder» → the config; the helpers' wording), `dms-videos.md`, the rules of `documents.md` (assignment, slug, picker), CHANGELOG with the upgrade notes, the addendum approved; group `dms` once | docs | 3a, 3b, 4 | group `dms` | the reference project: a project with a tile and pictures, live |
+| **4** (built; group run green 2026-12-29) | **Videos in the picker.** `pickChunk*` actions, the field's video as the target (`doc`), the window over the picker | new `Ui/MediaVideoTrait`, `Ui/VideoMount`; `Ui/MediaSlotTrait`, `Ui/VideoAssignTrait`, `Ui/ChunkedUploadTrait`, `_pickSlot.tpl.php`, `media-pick.js`, `chunk-upload.js`, `backendConfig` | 3a, 3c | `dms-media-picker`, `dms-video-assign` | a tile video through the record's form, as an editor |
+| **5** (done 2026-12-29; the addendum's approval, the check on a live project and **the merge into main owed**) | Docs: `dms-images.md` («Assigning a profile to a folder» → the config; the helpers' wording), `dms-videos.md`, the rules of `documents.md` (assignment, slug, picker), CHANGELOG with the upgrade notes, the addendum approved; group `dms` once | docs | 3a, 3b, 4 | group `dms` | the reference project: a project with a tile and pictures, live |
 
 **As built — stage 1 (2026-12-29).** `Types\FolderTypeRegistry` (`fromConfig()`, `listFor()`) and
 `Types\FolderTypeList` (`path`, `imageTypes`, `videoTypes`, `has()`, `imageTypeFor()`, `videoTypeFor()`);
@@ -742,6 +742,19 @@ Drive's `chunk-*` and `video*` actions stay ADMIN.
   `dms-folder-types`, `dms-video-types`, `dms-video-poster`, `dms-video-delivery`, `content-media-blocks`,
   `content-media-editor`, then the group `dms` once; the hand check in a browser, as an editor.
 
+**As built — stage 5 (2026-12-29, docs) and the last run.**
+
+- The consumer guide is ONE page, [`dms-images.md`](../01-handbook/dms-images.md): the three config files with the example of §2.2, the
+  path rules, video types, the field with `slot` and the check at the save, picker and Drive, templates, migration, upgrade notes.
+  No separate `dms-videos.md`: pictures and videos share the config, the folder and the field.
+- ADR-016 addendum 2026-12-29 drafted as PROPOSED, for this plan's §11 and the video plan's §17 together.
+- The rules of `documents.md` follow the code (legacy profile, overwrite in a folder with a list, reserved keys, the picker without a slot).
+- **Seen while writing:** `mediaSrcset()` / `mediaVideo()` take the slug path, a field stores the id; the host's controller builds the
+  path (example in the guide). A helper by id is not built.
+- **The last run**, on the merged branch with the corrected poster screen (D5a): `dms`, `backend-access`, `content-media-editor` 30/30 green,
+  among them `dms-video-assign` 76/0, `dms-media-picker` 247/0, `dms-folder-types` 149/0, `dms-video-types` 281/0, `dms-image-adjust` 98/0;
+  `js-min-markers` 176/0. This settles every «Owed, not run» list of harnesses above. The hand check in a browser is still owed.
+
 **Side by side.** 0 ‖ 1. Stage 2 alone: it owns the services every later stage reads. Then
 **3a ‖ 3b ‖ 3c** — their file lists do not overlap: `DriveControllerTrait::storeUpload()` is called by
 the picker and not edited by 3a (stage 2 gives it what it needs); `UploadService` gets one new method
@@ -814,7 +827,7 @@ change before stage 2.
 
 ## 11. What the ADR addendum must decide
 
-An addendum 2026-12-29 to ADR-016, PROPOSED until the owner approves: (1) the folder is the key —
+An addendum 2026-12-29 to ADR-016, drafted with stage 5, PROPOSED until the owner approves: (1) the folder is the key —
 the assignment of types is config by folder path, with the grammar and precedence of §2; (2) a folder
 allows a list of types, what is not in it is refused; (3) `Folder::$profile` names legacy profiles
 only; (4) the type of a file is decided by the server from its content; (5) a populated folder's list
@@ -826,8 +839,7 @@ reworded after Q3.
 
 ## 12. Open questions for the owner
 
-In the order in which the answers unblock stages. All four are answered (Q3 and Q4: «Board decisions» below); nothing
-that depends on them is built.
+In the order in which the answers unblock stages. All four are answered (Q3 and Q4: «Board decisions» below) and built.
 
 **Q1 — Types in the config only? (before stage 2) — answered 2026-12-29: A.** The dialog shows the types
 read-only (stage 3b); the field stays for profiles without `format`.

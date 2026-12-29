@@ -1,10 +1,10 @@
 # Bauplan — video types: display videos with checked sizes and a poster (module-dms)
 
 **Status:** `[PLAN]` — 2026-12-29, critically reviewed the same day (§19 lists what the review
-changed and why). **Built 2026-12-29:** stage 1 (poster of plain videos), stage 2 (the probe, «As built» in §7),
-stage 3 (config, size check, folder assignment, §14), stage 4 (record, service, staging, gates, «As built» in §8),
-stage 5 (`mediaVideo()`, «As built» in §12). Of stage 6 the Drive half is
-built as stage 3c of the folder-key plan (its §7 «As built — stage 3c»), the picker half as its stage 4 («As built — stage 4»). Not built: stage 7. All questions of §16 are
+changed and why). **All stages built 2026-12-29 on branch `video-type`:** stage 1 (poster of plain videos), stage 2 (the probe,
+«As built» in §7), stage 3 (config, size check, §14), stage 4 (record, service, staging, gates, «As built» in §8), stage 5
+(`mediaVideo()`, «As built» in §12), stage 6 as stages 3c (Drive) and 4 (picker) of the folder-key plan (its §7), stage 7 (docs) with
+its stage 5. **Owed: the merge into main**, the hand check in a browser and on a phone (§12), the owner's approval of the ADR-016 addendum. All questions of §16 are
 answered (owner, 2026-12-29), the boards of stage 6 are decided (§3 «Board decisions», §11). The owner decisions of 2026-12-29 (§3) are recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-VIDEO-TYPE-001; this plan
 implements them and does not reopen them. §16 holds the questions and their answers; the text above
@@ -697,14 +697,14 @@ editing that file would collide. `upload.js` is a kernel file: name the harnesse
 
 | Stage | Deliverable | Files it owns | Depends on | Harness | Owner checks by hand |
 |---|---|---|---|---|---|
-| **0** | §16 answered; ADR-016 addendum drafted (§17); the boards of stage 6 (decided 2026-12-29, §3) | docs, canvas | — | — | Boards |
-| **1** | The two poster bugs, plain videos | `SaveService`: `storeBytes()`, `saveGenerated()`, `replaceUpload()`, `replaceBytes()` | — | new `dms-video-poster` (generated, uploaded, overwritten, bad poster) | Overwrite a video in the Drive: the thumbnail is the new one |
-| **2** | `Mp4Probe`, `VideoInfo`, limits, codec verdict | new files under `Videos/` only | Q2 | new `dms-mp4-probe` (boxes written by the test: `moov` first and last, 64-bit lengths, a sparse file above 4 GB, a length below the header, a length past the parent, rotation, pixel aspect, no enabled flag, HEVC, High 10, two tracks, `cmov`, `encv`, fragmented, truncated, box bombs; plus a few small real files) | — |
+| **0** (done) | §16 answered; ADR-016 addendum drafted (§17); the boards of stage 6 (decided 2026-12-29, §3) | docs, canvas | — | — | Boards |
+| **1** (built 2026-12-29) | The two poster bugs, plain videos | `SaveService`: `storeBytes()`, `saveGenerated()`, `replaceUpload()`, `replaceBytes()` | — | new `dms-video-poster` (generated, uploaded, overwritten, bad poster) | Overwrite a video in the Drive: the thumbnail is the new one |
+| **2** (built 2026-12-29) | `Mp4Probe`, `VideoInfo`, limits, codec verdict | new files under `Videos/` only | Q2 | new `dms-mp4-probe` (boxes written by the test: `moov` first and last, 64-bit lengths, a sparse file above 4 GB, a length below the header, a length past the parent, rotation, pixel aspect, no enabled flag, HEVC, High 10, two tracks, `cmov`, `encv`, fragmented, truncated, box bombs; plus a few small real files) | — |
 | **3** (built 2026-12-29) | `videoTypesConfig`, registry, `VideoSize::judge()`, `setProfile()` accepting and refusing, `effectiveProfile()` and `needsImageRecompute()` in a video slot. **No screen changes** — the folder dialog is stage 6, behind its board | new files under `Videos/`; `SaveService`: `resolveProfile()`, `effectiveProfile()`; `FolderService::setProfile()`; `DocumentService::needsImageRecompute()` | Q1, Q3 | new `dms-video-types` A–C (parse, throws, name clash, the three `fit` rules at their limits, inheritance, refusal on a folder with content); `dms-image-types` unchanged | — |
 | **4** (built 2026-12-29) | `Document.video`, `VideoSet`, `VideoTypeService`, `chunk-stage` / `frame` / `withStaged`, the gates on the byte paths, move, marks, activity, `mimeForExt()`, static copies at `apply`; the refusal of a new video in an image-type folder (Q3 c); the three ways past `setProfile()` (§8) | `Entities/Document`, `Videos/`, `Services/VideoTypeService`, `ChunkedUploadService`, `SaveService` (the gate), `DocumentService` (`move()`, `mimeForExt()`) | 1, 2, 3 | `dms-video-types` D–J (add / replace a size, the leading one too; remove; overwrite; stale edit; move; every refusal of §8's re-check list; editor without right; foreign upload id); `dms-chunked-upload`, `dms-media-invalidate`, `dms-activity`, `dms-image-types`, `dms-zip-bundle` | — (no screen yet) |
 | **5** (built 2026-12-29) | `mediaVideo()`, fallback | new `Videos/MediaVideo`, `VideoSize::standIn()`, `helpers.php` | 4 (the row shape of §6; can start against fixture documents) | new `dms-video-delivery` | A test page: phone, desktop, high density; one size missing; the two browser facts of §12 |
-| **6** | §11, all of it: window with the poster screen, «Grösse ergänzen», Drive (upload window, list, details, icon, folder dialog), picker (`accept` `video` / `file`, `pickChunk*`, upload into a slot), `ContentDocuments`, `chunk-upload.js`, kernel `upload.js` (the `always` mark), role lines, help | `Ui/*`, templates, `res/assets/js/documents/*`, `Content/ContentDocuments`, kernel `upload.js`, `module-backend` `backendConfig` | 4, Q5–Q9 | new `dms-video-assign`; `upload-component`, `dms-media-picker`, `content-media-blocks`, `content-media-editor`, `dms-image-adjust`, `js-min-markers` | Add a phone file a week later, in the Drive and in the picker. The whole flow with real files, as admin and as editor; close the window half-way; cut the connection during one file |
-| **7** | Handbook `dms-videos.md`, topic doc (rules, known issues), CHANGELOG, group `dms` once; first project switches | docs | 5, 6 | group `dms` | The project's slider live |
+| **6** (built 2026-12-29 as stages 3c and 4 of the folder-key plan) | §11, all of it: window with the poster screen, «Grösse ergänzen», Drive (upload window, list, details, icon, folder dialog), picker (`accept` `video` / `file`, `pickChunk*`, upload into a slot), `ContentDocuments`, `chunk-upload.js`, kernel `upload.js` (the `always` mark), role lines, help | `Ui/*`, templates, `res/assets/js/documents/*`, `Content/ContentDocuments`, kernel `upload.js`, `module-backend` `backendConfig` | 4, Q5–Q9 | new `dms-video-assign`; `upload-component`, `dms-media-picker`, `content-media-blocks`, `content-media-editor`, `dms-image-adjust`, `js-min-markers` | Add a phone file a week later, in the Drive and in the picker. The whole flow with real files, as admin and as editor; close the window half-way; cut the connection during one file |
+| **7** (docs done 2026-12-29, in `dms-images.md`; **merge into main owed**, then the first project) | Handbook `dms-videos.md`, topic doc (rules, known issues), CHANGELOG, group `dms` once; first project switches | docs | 5, 6 | group `dms` | The project's slider live |
 
 **Side by side, checked by the review against the files each stage owns:**
 
@@ -825,7 +825,7 @@ only (§12).
 
 ## 17. What the ADR addendum must decide
 
-Addendum to ADR-016 §8, drafted in stage 0: (1) two natures of a video, plain file and display video;
+Addendum to ADR-016 §8 (drafted 2026-12-29 together with the folder-key plan's points, PROPOSED): (1) two natures of a video, plain file and display video;
 the server never converts. (2) Video type = its own config file; one folder field, unique names.
 (3) One document; the leading file is the original and has no row, every other size is a variant
 row with its own blob; no reader changes. (4) The probe decides in a video slot, and what it cannot

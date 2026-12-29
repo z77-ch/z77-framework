@@ -263,7 +263,7 @@ crop per image.**
 > written and how many types a folder takes: the config maps a folder PATH with placeholders to the
 > list of image types and video types allowed there; a folder may allow several, and what is not in
 > its list is refused. Plan: [`folder-key-bauplan.md`](../03-development/folder-key-bauplan.md); its
-> §11 names what the next addendum must decide. (A note of the same day that called point 6
+> §11 names what the next addendum must decide (drafted: addendum 2026-12-29 below). (A note of the same day that called point 6
 > overturned — «the field names the type» — rested on a misreading of the owner and is withdrawn.)
 >
 > **Status: PROPOSED — owner approval pending.** Written with stage 1 of
@@ -337,6 +337,48 @@ and cannot be told not to — the stripper pass in module-dms stays the guarante
 (`acTL`) is refused like an animated WebP; (c) Imagick skips sharpening beside pixels that are not
 FULLY opaque (vips and GD: below 254 of 255) — written without ImageMagick at hand, to be confirmed
 by the host run; (d) a PNG output with a quality is refused (`InvalidJob`) instead of ignored.
+
+**Addendum 2026-12-29 (documents.md DMS-FOLDER-KEY-001, DMS-VIDEO-TYPE-001) — the folder is the key,
+several types per folder, the picker's copy, display videos.**
+
+> **Status: PROPOSED — owner approval pending.** Drafted with stage 5 of
+> [`folder-key-bauplan.md`](../03-development/folder-key-bauplan.md) (§11) and stage 7 of
+> [`video-type-bauplan.md`](../03-development/video-type-bauplan.md) (§17), after the build. The owner
+> decisions of 2026-12-29 it rests on stand in both plans; as an addendum to this ADR the text binds
+> only when the owner approves it.
+
+*Context.* An element of a page (a tile) is a picture, upright or landscape, or a video in several
+sizes, and has a folder of its own. The addendum 2026-12-27 knew one image type per folder, assigned on
+the folder in the Drive. That covers neither the choice of kinds nor the folder that will be created tomorrow.
+
+1. **The folder is the key.** Which types a folder takes is config, by its slug path below the partition
+   (`folderTypesConfig`: `'projekte/*/kachel' => [names]`). `*` = exactly one level; an own match beats an
+   inherited one, a literal beats `*` from the left; subfolders inherit; a list replaces, never merges.
+   The type definitions stay in `imageProfilesConfig` and `videoTypesConfig`; a name exists in one of them only.
+   The client names neither a type nor a target the server trusts.
+2. **Several types per folder; what is not in the list is refused,** on every byte path, for a person
+   and an importer alike. A folder without a list takes everything, as before. A slug is unique in a
+   folder with a list regardless of the extension.
+3. **`Folder::$profile` names legacy profiles only** (no `format`). There is no override in the Drive.
+4. **The server picks the type from the content:** a picture by its shape, a film by its orientation and
+   the sizes it passes. A person may choose another type of the same list.
+5. **A populated folder's list does not change by a rename, a move or a new partition key.** Refused. A changed
+   config refuses nothing: entries outside their list carry a mark, delivery goes by the document's record.
+6. **The picker has two ways, both ending in the element's folder:** choose or upload there; or take a
+   COPY of a readable picture that fits, with its own original and crop (`read` on the source, `write` on the
+   target, never out of a sealed area, the public original of the copy is the clean one). The host's
+   save judges the stored id again. This rewords point 6 of the addendum 2026-12-27: a folder may hold
+   several entries, the record says which one counts; a document serves one slot, a second use is a copy.
+7. **Two natures of a video:** a plain file, stored as uploaded, or a display video of a video type.
+   **The server converts nothing.** The person brings one finished MP4 per size; the header probe judges
+   declared codec (H.264) and dimensions, by the type's `fit`. It proves nothing about the picture data.
+8. **One document per display video.** The leading file is the original, every other size a variant with a
+   blob of its own. Nothing is stored before «Übernehmen»; until then the files wait in the chunk staging. It
+   changes as a set, never through an ordinary overwrite; a move changes no file.
+9. **Every file has its poster:** its own frame, whole, at one moment for the whole video, taken by the
+   browser, scaled by the server, not kept as a source. A missing size has none. The backend makes no statement about how
+   the website shows a video; at delivery a missing size is filled by a stored one (`mediaVideo()`).
+10. **Editors reach videos through the picker's own actions only;** the Drive's chunk and video actions stay ADMIN.
 
 ## Placement (package layout)
 
