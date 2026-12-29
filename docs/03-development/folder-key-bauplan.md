@@ -695,6 +695,10 @@ the browser does with the film is checked by hand. What a later stage builds on,
 - **Posters of stored files follow «Übernehmen»**, one request each, each with the stamp of the answer before; those of new
   files go up before it. A poster that fails never stops the video.
 - **A stale window** loads itself again with its uploads and says so.
+- **The poster screen follows D5a** (corrected 2026-12-29 after stage 4): a stage has the shape of its FILE (`--video-w` / `--video-h`
+  from the file, `object-fit: contain`), stage, tab and small poster stand only for a size with a file. `VideoAssignment` no
+  longer knows a stand-in; `VideoSize::standIn()` serves the delivery alone. The stored posters needed no change: `poster-<size>`
+  always was the file's own frame, scaled, never cropped, and a frame of another shape is refused (`VideoFile::frameRefusal()`).
 - **One window at a time:** `_Z77.dms.collect()` (`image-adjust.js`) opens «Bild anpassen» and «Video zuordnen» of a
   mixed run one after the other.
 - **Role lines ADMIN** for `video*` in the Drive (video plan §11 E said EDITOR): stage 4 gives the picker its own
@@ -754,7 +758,7 @@ partial that 3b owns — 3c delivers the text, 3b places it. Stage 4 after 3a an
 | **Picker with a slot** | new, before 3a | the three parts («In diesem Ordner», «Aus dem Drive wählen», «Neu hochladen»); the tile (thumbnail, name, folder path, dimensions, badge «geschützt», info button); the popover; the folder filter and the search; the empty states («Kein passendes Bild im Drive»); the step into «Bild anpassen» and back; the line of the list. Checked against `backend-screen.md` and the existing picker window |
 | **«Bild anpassen» with «Bildtyp»** | a delta on the decided board «Bildwerkzeug im Drive» (3a / 3b), before 3b | the select, only with several image types; what the frame does when it changes |
 | **Folder dialog** | a delta, before 3b | the field «Bildprofil» (legacy only), the read-only line of the list |
-| **Video window** — `project/VideotypDrive.dc.html` | decided 2026-12-29; **stays valid:** the window «Video zuordnen» (one step, rows per size «Mobile · 768 × 1024», verdict, file size, name field), the poster screen behind «Poster ändern» (slider = poster, stage as the website shows it, one tab per size), the confirm «Überschreiben» · «Abbrechen», «Grösse ergänzen», the marks in the meta line, the camera icon, the upload line. **No longer valid:** the folder dialog field «Bild- oder Videotyp» (D10), the notes «Dieser Ordner hat keinen Videotyp» and «Dieser Ordner nimmt nur Videos auf» (the list's sentence instead), the refusal «Der Videotyp eines Ordners lässt sich nicht ändern» in the dialog. **To add:** the select «Videotyp» in the window when the list has several |
+| **Video window** — `project/VideotypDrive.dc.html` | decided 2026-12-29; **stays valid:** the window «Video zuordnen» (one step, rows per size «Mobile · 768 × 1024», verdict, file size, name field), the poster screen behind «Poster ändern» (slider = poster; replaced the same evening: each file whole, a tab only per size with a file, see «Board decisions»), the confirm «Überschreiben» · «Abbrechen», «Grösse ergänzen», the marks in the meta line, the camera icon, the upload line. **No longer valid:** the folder dialog field «Bild- oder Videotyp» (D10), the notes «Dieser Ordner hat keinen Videotyp» and «Dieser Ordner nimmt nur Videos auf» (the list's sentence instead), the refusal «Der Videotyp eines Ordners lässt sich nicht ändern» in the dialog. **To add:** the select «Videotyp» in the window when the list has several |
 
 ---
 
@@ -895,3 +899,7 @@ Both boards on the developer canvas (`project/PickerSlot.dc.html`, `project/Vide
 - **Type names on screen:** an optional `label` per type in the config; without it the derived name.
 - **Drive menu entry for a stored display video:** «Video anpassen …» (not «Grösse ergänzen …»), for every display video.
 - The picker has two tabs, «In diesem Ordner» and «Aus dem Drive»; the upload zone stands above the folder's entries.
+- **«Poster ändern» shows each file whole** (owner, later the same evening: «the config defines which formats exist, and every
+  video has its poster»). Replaces D5 of the video plan («the stage shows the film as the website shows it»); its D5a has the
+  detail: the file's own shape, a tab only for a size that has a file, no stand-in, one moment for all files. The backend says
+  nothing about how the website shows a video.

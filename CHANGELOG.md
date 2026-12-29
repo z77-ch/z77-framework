@@ -26,8 +26,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   Ctrl+F5 for `chunk-upload.min.js`, `media-pick.min.js`, `video-assign.min.js`.
 - **module-dms, module-backend — «Video zuordnen» and «Video anpassen …» in the Drive (video types).** An MP4 uploaded into a folder
   with a video type opens a window after the upload: one select per size with the files that fit, dimensions and file size, a missing size
-  named, the files that fit nowhere with the reason, the name, the posters. «Poster ändern» plays the film as the
-  website crops it; the slider is the poster of all sizes. Nothing is stored before «Übernehmen»; a taken name asks «Überschreiben».
+  named, the files that fit nowhere with the reason, the name, the posters. «Poster ändern» shows each file
+  whole, one tab per size that has a file; the slider is one moment for all of them, each file gets its own frame as poster. Nothing is stored before «Übernehmen»; a taken name asks «Überschreiben».
   «Video anpassen …» (⋮ and details) opens the same window for a stored display video. New Drive actions `chunk-stage`,
   `video`, `video-frame`, `video-apply`, `video-discard`, all ADMIN in `backendConfig`. New harness
   `tests/dms-video-assign.php` (group `dms`). No migration. Ctrl+F5 for `upload.min.js`, `chunk-upload.min.js`, `image-adjust.min.js`, `dms.css`.

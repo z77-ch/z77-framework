@@ -5,29 +5,30 @@
  *
  *   - `head`     the type (a line, or the select «Videotyp» when several types fit) and, for a new
  *                video, its name;
- *   - `sizes`    a select per size with its state, the small posters, and the screen «Poster ändern»;
+ *   - `sizes`    a select per size with its state, the small posters, and the screen «Poster ändern»
+ *                with a tab per size that has a file;
  *   - `misfits`  the files that fit no size, with the reason.
  *
- * A stage (`data-video-stage`) carries what the script plays there: the key of the file, for a stored
- * one its address and its stored poster. `data-own` = the file is assigned to this size (its frame is the
- * poster), else it only stands in.
+ * A stage (`data-video-stage`) stands only for a size that has a file. It has the shape of that file and
+ * shows it whole: how the website shows the video is its CSS, unknown here (owner 2026-12-29). It
+ * carries what the script plays there: the key of the file, for a stored one its address and its stored
+ * poster. `data-w` = the width of the size, which limits the width of the poster.
  *
  * @var 'head'|'sizes'|'misfits' $part
  * @var array $video {@see \Z77\Module\Dms\Ui\VideoAssignTrait::videoVm()}
  */
 $v     = $video;
-$stage = static function (array $row, bool $large) use ($v): string {
+$filled = array_values(array_filter($v['rows'], static fn (array $row): bool => $row['key'] !== null));
+$stage  = static function (array $row, bool $large): string {
     $attrs = [
-        'class'              => 'dms-video__stage' . ($large ? ' dms-video__stage--large' : '') . ($v['contain'] ? ' dms-video__stage--contain' : ''),
-        'style'              => '--video-w:' . (int) $row['w'] . ';--video-h:' . (int) $row['h'],
+        'class'              => 'dms-video__stage' . ($large ? ' dms-video__stage--large' : ''),
+        'style'              => '--video-w:' . (int) $row['fileW'] . ';--video-h:' . (int) $row['fileH'],
         'role'               => 'img',
         'aria-label'         => ($large ? 'Film in der Grösse ' : 'Poster ') . $row['label'],
         'data-video-stage'   => $row['name'],
-        'data-key'           => (string) $row['shown'],
+        'data-key'           => (string) $row['key'],
         'data-w'             => (string) $row['w'],
-        'data-h'             => (string) $row['h'],
-    ] + ($row['key'] !== null ? ['data-own' => '1'] : [])
-      + ($row['duration'] !== null ? ['data-duration' => (string) $row['duration']] : [])
+    ] + ($row['duration'] !== null ? ['data-duration' => (string) $row['duration']] : [])
       + ($row['url'] !== null ? ['data-url' => $row['url']] : [])
       + ($row['poster'] !== null ? ['data-poster' => $row['poster']] : []);
     $html = '';
@@ -99,12 +100,15 @@ $stage = static function (array $row, bool $large) use ($v): string {
             </div>
             <?php endforeach; ?>
         </div>
+        <?php if ($filled !== []): ?>
         <p class="be-form__section">Poster</p>
         <div class="be-form__grid">
+            <?php // An empty size keeps its cell, so each poster stands below its size. ?>
             <?php foreach ($v['rows'] as $row): ?>
-            <div><?= $stage($row, false) ?></div>
+            <div><?= $row['key'] !== null ? $stage($row, false) : '' ?></div>
             <?php endforeach; ?>
         </div>
+        <?php endif; ?>
     </div>
     <div data-video-only="poster" hidden>
         <p class="be-list__cell--muted dms-video__line" data-video-caption></p>
@@ -115,11 +119,11 @@ $stage = static function (array $row, bool $large) use ($v): string {
         <?php endforeach; endif; ?>
         <div class="dms-adjust__crop">
             <div>
-                <?php foreach ($v['rows'] as $i => $row): ?>
+                <?php foreach ($filled as $i => $row): ?>
                 <div class="dms-adjust__mat" data-video-pane="<?= e($row['name']) ?>"<?= $i > 0 ? ' hidden' : '' ?>><?= $stage($row, true) ?></div>
                 <?php endforeach; ?>
                 <div class="be-viewtabs dms-video__tabs" role="group" aria-label="Grösse">
-                    <?php foreach ($v['rows'] as $i => $row): ?>
+                    <?php foreach ($filled as $i => $row): ?>
                     <button type="button" class="be-viewtabs__tab<?= $i === 0 ? ' is-active' : '' ?>" data-video-tab="<?= e($row['name']) ?>" aria-pressed="<?= $i === 0 ? 'true' : 'false' ?>"><?= e($row['label']) ?></button>
                     <?php endforeach; ?>
                 </div>

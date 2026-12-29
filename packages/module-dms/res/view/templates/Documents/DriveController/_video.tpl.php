@@ -5,9 +5,9 @@
  * display video. Two screens of ONE window, like `_adjust`:
  *
  *  - the assignment: per size of the type a select of the files that fit it, their dimensions and
- *    weight, a missing size as a plain sentence, the posters as the website crops them; below, THE
+ *    weight, a missing size as a plain sentence, the poster of each file, whole; below, THE
  *    upload component for further files and the files that fit nowhere;
- *  - «Poster ändern»: the film on a stage, one tab per size, a slider for the moment. What it shows
+ *  - «Poster ändern»: the film of each file whole, one tab per size that has one, a slider for the moment. What it shows
  *    is the poster.
  *
  * The parts that follow the assignment are `_videoPart` (`#dms-video-head`, `-sizes`, `-misfits`); the

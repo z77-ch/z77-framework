@@ -73,7 +73,13 @@ board's; it has no D7 here.
   the same way; what does not fit is refused. The system proposes the size, since it reads the dimensions anyway; the
   person says what it is.
 - **D4 — what the slider shows is the poster**; no button «take this frame».
-- **D5 — the stage shows the film as the website shows it**, cropped, one tab per size.
+- **D5 — REPLACED the same evening (owner 2026-12-29), see D5a.** It read: the stage shows the film as the website shows it,
+  cropped, one tab per size.
+- **D5a — the poster screen shows each FILE whole** (owner: «the config defines which formats exist, and every video has its
+  poster»). The stage has the file's own shape, upright or landscape; nothing is cropped to a size. A tab, a stage and a poster
+  exist only for a size that HAS a file; a missing size gets no stand-in here. The slider is one moment for all files (one
+  `posterAt` per video), each file's poster is its own frame at that moment. The backend makes no statement about how the
+  website shows a video: that is the frontend's CSS.
 - **D6 — a NEW video whose name is taken in the folder:** a short confirm after «Übernehmen», «Überschreiben» · «Abbrechen».
 - **D8 — marks as for images:** short text in the row's meta line and in the details, e.g. «Grösse Mobile fehlt».
 - **D9 — icon:** a video camera for ALL videos, plain ones too; the music note stays for audio.
@@ -537,10 +543,9 @@ describe the same thing, this section wins. Build from it; every screen keeps to
   nothing is preselected for the new file, the window offers it as a replacement of that size.
 - An empty size says only «Grösse Mobile fehlt.» (owner 2026-12-29): how the page shows a video is the frontend's CSS, the
   backend makes no statement about it. (Planned before: naming the stand-in and whether it is cropped.)
-- **Poster (D1, D4, D5).** `video-assign.js` takes the frame of every assigned file by itself at the preset second (§10) and
-  sends each to `video-frame`. «Poster ändern» opens the poster screen on demand: a time slider and the stage, one tab per size.
-  The stage shows the film as the website does: the size's shape as the box, `fit` of the type as `object-fit` (no `fit` = the
-  file has the shape; a stand-in of another shape there: `cover`; `contain` keeps its bars, §12). What the slider shows IS the
+- **Poster (D1, D4, D5a).** `video-assign.js` takes the frame of every assigned file by itself at the preset second (§10) and
+  sends each to `video-frame`. «Poster ändern» opens the poster screen on demand: a time slider and the stage, one tab per size that has a file.
+  The stage shows the file whole, in the file's own shape (D5a; the size's shape and `fit` play no part here). What the slider shows IS the
   poster — no button «take this frame»; closing the screen or changing the tab sends the frame. One second for the whole video
   (`posterAt`), so the slider is shared by the tabs. A second frame for the same upload replaces the first; a file already STORED
   gets its frame through `VideoTypeService::poster()`, one request each, each with the stamp of the answer before it.
@@ -648,7 +653,7 @@ them on a real phone and desktop, in Safari, Chrome and Firefox):**
 
 **As built (stage 5, 2026-12-29)** — where the code decides more than the text above, or differently:
 
-- **The fallback rule is `VideoSize::standIn($files)`**, pure (dimensions in, key out): the window of stage 6
+- **The fallback rule is `VideoSize::standIn($files)`**, pure (dimensions in, key out), asked by the delivery alone since D5a. Planned before: the window of stage 6
   asks it which file will stand in. «Same aspect» goes by the FILE's dimensions, since a `cover` or
   `contain` file may have any. Of several files of the nearest aspect: the smallest that covers the size,
   else the largest.

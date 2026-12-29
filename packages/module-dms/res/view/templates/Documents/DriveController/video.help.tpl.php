@@ -25,7 +25,7 @@
 </section>
 <section data-help-field="video_time">
 <h4>Poster ändern: Zeitpunkt</h4>
-<p>Das <strong>Poster</strong> ist das Bild, das vor dem Abspielen steht. Der Browser nimmt es selbst aus dem Film. <strong>Poster ändern</strong> zeigt den Film so, wie ihn die Website zeigt, mit einem Reiter je Grösse. Was der Regler zeigt, ist das Poster; der Zeitpunkt gilt für alle Grössen. <strong>Zurück</strong> führt zu den Grössen, <strong>Übernehmen</strong> speichert alles.</p>
+<p>Das <strong>Poster</strong> ist das Bild, das vor dem Abspielen steht. Der Browser nimmt es selbst aus dem Film. <strong>Poster ändern</strong> zeigt jede Datei ganz, mit einem Reiter je Grösse, die eine Datei hat. Was der Regler zeigt, ist das Poster; der Zeitpunkt gilt für alle Dateien, jede bekommt ihr eigenes Bild. <strong>Zurück</strong> führt zu den Grössen, <strong>Übernehmen</strong> speichert alles.</p>
 <p>Kann dein Browser den Film nicht zeigen, speichert «Übernehmen» das Video ohne Poster; in der Liste steht dann <strong>Poster fehlt</strong>.</p>
 </section>
 <p>An der Zeile eines Videos kann stehen: <strong>Grösse Mobile fehlt</strong> (für diese Grösse gibt es keine Datei), <strong>Poster fehlt</strong> (kein Standbild, bis das Video läuft), <strong>Kleiner als Videotyp</strong> (der Entwickler hat die Masse erhöht) oder <strong>Typ passt nicht zum Ordner</strong> (das Video wurde verschoben, oder der Entwickler hat die Typen des Ordners geändert). Das Video bleibt, wie es ist, bis jemand es ersetzt.</p>

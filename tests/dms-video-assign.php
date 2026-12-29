@@ -7,7 +7,7 @@
  *   (A) the gates: every action is fetched (`#[Fetch]` = the global CSRF gate), POST where it changes
  *       something, ADMIN in the backend config, input only through the Request;
  *   (B) the assignment, pure: the proposal, the person's choice, a fresh file (a free size first, else
- *       in place of a stored one), one file one size, the sentence of an empty size,
+ *       in place of a stored one), one file one size, the sentence of an empty size, which plays nothing,
  *       the reason of a file that fits nowhere, the leading file is required;
  *   (C) the way there: the staged upload's command, the folders the upload window stages for, the parsing
  *       of what the browser sends;
@@ -129,9 +129,9 @@ $a = VideoAssignment::of($state($cover, [$wide, $phone], ['desktop' => 'wide', '
 check('B. a choice that does not fit, a file that is gone, an unknown size: ignored', $a->assigned === []);
 $a = VideoAssignment::of($state($cover, [$wide], ['desktop' => 'wide']));
 $r = $rowsOf($a);
-check('B. an empty size says only that it is missing; the other file plays there', $r['mobile']['missing'] === 'Grösse Mobile fehlt.' && $r['mobile']['shown'] === 'wide', (string) $r['mobile']['missing']);
+check('B. an empty size says only that it is missing; no other file stands in', $r['mobile']['missing'] === 'Grösse Mobile fehlt.' && $r['mobile']['key'] === null && $r['mobile']['file'] === null, (string) $r['mobile']['missing']);
 $r = $rowsOf(VideoAssignment::of($state($cover, [$small], [])));
-check('B. … without any file the same sentence, nothing plays', $r['desktop']['missing'] === 'Grösse Desktop fehlt.' && $r['desktop']['shown'] === null);
+check('B. … without any file the same sentence', $r['desktop']['missing'] === 'Grösse Desktop fehlt.');
 $contain = VideoType::fromConfig('tafel', ['fit' => 'contain'] + $slider);
 $r = $rowsOf(VideoAssignment::of($state($contain, [$file($contain, 'wide', 1920, 1080)], ['desktop' => 'wide'])));
 check('B. … `contain` changes nothing about it', $r['mobile']['missing'] === 'Grösse Mobile fehlt.', (string) $r['mobile']['missing']);
@@ -356,7 +356,10 @@ echo "D. A new video\n";
 check('D. the window: title, type line, the file in its size, its dimensions', str_contains($html, 'Slider video: Video zuordnen') && str_contains($html, 'Videotyp: Slider video · 1920 × 800, 720 × 1280 · MP4') && $chosen($html, 'desktop') === $one && str_contains($html, '1920 × 1080 · '), substr(strip_tags($html), 0, 300));
 check('D. … the missing size as a sentence, nothing on how the page shows it', $chosen($html, 'mobile') === '' && str_contains($html, 'Grösse Mobile fehlt.') && !str_contains($html, 'Desktop-Datei'));
 check('D. … the name proposed, no select «Videotyp» for one type', str_contains($html, 'name="name" value="see-1920"') && !str_contains($html, 'id="dms-video-type"'));
-check('D. … a stage per size, large and small, only the own one marked; the uploads for the script', substr_count($html, 'data-video-stage=') === 4 && substr_count($html, 'data-own="1"') === 2 && str_contains($html, 'data-uploads="' . $one . '"'));
+check('D. … a stage, large and small, and a tab only for the size with a file; the uploads for the script', substr_count($html, 'data-video-stage="desktop"') === 2 && substr_count($html, 'data-video-stage=') === 2
+    && preg_match_all('/data-video-tab="([^"]*)"/', $html, $tabs) === 1 && $tabs[1] === ['desktop'] && substr_count($html, 'data-video-pane=') === 1 && str_contains($html, 'data-uploads="' . $one . '"'));
+check('D. … the stage has the shape of the file, not of the size', substr_count($html, '--video-w:1920;--video-h:1080') === 2 && !str_contains($html, '--video-h:800'));
+check('D. … nothing says how the website shows the film', !str_contains($html, 'Website'));
 preg_match('/<script type="application\/json" data-video-data>(.*?)<\/script>/s', $html, $m);
 $config = json_decode($m[1] ?? '', true);
 check('D. … addresses and limits come from the server', ($config['urls']['window'] ?? '') === '/backend/documents/drive/video?folder=3' && ($config['folder'] ?? 0) === 3 && array_key_exists('doc', $config) && $config['doc'] === null && $config['frameMax'] > 0);

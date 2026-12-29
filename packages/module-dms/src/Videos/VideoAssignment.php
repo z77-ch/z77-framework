@@ -64,14 +64,13 @@ final class VideoAssignment
      * One row per size, in the order of the config.
      *
      * @return list<array{size: VideoSize, key: ?string, file: ?array<string, mixed>, passes: bool, options: array<string, string>,
-     *               required: bool, missing: ?string, shown: ?string}> `options` = key => label of the files that
+     *               required: bool, missing: ?string}> `options` = key => label of the files that
      *         fit; `missing` = the sentence of an empty size, which says only that: how the page
-     *         shows such a video is the frontend's CSS, unknown here (owner 2026-12-29); `shown` = the key of the file that plays there
+     *         shows such a video is the frontend's CSS, unknown here (owner 2026-12-29)
      */
     public function rows(): array
     {
-        $filled = array_map(fn (string $key): array => ['w' => $this->files[$key]['w'], 'h' => $this->files[$key]['h']], $this->assigned);
-        $rows   = [];
+        $rows = [];
         foreach ($this->type->sizes as $name => $size) {
             $key     = $this->assigned[$name] ?? null;
             $options = [];
@@ -80,9 +79,8 @@ final class VideoAssignment
                     $options[(string) $id] = $file['name'] . ($file['stored'] ? ' (gespeichert)' : '');
                 }
             }
-            $standIn = $key === null ? $size->standIn($filled) : null;
-            $file    = $key !== null ? $this->files[$key] : null;
-            $rows[]  = [
+            $file   = $key !== null ? $this->files[$key] : null;
+            $rows[] = [
                 'size'     => $size,
                 'key'      => $key,
                 'file'     => $file,
@@ -92,7 +90,6 @@ final class VideoAssignment
                 // The stored original may be replaced, never removed.
                 'required' => $key !== null && $name === $this->leading,
                 'missing'  => $key === null ? "Grösse {$size->label()} fehlt." : null,
-                'shown'    => $key ?? ($standIn !== null ? $this->assigned[$standIn] : null),
             ];
         }
 

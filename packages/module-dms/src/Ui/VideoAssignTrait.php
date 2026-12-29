@@ -20,7 +20,6 @@ use Z77\Core\DI,
     Z77\Module\Dms\Services\VideoTypeService,
     Z77\Module\Dms\Videos\VideoAssignment,
     Z77\Module\Dms\Videos\VideoSet,
-    Z77\Module\Dms\Videos\VideoSize,
     Z77\Module\Dms\Videos\VideoType
 ;
 
@@ -34,7 +33,7 @@ use Z77\Core\DI,
  *
  * The server is the one that renders: every change in the window (a size, the type, new files)
  * asks {@see videoAction()} again with `part=1` and gets the parts that depend on it. The proposal, the
- * reasons, the file played for an empty size exist once, in {@see VideoAssignment} and the types.
+ * reasons exist once, in {@see VideoAssignment} and the types.
  *
  * Gates (Rule 7): everything goes through {@see VideoTypeService} and {@see ChunkedUploadService}, which
  * judge it again at «Übernehmen» — the uploads are the caller's own and begun for the folder, `write` on
@@ -347,8 +346,8 @@ trait VideoAssignTrait
         $set  = $doc !== null ? VideoSet::of($doc) : null;
         $rows = [];
         foreach ($assignment->rows() as $row) {
-            $shown  = $row['shown'] !== null ? $state['files'][$row['shown']] : null;
             $file   = $row['file'];
+            $stored = $file !== null && $file['stored'];
             $rows[] = [
                 'name'     => $row['size']->name,
                 'label'    => $row['size']->label(),
@@ -361,11 +360,13 @@ trait VideoAssignTrait
                 'facts'    => $file !== null ? "{$file['w']} × {$file['h']} · " . $this->humanSize($file['bytes']) : '',
                 'hints'    => $file['hints'] ?? [],
                 'missing'  => $row['missing'],
-                'shown'    => $row['shown'],
-                'duration' => $shown['duration'] ?? null,
+                // The stage takes the shape of the file, not of the size: the film is shown whole.
+                'fileW'    => $file['w'] ?? null,
+                'fileH'    => $file['h'] ?? null,
+                'duration' => $file['duration'] ?? null,
                 // A stored file plays from the gated preview; an upload from the person's own computer.
-                'url'      => $shown !== null && $shown['stored'] ? $this->videoFileUrl((int) $docId, $set?->files[substr($shown['key'], strlen(VideoTypeService::STORED))]['variant'] ?? null) : null,
-                'poster'   => $shown !== null && $shown['poster'] !== null ? $this->videoFileUrl((int) $docId, $shown['poster']) : null,
+                'url'      => $stored ? $this->videoFileUrl((int) $docId, $set?->files[substr($file['key'], strlen(VideoTypeService::STORED))]['variant'] ?? null) : null,
+                'poster'   => $file !== null && $file['poster'] !== null ? $this->videoFileUrl((int) $docId, $file['poster']) : null,
             ];
         }
 
@@ -383,7 +384,6 @@ trait VideoAssignTrait
             'typeLabel' => $type->label(),
             'typeLine'  => $this->videoTypeLine($type),
             'types'     => array_map(fn (VideoType $t): array => ['name' => $t->name, 'line' => $this->videoTypeLine($t)], $state['types']),
-            'contain'   => $type->fit === VideoSize::FIT_CONTAIN,
             'rows'      => $rows,
             'missing'   => array_values(array_filter(array_column($rows, 'missing'))),
             'misfits'   => $assignment->misfits(),

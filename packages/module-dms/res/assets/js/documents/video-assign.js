@@ -4,12 +4,12 @@
  * commands of a run into ONE window) and with the window itself (`load-script`, init `dms-video-assign`).
  *
  * The window: a select per size. Every change (a size, the type, a file dropped into the window) asks the
- * server again and replaces the parts that follow it — which file fits where, which film plays
- * for an empty size, the reasons are the server's answers, never a rule of this script (Rule 7).
+ * server again and replaces the parts that follow it — which file fits where and
+ * the reasons are the server's answers, never a rule of this script (Rule 7).
  *
  * The posters: the browser plays each file (a fresh one from the person's own computer, a stored one
  * from the gated preview) at one moment for the whole video: 5 s into a film over 15 s, else 1 s, or
- * where «Poster ändern» puts the slider. A fresh file's frame goes up at once, one request each, and
+ * where «Poster ändern» puts the slider. A stage has the shape of its file, a size without one has none. A fresh file's frame goes up at once, one request each, and
  * waits beside the file; a stored file's frame is taken before «Übernehmen» and sent after it. A film the
  * browser cannot play is saved without a poster.
  *
@@ -124,7 +124,6 @@
 
         function source(stage) {
             var key = stage.getAttribute('data-key');
-            if (!key) return '';
             if (stage.hasAttribute('data-url')) return stage.getAttribute('data-url');
             if (!urls[key]) {
                 var file = window.Z77ChunkUpload ? Z77ChunkUpload.file(key) : null;
@@ -213,7 +212,7 @@
                 if (gone) return;
                 var open = stages(false).filter(function (s) {
                     var key = s.getAttribute('data-key');
-                    return s.hasAttribute('data-own') && key && !isStored(key) && (!(key in sent) || sent[key] !== second);
+                    return !isStored(key) && (!(key in sent) || sent[key] !== second);
                 })[0];
                 if (!open) return;
                 var key = open.getAttribute('data-key');
@@ -234,8 +233,7 @@
         function storedFrames() {
             var frames = [];
             return stages(false).filter(function (s) {
-                var key = s.getAttribute('data-key');
-                return s.hasAttribute('data-own') && isStored(key) && (moved || !s.hasAttribute('data-poster'));
+                return isStored(s.getAttribute('data-key')) && (moved || !s.hasAttribute('data-poster'));
             }).reduce(function (before, stage) {
                 return before.then(function () { return frameOf(stage); }).then(function (frame) {
                     if (frame) frames.push({ size: stage.getAttribute('data-video-stage'), blob: frame.blob });
