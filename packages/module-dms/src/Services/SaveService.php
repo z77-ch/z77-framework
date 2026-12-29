@@ -216,6 +216,8 @@ final class SaveService
                 $this->em->persist($doc);
                 $this->em->flush();
             }
+        } else {
+            $this->addPoster($doc, $kind, $req, $profile, $showOriginal);
         }
 
         ActivityLog::document($req->source === 'generated' ? ActivityEvent::DOCUMENT_GENERATED : ActivityEvent::DOCUMENT_UPLOADED, (int) $id, $req->folderId);
@@ -327,24 +329,8 @@ final class SaveService
                 $this->em->persist($doc);
                 $this->em->flush();
             }
-        } elseif ($req->posterBytes !== null && $kind->acceptsPoster()) {
-            // Video poster (P4): the ONE client image is the pixel source — run it through
-            // the SAME `s/m/l/xl` pipeline as an image, and take the document's dimensions
-            // from it. The variant blobs land under this video's id (`<id>/s.jpg` next to
-            // `orig.mp4`); delivery + thumbnail then work exactly like an image. In an
-            // image-type folder a poster is not computed as the type: the `admin` ladder.
-            $variants = $this->generateVariants($id, 'jpg', $req->posterBytes, $this->legacySpecs($profile, $showOriginal));
-            $size     = @getimagesizefromstring($req->posterBytes);
-            if ($size !== false) {
-                $doc->setWidth($size[0] ?? null);
-                $doc->setHeight($size[1] ?? null);
-            }
-            if ($variants !== [] || $size !== false) {
-                $doc->setVariants($variants);
-                $doc->setUpdatedAt(gmdate('c'));
-                $this->em->persist($doc);
-                $this->em->flush();
-            }
+        } else {
+            $this->addPoster($doc, $kind, $req, $profile, $showOriginal);
         }
 
         ActivityLog::document(ActivityEvent::DOCUMENT_UPLOADED, $id, $req->folderId);
@@ -405,9 +391,6 @@ final class SaveService
         $this->blob->delete($id);
         $this->blob->putFile($id, BlobStorage::ORIGINAL, $ext, $file->tmpPath, $isHttpUpload);
 
-        // TODO poster on overwrite (P4): a re-uploaded video drops its old poster variants and
-        // gets none back here. Applying `$req->posterBytes` on the overwrite path is optional
-        // for the first cut — wire it the same way as `saveFromUpload` when needed.
         $variants = [];
         if ($kind->hasImageVariants()) {
             $orientation = $this->orientationOf($id, $ext, $req->mimeType);
@@ -423,6 +406,9 @@ final class SaveService
                 $variants = $this->variantsFromStoredOriginal($id, $ext, $this->legacySpecs($profile, $showOriginal), $orientation);
                 $this->dropImageRecordIn($doc, $profile);
             }
+        } else {
+            // The old poster went with the blobs: it showed the old video.
+            [$variants, $w, $h] = $this->posterVariants($id, $kind, $req, $profile, $showOriginal);
         }
 
         $doc->setMimeType($req->mimeType);
@@ -439,6 +425,50 @@ final class SaveService
         ActivityLog::document(ActivityEvent::DOCUMENT_OVERWRITTEN, $id, $doc->getFolderId());
 
         return $doc;
+    }
+
+    /**
+     * The poster of a video (P4), the same on every byte path (DMS-POSTER-GEN-001): the ONE
+     * supplied image is the pixel source — it runs through the SAME `s/m/l/xl` pipeline as an
+     * image, and the document's dimensions are the poster's. The variant blobs land under the
+     * video's id (`<id>/s.jpg` next to `orig.mp4`); delivery + thumbnail then work exactly like
+     * an image. In an image-type folder a poster is not computed as the type: the `admin` ladder.
+     *
+     * Nothing (`[[], null, null]`) without a poster, for a kind that takes none, and for bytes
+     * that are no picture — a bad poster never fails the video.
+     *
+     * @return array{0: array<string, array{w:int,h:int,bytes:int}>, 1: ?int, 2: ?int} variants, width, height
+     */
+    private function posterVariants(int $id, DocumentKind $kind, SaveRequest $req, ?ImageProfile $profile, bool $showOriginal): array
+    {
+        if ($req->posterBytes === null || !$kind->acceptsPoster()) {
+            return [[], null, null];
+        }
+        $size = @getimagesizefromstring($req->posterBytes);
+        if ($size === false) {
+            return [[], null, null];
+        }
+
+        return [
+            $this->generateVariants($id, 'jpg', $req->posterBytes, $this->legacySpecs($profile, $showOriginal)),
+            $size[0],
+            $size[1],
+        ];
+    }
+
+    /** {@see posterVariants()} for a NEW document, whose record is already flushed (its id is the blob key). */
+    private function addPoster(Document $doc, DocumentKind $kind, SaveRequest $req, ?ImageProfile $profile, bool $showOriginal): void
+    {
+        [$variants, $w, $h] = $this->posterVariants((int) $doc->getId(), $kind, $req, $profile, $showOriginal);
+        if ($w === null) {
+            return;
+        }
+        $doc->setWidth($w);
+        $doc->setHeight($h);
+        $doc->setVariants($variants);
+        $doc->setUpdatedAt(gmdate('c'));
+        $this->em->persist($doc);
+        $this->em->flush();
     }
 
     /**
@@ -532,6 +562,10 @@ final class SaveService
                 $variants = $this->generateVariants($id, $ext, $bytes, $this->legacySpecs($profile, $showOriginal), $orientation);
                 $this->dropImageRecordIn($doc, $profile);
             }
+        } else {
+            [$variants, $w, $h] = $this->posterVariants($id, $kind, $req, $profile, $showOriginal);
+            $doc->setWidth($w);
+            $doc->setHeight($h);
         }
 
         $doc->setMimeType($req->mimeType);
@@ -567,6 +601,7 @@ final class SaveService
             meta: $req->meta,
             ownerId: $req->ownerId,
             active: $req->active,
+            posterBytes: $req->posterBytes,
             imageChoice: $req->imageChoice,
             adjustEach: $req->adjustEach,
         ));

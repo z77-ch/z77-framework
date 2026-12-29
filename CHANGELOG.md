@@ -383,6 +383,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **module-dms — the poster of a video is computed on every way in.** A generated video (`saveGenerated()` with `posterBytes`) now gets
+  its poster sizes, and overwriting a video replaces the poster with the new video's; before, the generated one had none and the
+  overwritten one lost it. Overwritten without a poster, no old one stays. Videos stored without a poster get one by uploading them
+  again with «überschreiben» (DMS-POSTER-GEN-001). No migration.
 - **kernel, module-debtor (QR-bill payment part):** every text stood 1 mm right of the SIX grid (the writer's cell padding); the payment part now draws inside the new `PdfDocument::withCellPadding(0, fn)` — receipt at 5 mm, «Annahmestelle» ending at 57, payment part at 67, information section at 118 and 87 mm wide; other PDFs unchanged (PDF-CMARGIN-001). A project with its own copy of `pdf/qrBill` must wrap it the same way: `$pdf->withCellPadding(0, static fn() => $pdf->withCoreFont(…))`.
 - **kernel (FileFinder):** a template-only override (`res/` without `src/`) is no longer dropped silently after a deploy — a source path counts when its `src/` or its `res/` exists (BOOT-FILEFINDER-SRC-001, reported by a consuming project).
 - **backend, menus «Drucken ▾» / «Senden ▾»:** the menu is as wide as its longest entry; «Auftragsbestätigung …» broke before its «…». Every menu item has 1rem more room at its end.
