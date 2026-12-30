@@ -550,6 +550,7 @@ packages/module-backend/res/view/templates/
 ├── html-guest-skeleton.tpl.php      chrome-less GUEST skeleton (login/setup) → <body class="be-guest">, only $main
 ├── html-bare-skeleton.tpl.php       no chrome, for an iframe (the page editor's slot) → <body class="be-bare">
 ├── html-report-skeleton.tpl.php     the public statistics report — no backend CSS at all (stats.md)
+├── partials/popupDialog.tpl.php     the popup's <dialog>: the shell's popup, the bare page's closed pattern
 ├── partials/shell/topbar.tpl.php    top bar: area switcher, installation name, env · help trigger · avatar + service panel
 ├── partials/shell/crumb.tpl.php     default crumb line
 ├── partials/shell/noindex-banner.tpl.php · system-banner.tpl.php   the Störer bands

@@ -87,6 +87,13 @@
  *      the form stay in the form; a dialog closed while its «Übernehmen» runs: the late answer closes neither the form
  *      nor another dialog; the picker closed before its dialog arrives: nothing opens, the form is not touched; a picker on a page and the Drive's own dialogs keep the one shared dialog. The answers have the
  *      commands of the PHP actions, whose own behaviour the dms harnesses prove; needs `php` in the path.
+ *  19  the website's page editor (popup stack stage 3, POPUP-STACK-001, CE-SLOT-ESC-001): the real `content-edit.js` opens the
+ *      real `html-bare-skeleton` with the real `slot.js` in its iframe, a media field in the slot form. «Bild
+ *      anpassen» / «Video zuordnen» stand in front inside the frame, the form keeps its element and its typed
+ *      text, the choice lands in the field; a further one from the same form; the picker closed before its
+ *      dialog arrives; Esc takes off one layer per press and closes the editor only when nothing stands above it
+ *      (also with a popover open or a key a control has used); with no window the answer replaces the page body, as before.
+ *      The slot form is a stand-in; that the real page brings pattern and stylesheet: tests/content-media-editor.php (D).
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
  * content is a static answer. What it cannot prove: the server side — tests/dms-media-picker.php.
@@ -399,13 +406,22 @@ const pending = new Map();
 function send(method, params = {}) {
     return new Promise((resolve) => { const i = ++seq; pending.set(i, resolve); ws.send(JSON.stringify({ id: i, method, params })); });
 }
-async function ev(expr) {
+/* Section 19 works inside the page editor's iframe: then every expression and click means the frame. */
+const FRAME = `document.querySelector('.z77-ce-iframe')`;
+let inFrame = false;
+async function ev(expr, top = !inFrame) {
+    if (!top) expr = `(${FRAME} ? ${FRAME}.contentWindow.eval(${JSON.stringify(expr)}) : null)`;
     const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
     return r.exceptionDetails ? 'EXC ' + JSON.stringify(r.exceptionDetails.exception && r.exceptionDetails.exception.description) : r.result.value;
 }
 async function click(sel) {
     const p = await ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; var r=e.getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2];})()`);
     if (!p) return false;
+    if (inFrame) {
+        const at = await ev(`(function(){var r=${FRAME}.getBoundingClientRect(); return [r.left, r.top];})()`, true);
+        p[0] += at[0];
+        p[1] += at[1];
+    }
     for (const type of ['mousePressed', 'mouseReleased']) {
         await send('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: 'left', clickCount: 1 });
     }
@@ -1298,9 +1314,8 @@ try {
     const isLayers = async (want, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await layers() === want) return true; await sleep(50); } return false; };
     const steady = async (want) => { await sleep(300); return await layers() === want; };
     const choose = async (inside, names) => {
-        const doc = await send('DOM.getDocument', { depth: 0 });
-        const input = await send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: inside + ' input[type=file]' });
-        await send('DOM.setFileInputFiles', { nodeId: input.nodeId, files: names.map(picPath) });
+        const input = await send('Runtime.evaluate', { expression: `(${inFrame ? FRAME + '.contentDocument' : 'document'}).querySelector(${JSON.stringify(inside + ' input[type=file]')})` });
+        await send('DOM.setFileInputFiles', { objectId: input.result.objectId, files: names.map(picPath) });
     };
     const pickOpen = async (id, each = true) => {
         await click('#' + id + ' [data-media-field-pick]');
@@ -1606,6 +1621,127 @@ try {
     dms.wait = {};
     await esc();
     check('… which follows when that form is closed', await isLayers('1/0/1/0'), await layers());
+
+    console.log('19 the website\'s page editor: the same in its iframe (popup stack stage 3)');
+    dms.wait = {};
+    const SLOT_URL = '/backend/content/content/slot';
+    FILES['/content-edit.js'] = ['application/javascript', readFileSync(join(ROOT, 'packages/module-frontend/res/assets/js/content-edit.js'))];
+    FILES['/slot.js'] = ['application/javascript', readFileSync(join(ROOT, 'packages/module-backend/res/assets/js/content/slot.js'))];
+    FILES['/editor.css'] = ['text/css', readFileSync(join(ROOT, 'packages/module-backend/res/assets/css/content/editor.css'))];
+    const slotPage = (main) => ['text/html; charset=utf-8', dmsTpl({ tpl: 'bare', main,
+        head: '<meta charset="utf-8"><meta name="csrf-token" content="x">' + ['base', 'editor', 'dms'].map((n) => '<link rel="stylesheet" href="/' + n + '.css">').join(''),
+        jsFooter: ['core', 'upload', 'slot'].map((n) => '<script src="/' + n + '.js" defer></script>').join('') + '<script src="/assets/dms/js/documents/media-field.js" defer></script>' })];
+    const SLOT_FORM = '<form class="ce-slot" id="slotform" data-fetch-post="' + SLOT_URL + '"><div class="be-modal__header"><h2 class="be-modal__title">Bearbeiten: Kopf</h2></div>'
+        + '<div class="be-modal__body"><input id="slottext" name="text" value="Muster"><input id="slotuses" name="uses">' + dmsTpl({ tpl: 'field', id: 'tile', slot: 21 }) + dmsTpl({ tpl: 'field', id: 'tile2', slot: 21 })
+        + '<button type="button" id="slotpop" popovertarget="slotpopover">Auswahl</button><div id="slotpopover" popover>offen</div></div></form>';
+    FILES[SLOT_URL] = slotPage(SLOT_FORM);
+    FILES['/site.html'] = ['text/html; charset=utf-8', '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"></head><body><div id="slotarea" style="height:300px" data-content-edit="' + SLOT_URL + '?slug=home&language=de&variant=&slot=kopf" data-content-edit-label="Kopf">Kopf</div><script src="/content-edit.js"></script></body></html>'];
+    const EDITOR = `document.querySelectorAll('.z77-ce-modal').length`;
+    const editorIs = async (n) => { await sleep(200); return await ev(EDITOR, true) === n; };
+    const SLOT_KEPT = `(function(){var f=document.getElementById('slotform'), t=document.getElementById('slottext'); return !!f && f===window.__form && t.value.length===7 && t.value.indexOf('x')>=0;})()`;
+    const editorOpen = async () => {
+        inFrame = false;
+        Object.assign(dms, { stored: 0, applyNext: [], windowFails: false, wait: {}, log: [] });
+        await send('Page.navigate', { url: BASE + '/site.html' });
+        await until(`document.readyState === 'complete' && !!document.querySelector('.z77-ce-btn')`);
+        await click('.z77-ce-btn');
+        inFrame = true;
+        await until(`!!(document.readyState === 'complete' && window._Z77 && _Z77.upload && _Z77.dmsMediaField && document.getElementById('slotform'))`);
+        await ev(`window.__asked = []; window.__answer = true; window.confirm = function (m) { window.__asked.push(m); return window.__answer; }; window.__form = document.getElementById('slotform'); true`);
+        await click('#slottext');
+        await send('Input.insertText', { text: 'x' });
+    };
+    const state = async () => [await layers(), await ev(EDITOR, true), await ev(SLOT_KEPT)];
+
+    await editorOpen();
+    check('the editor stands in its frame, a text is changed', await ev(SLOT_KEPT) && await editorIs(1) && await ev(ROOTS) === 1, [await state(), await ev(ROOTS)]);
+    check('… its popup is the page itself, and so is the body a command names', await ev(`document.querySelector('[data-z77-popup]').tagName === 'MAIN' && _Z77.core.popup.root().tagName === 'MAIN' && _Z77.core.popup.find('[data-z77-popup-body]').contains(document.getElementById('slotform'))`));
+    await pickOpen('tile');
+    await choose('#dms-pick-tile', ['eins.jpg']);
+    check('a picture uploaded in the picker: «Bild anpassen» in front, picker and slot form behind it', await isLayers('1/1/1/0') && await until(READY) && await ev(HIT_IN('[data-dms-adjust]')) && await ev(SLOT_KEPT), await state());
+    check('… inside the frame, whole', await ev(`(function(){var d=document.querySelector('dialog[open]'); if(!d) return false; var r=d.getBoundingClientRect(); return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&r.width>300;})()`),
+        await ev(`(function(){var d=document.querySelector('dialog[open]'); if(!d) return null; var r=d.getBoundingClientRect(); return [r.left,r.top,r.right,r.bottom,innerWidth,innerHeight];})()`));
+    check('… with the look and the corner controls of the backend\'s dialog, without a copied id', await ev(`(function(){var d=document.querySelector('dialog[open]'); return !!d && d.className==='be-modal' && d.id==='' && !d.hasAttribute('data-z77-popup-pattern') && !!d.querySelector('.be-modal__close[data-popup-close]') && !!d.querySelector('[data-popup-fullscreen]');})()`));
+    await click('[data-adjust-apply]');
+    check('«Übernehmen»: dialog and picker go, the picture is in the field, the changed text is still there', await isLayers('0/0/0/0') && await until(`${VALUE('tile')} === '${dms.id}'`, 1500) && await ev(SLOT_KEPT) && await editorIs(1), [await state(), await ev(VALUE('tile'))]);
+    check('… the dialog is gone from the document, nothing stays inert', await until(`${ROOTS} === 1 && document.querySelectorAll('[inert]').length === 0`, 1000), await ev(ROOTS));
+    await pickOpen('tile2');
+    await choose('#dms-pick-tile2', ['zwei.jpg', 'drei.jpg']);
+    await isLayers('1/1/1/0');
+    await until(`String(${ADJUST_TITLE}).indexOf('1 von 2') > 0 && ${READY}`);
+    await click('[data-adjust-apply]');
+    check('two pictures for a second field: the next one in the same dialog', await until(`String(${ADJUST_TITLE}).indexOf('2 von 2') > 0 && ${READY}`) && await layers() === '1/1/1/0' && await ev(SLOT_KEPT), await state());
+    await click('dialog[open] .be-modal__close');
+    check('… × closes it only, the picker stays', await isLayers('0/1/0/0') && await editorIs(1) && await ev(SLOT_KEPT), await state());
+    await ev(`(function(){ var w = document.querySelector('[data-z77-window]').getAttribute('data-z77-window'), r = 'dms-pick-tile2-list'; _Z77.core.fetch.handleEnvelope({ status: 'success', commands: [
+        { action: 'dms-pick-fresh', region: r, id: 77, adjust: true }, { action: 'dms-adjust', id: 77, url: '/backend/documents/drive/adjust?region=' + r }] }, '/x', { window: w }); })()`);
+    check('«Aus dem Drive» → «Übernehmen» (the answer of that action): the dialog in front', await isLayers('1/1/1/0') && await until(READY) && await ev(SLOT_KEPT), await state());
+    await click('[data-adjust-apply]');
+    check('… applied: that picture is in the field, the first field keeps its own', await until(`!!document.querySelector('#tile2') && ${VALUE('tile2')} === '77'`, 1500) && await isLayers('0/0/0/0') && await ev(`!!${VALUE('tile')}`) && await ev(SLOT_KEPT), await state());
+
+    await editorOpen();
+    await pickOpen('tile');
+    await choose('#dms-pick-tile', ['film.mp4']);
+    check('a film: «Video zuordnen» in front, its own upload zone bound', await isLayers('1/1/0/1') && await until(`!!document.querySelector('[data-video-zone] form.is-scripted')`, 1500) && await ev(HIT_IN('[data-dms-video]')) && await ev(SLOT_KEPT), await state());
+    dms.applyNext = ['conflict'];
+    await click('[data-video-apply]');
+    check('… the name is taken: «Video ersetzen» stands over it', await isLayers('1/2/0/1') && await until(HIT_IN('[data-video-overwrite]'), 1000), await state());
+    await click('[data-video-overwrite]');
+    check('«Überschreiben»: the video is in the field, the changed text is still there', await until(`!!document.querySelector('#tile') && Number(${VALUE('tile')}) > 100`) && await isLayers('0/0/0/0') && await steady('0/0/0/0') && await ev(SLOT_KEPT) && await editorIs(1), await state());
+
+    await editorOpen();
+    await pickOpen('tile');
+    await esc();
+    check('Esc with the picker open closes only the picker, the editor stays', await isLayers('0/0/0/0', 1000) && await editorIs(1) && await ev(SLOT_KEPT), await state());
+    await esc();
+    check('… the next Esc, with nothing above the form, closes the editor', await editorIs(0));
+
+    await editorOpen();
+    await pickOpen('tile');
+    await choose('#dms-pick-tile', ['eins.jpg']);
+    await isLayers('1/1/1/0');
+    await until(READY);
+    const framePeel = [];
+    for (let i = 0; i < 3; i++) { await esc(); await sleep(250); framePeel.push(await ev(EDITOR, true) ? (await layers()) : 'closed'); }
+    check('Esc with «Bild anpassen» open: one layer per press — the dialog, the picker, the editor', framePeel.join(' ') === '0/1/0/0 0/0/0/0 closed', framePeel);
+
+    await editorOpen();
+    await ev(`_Z77.core.windows.open('/stackwin.html').then(function () { return _Z77.core.fetch.get('/stackadjust.html'); }).then(function () { return true; })`);
+    await until(`!!document.getElementById('crop')`);
+    await click('#crop');
+    await send('Input.insertText', { text: '2' });
+    await ev(`window.__answer = false`);
+    await esc();
+    await sleep(200);
+    check('typed in the dialog in front: Esc asks once, «Abbrechen» keeps every layer and the editor', await ev(ASKED) === 1 && await ev(DIALOGS) === 1 && await ev(WINDOWS) === 1 && await editorIs(1), [await ev(ASKED), await state()]);
+    await ev(`window.__answer = true`);
+    await esc();
+    check('… «OK» closes it only, the focus is back in the window', await until(`${DIALOGS} === 0`, 1000) && await ev(WINDOWS) === 1 && await until(IN_WINDOW, 500) && await editorIs(1), [await state(), await ev(`document.activeElement && document.activeElement.tagName`)]);
+
+    await editorOpen();
+    await click('#slotpop');
+    await until(`!!document.querySelector(':popover-open')`);
+    await esc();
+    check('Esc that closes an open popover keeps the editor', await until(`!document.querySelector(':popover-open')`, 1000) && await editorIs(1));
+    await ev(`document.getElementById('slotuses').addEventListener('keydown', function (e) { if (e.key === 'Escape') e.preventDefault(); }); true`);
+    await click('#slotuses');
+    await esc();
+    check('… so does one that a control in the form has used', await editorIs(1));
+
+    await editorOpen();
+    await pickOpen('tile');
+    dms.wait = { adjust: 900 };
+    await choose('#dms-pick-tile', ['eins.jpg']);
+    for (let i = 0; i < 60 && !dms.log.includes('adjust'); i++) await sleep(50);
+    await esc();
+    await sleep(1300);
+    check('the picker closed before «Bild anpassen» arrives: nothing opens, the form stays', dms.log.includes('adjust') && await layers() === '0/0/0/0' && await ev(SLOT_KEPT) && await editorIs(1), await state());
+    dms.wait = {};
+
+    await editorOpen();
+    await ev(`_Z77.core.popup.show('<form class="ce-slot" id="again"><input id="againfield" name="text"></form>', '/x')`);
+    check('unchanged: with no window over the form an answer (a failed save) replaces the page body in place', await ev(DIALOGS) === 0 && await ev(ROOTS) === 1 && await ev(`!document.getElementById('slotform') && document.querySelector('main').contains(document.getElementById('againfield'))`), await state());
+    inFrame = false;
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));

@@ -640,6 +640,9 @@ class ContentController extends BackendAbstractController
         if ($extensions->documents() !== null) {
             // The media field of `document` fields (module-dms, media-picker P2b).
             $this->layoutManager->addJs(self::MEDIA_FIELD_JS, self::MEDIA_FIELD_NS);
+            // «Bild anpassen» / «Video zuordnen», which its picker opens: their look is in the DMS
+            // sheet, and a fetched dialog cannot bring its own stylesheet.
+            $this->layoutManager->addCss('dms', self::MEDIA_FIELD_NS);
         }
 
         return $response;
