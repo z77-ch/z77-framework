@@ -28,7 +28,11 @@
  *       (its pictures that now share one address); a legacy target keeps the rule per extension;
  *       the static copy at the old address goes;
  *   (H) a stale image-type document (its profile lost `format`, not rebuilt yet) never lets the
- *       original into the srcset (5b), a legacy picture without large sizes still does.
+ *       original into the srcset (5b), a legacy picture without large sizes still does;
+ *   (I) the Drive recomputes waiting pictures by itself or not (`dmsConfig['recomputeWaitingImages']`,
+ *       DMS-RECOMPUTE-BAR-001): on by default and for a project file without the key. Off: no bar
+ *       with «Neu rechnen», no loop after a folder move or a profile change, the marks stay; a move
+ *       of documents recomputes either way. The bar carries the fragment's own classes.
  *
  * A temp installation (file persistence, no database, no HTTP server); the person is a fake
  * AuthService that the test switches.
@@ -191,7 +195,7 @@ file_put_contents($site . '/project-override/src/App/Config/imageProfilesConfig.
     'kachel' => ['format' => 'webp'] + $kachelSizes,
     'band'   => ['format' => 'jpg', 'b400' => ['w' => 400]],
     'alt'    => ['w400' => ['w' => 400]],
-], 'studio' => ['default' => ['format' => 'webp'] + $kachelSizes]], true) . ";\n");
+], 'studio' => ['default' => ['format' => 'webp'] + $kachelSizes, 'klein' => ['w200' => ['w' => 200]]]], true) . ";\n");
 /** The folders that list a type. */
 $setLists = static function (array $front) use ($site): void {
     file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => $front], true) . ";\n");
@@ -520,6 +524,129 @@ $noOrig = $srcset->candidates($staleDoc);
 $origUrl = $fresh->publicUrl($staleDoc);
 check('H. the stale image-type document never takes the original', $noOrig !== null && !in_array(900, $widths($noOrig), true)
     && !in_array($origUrl, array_column($noOrig, 'url'), true), json_encode($noOrig));
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "I. The Drive recomputes waiting pictures, or not (DMS-RECOMPUTE-BAR-001)\n";
+final class ImageAdjustFakeRequest
+{
+    public static array $get  = [];
+    public static ?array $json = null; // null = GET
+
+    public function getModule(): string { return 'backend'; }
+    public function getGroup(): string { return 'documents'; }
+    public function getLanguage(): string { return 'de'; }
+    public function getGetParameter(string $name): mixed { return self::$get[$name] ?? null; }
+    public function getJsonBody(): array { return self::$json ?? []; }
+    public function isPost(): bool { return self::$json !== null; }
+    public function isStateless(): bool { return true; }
+}
+final class ImageAdjustFakeSession
+{
+    public function get(string $key, mixed $default = null): mixed { return $default; }
+    public function set(string $key, mixed $value): void {}
+    public function remove(string $key): void {}
+}
+final class ImageAdjustFakeCsrf
+{
+    public function generateEntityToken(string $entity, int|string $id): string { return "token-{$entity}-{$id}"; }
+    public function validateEntityToken(string $token, string $entity, int|string $id): bool { return $token === "token-{$entity}-{$id}"; }
+    public function getToken(): string { return 'token'; }
+}
+/** The backend's Drive controller; only the flash messages are replaced. */
+final class ImageAdjustDrive extends \Z77\Module\Backend\Ui\Controllers\Documents\DriveController
+{
+    public function __construct()
+    {
+        $this->messageService = new class extends \Z77\Core\Services\MessageService {
+            public function __construct() {}
+            public function pushFlash(string $type, string $text): void {}
+        };
+    }
+
+    public function call(string $method, mixed ...$args): mixed
+    {
+        return (new ReflectionMethod(parent::class, $method))->invoke($this, ...$args);
+    }
+}
+$dmsConfigFile = $site . '/project-override/src/App/Config/dmsConfig.inc.php';
+$packageConfig = $repo . '/packages/module-dms/src/App/Config/dmsConfig.inc.php';
+/** A fresh request on the Drive; $change = the project's own dmsConfig (PHP on $c), null = none. */
+$driveWith = static function (?string $change) use ($site, $wire, $dmsConfigFile, $packageConfig): ImageAdjustDrive {
+    if ($change === null) {
+        @unlink($dmsConfigFile);
+    } else {
+        file_put_contents($dmsConfigFile, "<?php\n\$c = require " . var_export($packageConfig, true) . ";\n{$change}\nreturn \$c;\n");
+    }
+    removeTree($site . '/var/cache');
+    $wire()->set('Request', fn () => new ImageAdjustFakeRequest(), true)
+        ->set('SessionManager', fn () => new ImageAdjustFakeSession(), true)
+        ->set('CsrfService', fn () => new ImageAdjustFakeCsrf(), true)
+        ->set('Translator', fn () => new \Z77\Core\Services\Translator(), true);
+    DI::getCacheManager()->setCacheDir($site . '/var/cache');
+    ImageAdjustFakeRequest::$get  = [];
+    ImageAdjustFakeRequest::$json = null;
+
+    return new ImageAdjustDrive();
+};
+$off = "\$c['recomputeWaitingImages'] = false;";
+/** The list pane of folder 3 as the Drive renders it. */
+$listPane = static function (?string $change) use ($driveWith): array {
+    $vm = $driveWith($change)->call('buildViewModel', 3, null);
+
+    return ['vm' => $vm, 'html' => (new \Z77\Core\Services\TemplateRenderer('Z77\\Module\\Dms'))->partial('Documents/DriveController/_list', $vm)];
+};
+/** A POST to the Drive: the answer's status and the ids of its recompute loop, null without one. */
+$post = static function (?string $change, string $action, array $get, array $json) use ($driveWith): array {
+    $drive = $driveWith($change);
+    ImageAdjustFakeRequest::$get  = $get;
+    ImageAdjustFakeRequest::$json = $json;
+    $answer = $drive->call($action);
+    $read   = static fn (string $p): mixed => (new ReflectionProperty($answer, $p))->getValue($answer);
+    $loop   = array_values(array_filter($read('commands'), static fn (array $c): bool => ($c['action'] ?? '') === 'dms-recompute'));
+
+    return ['status' => (string) $read('status'), 'ids' => $loop[0]['ids'] ?? null];
+};
+$folderRow = static fn (int $id): array => array_column(json_decode((string) file_get_contents($site . '/data/documents/folders.json'), true), null, 'id')[$id] ?? [];
+
+$hasBar  = static fn (array $pane): bool => str_contains($pane['html'], 'dms-filelist__waiting') && str_contains($pane['html'], 'data-dms-recompute=');
+$hasMark = static fn (array $pane): bool => str_contains($pane['html'], 'Typ passt nicht zum Ordner');
+check('I. the package dmsConfig ships it on', ((require $packageConfig)['recomputeWaitingImages'] ?? null) === true);
+$pane = $listPane(null);
+check('I. on: the bar with its button, for the waiting picture', $hasBar($pane) && in_array($sid2, $pane['vm']['recompute']['ids'] ?? [], true), json_encode($pane['vm']['recompute']));
+check('I. … in the classes of the fragment, none of the backend', str_contains($pane['html'], 'class="dms-btn dms-btn--ghost" data-dms-recompute=') && !preg_match('/class="[^"]*\bbe-/', $pane['html']));
+check('I. … the row carries its mark', $hasMark($pane));
+check('I. a project file without the key: on', $hasBar($listPane("unset(\$c['recomputeWaitingImages']);")));
+check('I. a value that is no boolean `true`: off', !$hasBar($listPane("\$c['recomputeWaitingImages'] = 'true';")));
+$pane = $listPane($off);
+check('I. off: neither bar nor button', $pane['vm']['recompute'] === null && !$hasBar($pane) && !str_contains($pane['html'], 'Neu rechnen'));
+check('I. … the mark at the row stays, the picture still waits', $hasMark($pane) && in_array($sid2, DocumentService::create()->waitingForImagesIn(3), true));
+
+// Folder 7 «mappe» lies in the partition 9, whose `default` is an image type: «berg» (b1) still has its
+// legacy variants, «berg-2» (b2) was recomputed to the type. So b2 waits where the folder is legacy, b1
+// where it is not. The commands are only read here, nothing runs the loop: both keep their variants.
+[$b1, $b2] = [(int) $berg1->getId(), (int) $berg2->getId()];
+$variants  = static fn (): array => [$stored($b1)['variants'], $stored($b2)['variants']];
+$before    = $variants();
+$profile   = static fn (?string $change, string $name): array => $post($change, 'folderEditAction', ['id' => 7], ['entity_csrf' => 'token-folder-7', 'name' => 'mappe', 'profile' => $name]);
+$moveTo    = static fn (?string $change, int $target): array => $post($change, 'folderMoveAction', [], ['entity_csrf' => 'token-folder-7', 'id' => 7, 'folder_id' => $target]);
+
+$re = $profile(null, 'klein');
+check('I. on: another profile on the folder starts the loop for the picture that waits', $re['ids'] === [$b2] && ($folderRow(7)['profile'] ?? null) === 'klein', json_encode($re));
+$re = $profile($off, '');
+check('I. off: the profile is changed, no loop', $re['status'] === 'success' && $re['ids'] === null && ($folderRow(7)['profile'] ?? null) === null, json_encode($re));
+check('I. … although a picture waits, with its mark', DocumentService::create()->waitingForImagesIn(7) === [$b1] && isset(DocumentService::create()->imageMarks(DocumentService::create()->get($b1))[ImageMarks::TYPE_CHANGED]));
+$re = $moveTo(null, 6);
+check('I. on: a folder move starts the loop', $re['ids'] === [$b2] && ($folderRow(7)['parent_id'] ?? null) === 6, json_encode($re));
+$re = $moveTo($off, 9);
+check('I. off: the folder is moved, no loop', $re['status'] === 'success' && $re['ids'] === null && ($folderRow(7)['parent_id'] ?? null) === 9, json_encode($re));
+check('I. … although a picture waits', DocumentService::create()->waitingForImagesIn(7) === [$b1]);
+check('I. … and no variant of the folder changed', $variants() == $before);
+
+[$h1, $h2] = [(int) $hausJpg->getId(), (int) $hausPng->getId()];
+$re = $post($off, 'bulkMoveAction', [], ['ids' => "{$h1},{$h2}", 'folder_id' => 3]);
+check('I. off: a move of several documents still starts its loop', $re['ids'] === [$h1, $h2], json_encode($re));
+$re = $post($off, 'bulkMoveAction', [], ['ids' => (string) $h1, 'folder_id' => 4]);
+check('I. off: a move of one document still recomputes in the request', $re['status'] === 'success' && $re['ids'] === null && isset($stored($h1)['variants']['b400']), json_encode($re));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

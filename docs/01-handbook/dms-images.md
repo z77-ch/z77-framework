@@ -401,6 +401,30 @@ php vendor/z77/module-dms/bin/dms-rebuild-variants.php --id=42    one document o
   with the line to write into `folderTypesConfig.inc.php`. Settle those before `--apply`: without the
   line their pictures are recomputed without the type's sizes.
 
+### Keeping old variants in the Drive (`recomputeWaitingImages`)
+
+A picture that does not follow the types of its folder waits: its row carries a mark, and the Drive
+recomputes it on a click on «Neu rechnen» or after a folder change. That drops the old variants. A project
+whose templates still read the OLD variant names for a stock of pictures switches it off in its
+`dmsConfig.inc.php`:
+
+```php
+'recomputeWaitingImages' => false,   // default true; a file without the key = on
+```
+
+The override replaces the package file as a whole (no merge): add the line to your complete copy.
+
+| With `false` | |
+|---|---|
+| the bar «… Bilder warten auf neue Fassungen» with «Neu rechnen» | not shown |
+| moving a folder, changing a folder's «Bildprofil» | nothing is recomputed, the pictures keep their marks |
+| moving one picture | still recomputed when its type does not fit the target folder |
+| moving several pictures | each moved one that waits in the target folder is still recomputed, also one that waited before |
+| the command above | recomputes as always; do not run it with `--apply` before the templates are switched |
+
+So the old stock is safe as long as nobody moves its pictures one by one or as a selection. An edit with
+«Bild anpassen» and a replaced file compute that one picture new, too.
+
 ### Migrating an existing project
 
 A folder with mixed content (pictures, PDF, videos of several uses) is not given a list as it is: the
@@ -425,6 +449,9 @@ list would refuse the next PDF. Move one use at a time:
 
 ### Upgrade notes
 
+- **A stock of old pictures whose templates still read the old variant names:** set
+  `'recomputeWaitingImages' => false` before an editor finds «Neu rechnen» (section above). Without the
+  key nothing changes.
 - **Types stand on the path, not on the folder.** The name of a profile with `format` stored in the Drive
   as «Bildprofil» no longer has an effect; the rebuild's trial run and the health check `dms.imaging` list such
   folders with the line to write. Profiles without `format` stay as they are.
