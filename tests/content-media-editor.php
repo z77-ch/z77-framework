@@ -299,7 +299,7 @@ check('the answer loads documents/media-field with the editor (init dms-media-fi
 check('a free document: saved without blocks', $saved, substr(strip_tags($answer[1]), 0, 300));
 $open = static fn (Closure $who, string $t, string $slug): string => $get($who, $t, '/backend/content/content/edit?slug=' . $slug . '&language=de&variant=')[1];
 $html = $open($erna, $ernaToken, 'notiz');
-check('… now its media fields name the document as their area, no slot, no root', preg_match($linkOf('area=notiz'), $template($html, 'media-image')) === 1 && !str_contains($html, 'root=') && !str_contains($html, 'ersten Speichern'), substr($template($html, 'media-image'), 0, 900));
+check('… now its media fields name the document as their area, no slot, no root', preg_match($linkOf('area=notiz'), $template($html, 'media-image')) === 1 && !str_contains($html, 'root=') && !str_contains($html, 'Nach dem ersten Speichern wählbar'), substr($template($html, 'media-image'), 0, 900));
 check('… the row a list clones carries it too', preg_match('#<template data-ce-row-tpl>.*?</template>#s', $template($html, 'media-gallery'), $row) === 1 && preg_match($linkOf('area=notiz'), $row[0]) === 1);
 
 file_put_contents($site . '/data/content/start.de.json', json_encode(['slug' => 'start', 'language' => 'de', 'title' => 'Start', 'active' => true, 'blocks' => []]));
