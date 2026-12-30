@@ -337,8 +337,10 @@ before: `root` and `accept` limit the choice.
 - The original stays where and how it is; the copy brings its alt text and caption. The same picture
   taken twice into one folder is one entry.
 - Videos come by upload only. Several MP4 files dropped together are ONE video; «Video zuordnen» opens.
-  If the field already holds a video of this folder, new files add to it or replace a size.
-- An editor changes the videos he uploaded; for others he needs «verwalten» on the document.
+  If the field already holds a video of this folder, new files add to it.
+- Who may write in the element's folder may add a missing size to any video there and change its poster.
+  Replacing or removing a stored size takes «verwalten» on the document, which its uploader has: the old
+  file is deleted for good. In the Drive every change of a stored video takes «verwalten».
 
 ### What the Drive shows
 
@@ -414,7 +416,7 @@ list would refuse the next PDF. Move one use at a time:
      on the record. Videos: `VideoTypeService::store()` with one finished MP4 per size and optional JPEG frames.
 3. **Switch the form** to `slot` and `MediaField::refusal()`. An id stored earlier outside the slot may stay:
    it is judged only when it changes. **Switch the template** to `mediaSrcset()` / `mediaVideo()` when the
-   pictures are in: the path then names the new folder.
+   pictures are in, with the stored id or with the path in the new folder.
 4. **A folder that already holds only pictures of one use** can get its list directly. Then run the
    rebuild as a **trial run first** and read its list; only then `--apply`. Do it on a copy of the
    installation when the site is live: the addresses of the variants change with the format
@@ -512,34 +514,46 @@ texts, the size of `src`. Use it for content images in project templates.
 <?php endif; ?>
 ```
 
-- Signature: `mediaSrcset(string $path): ?array` — `$path` as for `mediaUrl()` (names the original).
+- Signature: `mediaSrcset(int|string $document): ?array` — a string is the path as for `mediaUrl()` (names the
+  original), an `int` the document's id (see «An element from a form field»).
 - Returns `{src, srcset, width, height, alt, caption}`. `srcset` is the `<url> <w>w` list, `src`
   the largest candidate, `width`/`height` its own. `sizes` is yours — the template knows its layout.
 - **Image type** (a profile with `format`, recorded on the image): the srcset is the type's sizes, cropped
   to the slot, in the type's output format (`.webp`); the Drive previews are left out.
 - **Profile without `format`**: the variants with the original's proportions, as the content block
   — so a template can move to `mediaSrcset()` before its folder becomes an image type.
-- Returns **`null`** when the path names no image that `/media` hands out (not uploaded, wrong slug,
+- Returns **`null`** when the path or id names no image that `/media` hands out (not uploaded, wrong slug,
   not public, inactive, deleted), and for an image-type document whose sizes are missing
   («Fassungen fehlen») — never the original instead. An SVG: `src` = the original, `srcset` = `''`.
 - Values are raw: **`e()`-escape every one.** One format per image: no `<picture>`.
 
-### From a stored id to the path
+### An element from a form field: the helpers take its id
 
-A form field stores the document's **id**; the helpers take the **path**. The controller builds it from
-the slugs, as the template must not:
-
-```php
-$tile = $project->getTileId() !== null ? DocumentService::create()->get($project->getTileId()) : null;
-$path = $tile !== null ? "front/projekte/{$projectSlug}/kachel/{$tile->getSlug()}.{$tile->getExt()}" : null;
-$isVideo = $tile !== null && $tile->isDisplayVideo();   // the tile may be either
-```
+A form field stores the document's **id**. `mediaSrcset()` and `mediaVideo()` take it as it is (an `int`),
+with the rules and the answer of the path form. The controller hands `$tileId = $project->getTileId()`:
 
 ```php
-<?php if ($path !== null && $isVideo): $v = mediaVideo($path); ?> … <?php elseif ($path !== null): $img = mediaSrcset($path); ?> … <?php endif; ?>
+<?php if ($tileId !== null && ($v = mediaVideo($tileId))): ?>
+<video width="<?= e((string) $v['width']) ?>" height="<?= e((string) $v['height']) ?>"
+       <?php if ($v['poster']): ?>poster="<?= e($v['poster']) ?>"<?php endif; ?>
+       <?php if ($v['fit']): ?>style="object-fit: <?= e($v['fit']) ?>"<?php endif; ?>
+       muted autoplay loop playsinline>
+    <?php foreach ($v['sources'] as $s): ?>
+    <source src="<?= e($s['src']) ?>" type="<?= e($s['type']) ?>"<?php if ($s['media']): ?> media="<?= e($s['media']) ?>"<?php endif; ?>>
+    <?php endforeach; ?>
+</video>
+<?php elseif ($tileId !== null && ($img = mediaSrcset($tileId))): ?>
+<img src="<?= e($img['src']) ?>"
+     <?php if ($img['srcset'] !== ''): ?>srcset="<?= e($img['srcset']) ?>" sizes="(max-width: 600px) 100vw, 33vw"<?php endif; ?>
+     <?php if ($img['width']): ?>width="<?= e((string) $img['width']) ?>" height="<?= e((string) $img['height']) ?>"<?php endif; ?>
+     alt="<?= e($img['alt']) ?>" loading="lazy">
+<?php endif; ?>
 ```
 
-`$projectSlug` is the slug of the project's folder. Both helpers may answer `null`: guard it.
+- The tile may be either: each helper answers `null` for the other kind, and for a document that is not public.
+- The id survives a rename and a move of the file; a path written in a template does not. Use the path
+  for a fixed picture of the page (`'front/kacheln/see.jpg'`), the id for what a person chose.
+- An `int` is an id, a string always a path: cast an id that comes as text.
 
 ### Responsive slider example (srcset by hand)
 
@@ -579,8 +593,8 @@ configured size, see «Video types»). A video in a folder without a list is a p
 <?php endif; ?>
 ```
 
-- Signature: `mediaVideo(string $path): ?array` — `$path` as for `mediaUrl()` (names the original,
-  not a size).
+- Signature: `mediaVideo(int|string $document): ?array` — a string is the path as for `mediaUrl()` (names
+  the original, not a size), an `int` the document's id.
 - Returns `{sources: [{src, type, media, width, height, poster}], poster, width, height, fit}`.
 - **`sources`** — one per configured size, `media` = its condition from the config. Print them in the
   order given: the browser takes the FIRST that matches, and the size without a condition comes last.
@@ -596,7 +610,7 @@ configured size, see «Video types»). A video in a folder without a list is a p
   own file (or `null`); a template that needs the upright one on the phone lays a `<picture>` over
   the video, built from `sources[].poster`.
 - `muted`, `autoplay`, `loop`, `controls` are the template's.
-- Returns **`null`** when the path names no display video that `/media` hands out (not uploaded, not
+- Returns **`null`** when the path or id names no display video that `/media` hands out (not uploaded, not
   public, inactive, deleted, a plain video, an image).
 - The browser picks the source once, when the element loads: turning the phone does not swap the file.
 - Values are raw: **`e()`-escape every one.**

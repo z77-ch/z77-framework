@@ -1,8 +1,8 @@
 # Bauplan — the folder is the key (types by folder path, several types per folder, picker with two ways)
 
-**Status:** `[PLAN]` — 2026-12-29. **All stages built on branch `video-type`** (1 config and resolver, 2 the save path, 3a the
+**Status:** `[PLAN]` — 2026-12-30. **All stages built, merged into `main`** (1 config and resolver, 2 the save path, 3a the
 picker, 3b the Drive, 3c the video window, 4 videos in the picker, 5 docs), see §7 «As built»; group `dms`,
-`backend-access` and `content-media-editor` 30/30 green on 2026-12-29 on the finished code. **Owed: the merge into main**, the
+`backend-access` and `content-media-editor` 30/30 green on 2026-12-29 on the finished code. Changed 2026-12-30 by the owner's answers («Open points for the owner»). **Owed:** the
 hand check in a browser, the owner's approval of the ADR-016 addendum 2026-12-29. §12: Q1 to Q4 answered. Recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-FOLDER-KEY-001.
 **Refines** (does not overturn): [`image-tool-bauplan.md`](image-tool-bauplan.md) (owner decision 4),
@@ -923,16 +923,24 @@ Both boards on the developer canvas (`project/PickerSlot.dc.html`, `project/Vide
 **Tests.** Last run 2026-12-29: `php tests/run.php dms backend-access content-media-editor` — 30 harnesses, 30 ok. No browser has run any of the new scripts (`media-pick.js`, `video-assign.js`, the type select in `image-adjust.js`) — the hand checks are their first real test.
 
 **Next steps, in order.**
-1. Owner: decide on the merge of `video-type` into `main` and the push (the push triggers the package split).
+1. Done: `video-type` is merged into `main`.
 2. A client project switches (its own session): the three config files, the controller with `slot` and `MediaField::refusal()`, role lines if it has its own Drive role list — list in [`dms-images.md`](../01-handbook/dms-images.md) «Upgrade notes». Existing mixed project folders: new subfolders per element; pictures come in through «Aus dem Drive» or a one-off script.
 3. Owner: hand checks in the browser — the table of 24 points is in the handbook's upgrade section / the stage reports (Drive → picker → video → website), with a real phone export (HEVC, expected: refused with the H.264 hint) and a HandBrake export.
 4. Owner: approve the ADR-016 addendum 2026-12-29 (PROPOSED).
 
 **Open points for the owner (small).**
-- «Aus dem Drive» lists the newest pictures first (builder's choice).
-- A picture readable by its own right but lying in an unreadable folder is not offered (builder's choice).
-- Supplementing a colleague's video in a slot needs `manage` on that video; with `write` only, the editor empties the field and uploads a new video.
-- A form field stores the document id, `mediaSrcset()` / `mediaVideo()` take a path — the project's controller builds the path (example in the handbook); a helper by id is not built.
+- **Answered 2026-12-30: stays.** «Aus dem Drive» lists the newest pictures first (builder's choice).
+- **Answered 2026-12-30: stays.** A picture readable by its own right but lying in an unreadable folder is not offered (builder's choice).
+- **Answered 2026-12-30: `write` on the slot folder is enough to supplement a video through the picker** (was: `manage` on the video).
+  Owner: the folder belongs to one element of the website and a team works on it; who may create videos there and empty the
+  field may also deliver a size. Built: `VideoTypeService::inSlot()`. It covers adding a file to a free size and changing a poster
+  (a new one can be taken from the film at any time). **Replacing or removing a stored size keeps `manage`**, for every size and not
+  only the leading one: the old file is deleted for good. The window then does not offer it and names the reason. The Drive is
+  unchanged (ADMIN, `manage`). This replaces the `manage` lines of «As built — stage 4».
+- **Answered 2026-12-30: built.** `mediaSrcset()` and `mediaVideo()` take the document id (int) next to the path (string), same rules, same
+  answer; one resolver, `DocumentService::named()`. This replaces «A helper by id is not built» of stage 5. The block renderer already
+  worked from the id and is unchanged.
+- **The ADR-016 addenda 2026-12-27 and 2026-12-29 stay PROPOSED** until the owner's browser test (owner 2026-12-30).
 - Nine unrelated `.min.js` files are older than their sources (kernel `panel-toggle`; module-backend `backend-user/list`, `content/slot`, `navigation/edit`, `navigation/list`, `password-toggle`, `shell`, `system/cache`; module-member `login-wait`) — not touched here.
 
 **Working rule proposed for `CLAUDE.md` (owner to decide).** A base rule is checked against a real project case before it is fixed: work one real case through it in the owner's own words (folders, files, clicks) and let him confirm the result step by step. (2026-12-29: «one folder = one type» and then «the field decides the type» were both fixed without that check.)

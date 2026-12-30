@@ -46,8 +46,9 @@
  *
  *   (L) films in the picker of one folder, as an editor (stage 4): an MP4 is staged on the picker's own
  *       endpoints and opens «Video zuordnen» over the picker; a new video is his, the field's video gets
- *       the next size; forged requests — another folder, the Drive's actions, another person's video or
- *       upload, a file that is no film — are refused and store nothing.
+ *       the next size, a colleague's too with `write` on the folder (owner 2026-12-30), while a stored file
+ *       is replaced or removed only with `manage`; forged requests — another folder, a video outside the
+ *       slot, the Drive's actions, another person's upload, a file that is no film — store nothing.
  *
  * Run: php tests/dms-media-picker.php
  */
@@ -809,23 +810,73 @@ $env = $videoApply($erna, $token, $vSlot, $h, ['name' => 'Ernas Film', 'assign' 
 $eid = (int) ($env['data']['id'] ?? 0);
 check('erna\'s own video lies in the slot', ($env['status'] ?? '') === 'success' && $eid > 0, json_encode($env, JSON_UNESCAPED_UNICODE));
 
+// A colleague's video in the field (owner 2026-12-30): `write` on the slot is enough to add a size and to
+// change a poster; a stored file goes only with `manage`.
 $foreign = $vSlot + ['value' => (string) $eid];
+$bytesOf = static fn (int $id, string $file): string => (string) hash_file('sha256', $site . '/data/blobs/' . intdiv($id, 1000) . "/{$id}/{$file}.mp4");
+$tokenIn = static fn (string $html): string => preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $m) === 1 ? $m[1] : '';
 [, $html] = $pick($eddi, $eddiToken, $slot + ['value' => (string) $eid]);
-check('the field holds a video the editor may not manage: the picker says so', str_contains($html, '«Ernas Film» darfst du nicht ändern.'), substr(strip_tags($html), 0, 600));
+check('the field holds a colleague\'s video: new files add to it', str_contains($html, 'Neue Videos ergänzen «Ernas Film».'), substr(strip_tags($html), 0, 600));
+$waits = $waiting();
+$env   = $begin($leo, $leoToken, $foreign, 'x.mp4', $large);
+check('… without `write` on the folder: refused before a byte is sent', ($env['ok'] ?? null) === false && $says($env, 'darfst du nichts hochladen') && $waiting() === $waits, json_encode($env, JSON_UNESCAPED_UNICODE));
+[, $h] = $videoWindow($leo, $leoToken, $foreign);
+check('… no window for it either', !str_contains($h, 'data-dms-video '), substr($h, 0, 300));
+$more  = $film($eddi, $eddiToken, $foreign, 'gross.mp4', $large);
+[, $h] = $videoWindow($eddi, $eddiToken, $foreign + ['uploads' => $more['uploadId']]);
+check('with `write`: the window of that video, the new file in the free size, no stored one can be taken away', str_contains($h, 'Kachel Video: Video anpassen') && preg_match('/data-video-size="gross".*?<option value="' . $more['uploadId'] . '" selected>/s', $h) === 1
+    && preg_match('/data-video-size="klein"[^>]*>\s*<option value="stored:klein" selected>[^<]*<\/option>\s*<\/select>/', $h) === 1, substr(strip_tags($h), 0, 400));
+$env = $videoApply($eddi, $eddiToken, $foreign, $h, ['doc' => $eid, 'assign' => ['klein' => 'stored:klein', 'gross' => $more['uploadId']]]);
+check('… «Übernehmen» adds the size; the video stays the colleague\'s', ($env['status'] ?? '') === 'success' && isset($rowOf($eid)['variants']['gross']) && (int) ($rowOf($eid)['owner_id'] ?? 0) === 7 && (int) ($rowOf($eid)['video']['by'] ?? 0) === 6, json_encode($env, JSON_UNESCAPED_UNICODE));
+$frame = ['doc' => (string) $eid, 'entity_csrf' => $tokenIn($h), 'size' => 'klein', 'second' => '2', 'seen_at' => (string) ($env['data']['seenAt'] ?? ''), 'last' => '1'];
+$env   = $send($eddi, $eddiToken, 'pick-video-frame', $foreign, $frame, ['frame' => $jpeg(550, 800)]);
+check('… and its poster', ($env['status'] ?? '') === 'success' && isset($rowOf($eid)['variants']['poster-klein']), json_encode($env, JSON_UNESCAPED_UNICODE));
 $docsBefore = json_encode($storeDocs());
-$waits      = $waiting();
-$env = $begin($eddi, $eddiToken, $foreign, 'x.mp4', $large);
-check('… refused before a byte is sent', ($env['ok'] ?? null) === false && $says($env, 'darfst du nicht ändern') && $waiting() === $waits, json_encode($env, JSON_UNESCAPED_UNICODE));
-[, $h] = $videoWindow($eddi, $eddiToken, $foreign);
-check('… no window', !str_contains($h, 'data-dms-video ') && str_contains($h, 'darfst du nicht'), substr($h, 0, 300));
+$filesOfErna = [$bytesOf($eid, 'orig'), $bytesOf($eid, 'gross')];
+$swap  = $film($eddi, $eddiToken, $foreign, 'andere.mp4', TestMp4::bytes(550, 800, 'other'));
+[, $h] = $videoWindow($eddi, $eddiToken, $foreign + ['uploads' => $swap['uploadId']]);
+check('a file for a size that has one: not offered there, the reason named', !str_contains($h, '<option value="' . $swap['uploadId'] . '"') && str_contains($h, 'Diese Grösse hat schon eine Datei.'), substr(strip_tags($h), 0, 600));
+$env = $videoApply($eddi, $eddiToken, $foreign, $h, ['doc' => $eid, 'assign' => ['klein' => $swap['uploadId'], 'gross' => 'stored:gross']]);
+check('… forged: the stored file is not replaced', ($env['status'] ?? '') === 'error' && $says($env, 'verwalten darf'), json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $videoApply($eddi, $eddiToken, $foreign, $h, ['doc' => $eid, 'assign' => ['klein' => 'stored:klein']]);
+check('… nor removed', ($env['status'] ?? '') === 'error' && $says($env, 'verwalten darf'), json_encode($env, JSON_UNESCAPED_UNICODE));
+check('… record and files as before', json_encode($storeDocs()) === $docsBefore && [$bytesOf($eid, 'orig'), $bytesOf($eid, 'gross')] === $filesOfErna);
+$json($eddi('/backend/documents/drive/pick-video-discard?' . http_build_query($foreign), (string) json_encode(['ids' => [$swap['uploadId']]]), array_merge($fetchHeaders($eddiToken), ['Content-Type: application/json'])));
+$swap  = $film($erna, $token, $foreign, 'neu.mp4', TestMp4::bytes(550, 800, 'new'));
+[, $h] = $videoWindow($erna, $token, $foreign + ['uploads' => $swap['uploadId']]);
+$env   = $videoApply($erna, $token, $foreign, $h, ['doc' => $eid, 'assign' => ['klein' => $swap['uploadId'], 'gross' => 'stored:gross']]);
+check('its uploader replaces the file, as before', ($env['status'] ?? '') === 'success' && $bytesOf($eid, 'orig') !== $filesOfErna[0] && $bytesOf($eid, 'gross') === $filesOfErna[1], json_encode($env, JSON_UNESCAPED_UNICODE));
+
+// Forged: a video outside the slot is not the field's, whatever the request says.
+$yard  = ['slot' => '24'] + $vSlot;
+$there = $film($erna, $token, $yard, 'nebenan.mp4', TestMp4::bytes(550, 800, 'yard'));
+[, $h] = $videoWindow($erna, $token, $yard + ['uploads' => $there['uploadId']]);
+$oid   = (int) ($videoApply($erna, $token, $yard, $h, ['name' => 'Nebenan', 'assign' => ['klein' => $there['uploadId']]])['data']['id'] ?? 0);
+check('a video lies in another slot', $oid > 0 && (int) ($rowOf($oid)['folder_id'] ?? 0) === 24);
+$docsBefore = json_encode($storeDocs());
+$outside    = $vSlot + ['value' => (string) $oid];
+$stray      = $film($eddi, $eddiToken, $outside, 'fremd.mp4', $large);
+[, $h]      = $videoWindow($eddi, $eddiToken, $outside + ['uploads' => $stray['uploadId']]);
+check('… named as the field\'s: the window is for a new video', str_contains($h, 'Video zuordnen') && !str_contains($h, 'Nebenan'), substr(strip_tags($h), 0, 300));
+$env = $videoApply($eddi, $eddiToken, $outside, $h, ['doc' => $oid, 'assign' => ['klein' => 'stored:klein', 'gross' => $stray['uploadId']]]);
+check('… «Übernehmen» into it is refused', ($env['status'] ?? '') === 'error' && $says($env, 'nicht das Video dieses Feldes'), json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $send($eddi, $eddiToken, 'pick-video-frame', $outside, ['doc' => (string) $oid] + $frame, ['frame' => $jpeg(550, 800)]);
+check('… its poster too', ($env['status'] ?? '') === 'error' && $says($env, 'nicht das Video dieses Feldes'), json_encode($env, JSON_UNESCAPED_UNICODE));
+$json($eddi('/backend/documents/drive/pick-video-discard?' . http_build_query($vSlot), (string) json_encode(['ids' => [$stray['uploadId']]]), array_merge($fetchHeaders($eddiToken), ['Content-Type: application/json'])));
+
+// In the Drive nothing changed: erna may write in the folder, eddi's video takes `manage`.
+[, $h] = $erna('/backend/documents/drive/video?doc=' . $vid, null, $fetchHeaders($token));
+check('the Drive\'s window of a colleague\'s video still takes `manage`', !str_contains($h, 'data-dms-video ') && str_contains($h, 'keine Verwaltungsrechte'), substr($h, 0, 300));
+[, $h] = $videoWindow($erna, $token, $held);
+$env   = $videoApply($erna, $token, [], $h, ['doc' => $vid, 'assign' => ['klein' => 'stored:klein', 'gross' => 'stored:gross']], 'video-apply');
+check('… its «Übernehmen» as well', str_contains($h, 'data-dms-video ') && ($env['status'] ?? '') === 'error' && $says($env, 'fehlendes Recht'), json_encode($env, JSON_UNESCAPED_UNICODE));
+check('… every document as before', json_encode($storeDocs()) === $docsBefore);
+
+$waits = $waiting();
 $own = $film($eddi, $eddiToken, $vSlot, 'eddis.mp4', $large);
 [, $h] = $videoWindow($eddi, $eddiToken, $vSlot + ['uploads' => $own['uploadId']]);
-$env = $videoApply($eddi, $eddiToken, $foreign, $h, ['doc' => $eid, 'assign' => ['klein' => 'stored:klein', 'gross' => $own['uploadId']]]);
-check('… no «Übernehmen» into it', ($env['status'] ?? '') !== 'success', json_encode($env, JSON_UNESCAPED_UNICODE));
 $env = $videoApply($eddi, $eddiToken, $vSlot, $h, ['name' => 'Ernas Film', 'overwrite' => true, 'assign' => ['gross' => $own['uploadId']]]);
-check('… nor by its name with «Überschreiben»', ($env['status'] ?? '') !== 'success', json_encode($env, JSON_UNESCAPED_UNICODE));
-$env = $send($eddi, $eddiToken, 'pick-video-frame', $foreign, ['doc' => (string) $eid, 'size' => 'klein', 'entity_csrf' => 'x', 'last' => '1'], ['frame' => $jpeg(550, 800)]);
-check('… no poster for it', ($env['status'] ?? '') !== 'success', json_encode($env, JSON_UNESCAPED_UNICODE));
+check('a colleague\'s video is not replaced by its name with «Überschreiben»', ($env['status'] ?? '') !== 'success', json_encode($env, JSON_UNESCAPED_UNICODE));
 check('… every document as before', json_encode($storeDocs()) === $docsBefore);
 foreach (['chunk-begin', 'chunk-append', 'chunk-status', 'chunk-stage', 'chunk-finish', 'video-frame', 'video-apply', 'video-discard', 'upload'] as $action) {
     $env = $send($eddi, $eddiToken, $action, $vSlot, ['folder_id' => '21', 'name' => 'x.mp4', 'size' => '10', 'upload_id' => $own['uploadId']]);

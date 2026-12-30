@@ -28,7 +28,7 @@
  *       capped to one width give one candidate; a missing size («Fassungen fehlen») renders
  *       NOTHING (never the original); not eligible (GIF, «Original ausliefern»), a legacy profile
  *       or a stale profile name → the legacy rule unchanged;
- *   (I) `MediaSrcset::forPath()` behind the `mediaSrcset()` helper: the same candidates as the
+ *   (I) `MediaSrcset::of()` behind the `mediaSrcset()` helper: the same candidates as the
  *       block, src = the largest, width/height of it, alt/caption in the request language,
  *       null for what /media would not hand out and for «Fassungen fehlen»; an SVG → its
  *       original with srcset ''; the helper only delegates.
@@ -439,11 +439,11 @@ check('a document without a profile never reads the profile config', $noRegistry
 
 // ── (I) the mediaSrcset() helper ────────────────────────────────────────────────────────
 
-echo "(I) mediaSrcset() — MediaSrcset::forPath()\n";
+echo "(I) mediaSrcset() — MediaSrcset::of()\n";
 \Z77\Core\DI::getInstance()->set('Request', new class {
     public function getLanguage(): string { return 'de'; }
 }, true);
-$img = $srcsets->forPath('bilder/kacheln/kachel.jpg');
+$img = $srcsets->of('bilder/kacheln/kachel.jpg');
 check('image type: the bundle — src the largest, its width/height, the srcset of the block',
     $img === [
         'src'     => '/media/bilder/kacheln/kachel.t1100.webp?v=aaaa1100',
@@ -454,14 +454,14 @@ check('image type: the bundle — src the largest, its width/height, the srcset 
         'caption' => 'Am <See>',
     ], json_encode($img));
 check('values come raw (the template escapes)', ($img['caption'] ?? '') === 'Am <See>');
-check('slashes around the path are tolerated', $srcsets->forPath('/bilder/kacheln/kachel.jpg/') === $img);
-$img = $srcsets->forPath('bilder/see.jpg');
+check('slashes around the path are tolerated', $srcsets->of('/bilder/kacheln/kachel.jpg/') === $img);
+$img = $srcsets->of('bilder/see.jpg');
 check('legacy: the same candidates as the content block',
     ($img['srcset'] ?? '') === '/media/bilder/see.s.jpg?v=00000000 160w, /media/bilder/see.m.jpg?v=00000000 480w, '
         . '/media/bilder/see.l.jpg?v=00000000 1024w, /media/bilder/see.wide.jpg?v=00000000 1600w, /media/bilder/see.xl.jpg?v=00000000 2048w'
     && $img['src'] === '/media/bilder/see.xl.jpg?v=00000000' && $img['width'] === 2048 && $img['height'] === 1536
     && $img['alt'] === '' && $img['caption'] === '', json_encode($img));
-$img = $srcsets->forPath('bilder/logo.svg');
+$img = $srcsets->of('bilder/logo.svg');
 check('an SVG: its original, srcset \'\', no size',
     $img !== null && $img['src'] === '/media/bilder/logo.svg?v=77777777' && $img['srcset'] === '' && $img['width'] === null, json_encode($img));
 foreach ([
@@ -477,12 +477,19 @@ foreach ([
     'the wrong ext'             => 'bilder/see.png',
     'an empty path'             => '',
 ] as $label => $path) {
-    $out = $srcsets->forPath($path);
+    $out = $srcsets->of($path);
     check("{$label} → null", $out === null, json_encode($out));
 }
+foreach ([30 => 'bilder/kacheln/kachel.jpg', 10 => 'bilder/see.jpg', 17 => 'bilder/logo.svg'] as $id => $path) {
+    check("by id {$id}: the answer of its path", $srcsets->of($id) !== null && $srcsets->of($id) === $srcsets->of($path), json_encode($srcsets->of($id)));
+}
+foreach (['«Fassungen fehlen»' => 31, 'a protected folder' => 11, 'its own mode protected' => 15, 'an inactive chain' => 14, 'an inactive document' => 18,
+    'a deleted document' => 12, 'not an image (PDF)' => 13, 'an unknown id' => 404, 'id 0' => 0, 'digits as a string are a path' => '30'] as $label => $id) {
+    check("by id, {$label} → null", $srcsets->of($id) === null, json_encode($srcsets->of($id)));
+}
 $helpers = (string) file_get_contents(__DIR__ . '/../packages/module-dms/src/helpers.php');
-check('helpers.php: mediaSrcset(string $path): ?array delegates to MediaSrcset::forPath()',
-    str_contains($helpers, 'function mediaSrcset(string $path): ?array') && str_contains($helpers, '->forPath($path)'));
+check('helpers.php: mediaSrcset(int|string $document): ?array delegates to MediaSrcset::of()',
+    str_contains($helpers, 'function mediaSrcset(int|string $document): ?array') && str_contains($helpers, '->of($document)'));
 check('no <picture>: one image has one format (§11)', !str_contains((string) file_get_contents(__DIR__ . '/../packages/module-dms/src/Images/MediaSrcset.php'), '<picture'));
 
 echo "\n{$pass} passed, {$fail} failed\n";

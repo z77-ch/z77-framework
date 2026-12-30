@@ -48,11 +48,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-dms, module-backend — the media picker opens on the element's folder.** `partials/mediaField` takes `slot` (the folder's id, named by
   the controller). «In diesem Ordner» uploads into it, pictures and MP4, large files in pieces; «Aus dem Drive» shows the pictures of the readable Drive that
   fit (search, folder filter, enlargement) and stores a copy with its own crop (`UploadService::copyFrom()`, activity action
-  `document.copied`). A single fresh picture or video is chosen at once; a field that holds a video of the folder gets the missing or a
-  replaced size (needs `manage` on it, which the uploader has). `MediaField::refusal($id, ['slot' => …])` is the shared check for a
+  `document.copied`). A single fresh picture or video is chosen at once; a field that holds a video of the folder gets the missing
+  size and another poster (`write` on the folder is enough, also for a colleague's video; replacing or removing a stored size takes `manage`,
+  which the uploader has). `MediaField::refusal($id, ['slot' => …])` is the shared check for a
   host's save. Without `slot` the picker keeps its folder tree; in a folder with an image type its upload has the type line and
   «Bilder einzeln anpassen» too.
-- **module-dms — the template helpers `mediaSrcset()` and `mediaVideo()`.** `mediaSrcset('front/kacheln/see.jpg')` returns
+- **module-dms — the template helpers `mediaSrcset()` and `mediaVideo()`**, by path (string) or by document id (int, what a form field stores). `mediaSrcset('front/kacheln/see.jpg')` returns
   `{src, srcset, width, height, alt, caption}`, the same candidates as the content blocks: for an image type exactly its sizes, `null` when one is missing, never
   the original. `mediaVideo('front/slider/see.mp4')` returns `{sources, poster, width, height, fit}`: one source per configured size
   with its media condition, the size without one last; a size without a file is filled by a stored one, and when its shape differs a type

@@ -188,7 +188,7 @@ $store = static function (int $folderId, string $name, array $files, array $bare
     return VideoTypeService::create()->store($folderId, $name, array_map(static fn (array $f): UploadedFile => $mp4($f[0], $f[1], $payload), $files), $posters);
 };
 $docs  = static fn (): DocumentService => DocumentService::create();
-$media = static fn (string $path): ?array => (new MediaVideo(DocumentService::create()))->forPath($path);
+$media = static fn (int|string $document): ?array => (new MediaVideo(DocumentService::create()))->of($document);
 $url   = static fn (Document $doc, ?string $variant = null): string => (string) DocumentService::create()->publicUrl($doc, $variant);
 $json  = static fn (mixed $v): string => (string) json_encode($v, JSON_UNESCAPED_SLASHES);
 
@@ -210,6 +210,7 @@ $want = [
 check('B. the helper\'s whole answer: the base last though the config names it first, the slot\'s size, not the file\'s', $got === $want, $json($got));
 check('B. … the addresses carry their content token', preg_match('~^/media/front/slider/see\.mobile\.mp4\?v=[0-9a-f]{8}$~D', $got['sources'][0]['src'] ?? '') === 1 && preg_match('~^/media/front/slider/see\.mp4\?v=[0-9a-f]{8}$~D', $got['sources'][1]['src'] ?? '') === 1);
 check('B. surrounding slashes change nothing', mediaVideo('/front/slider/see.mp4/') === $want);
+check('B. by its document id: the same answer', mediaVideo((int) $see->getId()) === $want);
 $store(4, 'Kachel', ['t550' => [550, 800], 't1100' => [1100, 1600]]);
 $got = $media('front/tile/kachel.mp4');
 check('B. a type without `fit`: null; the denser screen first, the leading file is not the base here', $got['fit'] === null && array_column($got['sources'], 'media') === [$dense, null] && str_contains($got['sources'][0]['src'], '/kachel.mp4?') && str_contains($got['sources'][1]['src'], '/kachel.t550.mp4?') && [$got['width'], $got['height']] === [550, 800], $json($got));
@@ -249,9 +250,9 @@ check('C. … the slot\'s shape: `contain` stays', $media('front/film/quadrat.mp
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "D. Nothing\n";
 $request = static fn (string $name, string $mime): SaveRequest => new SaveRequest(originalName: $name, mimeType: $mime, folderId: 7);
-$docs()->saveGenerated(TestMp4::bytes(1920, 1080), $request('schlicht.mp4', 'video/mp4'));
-$docs()->saveGenerated(TestJpeg::quadrants(300, 200), $request('bild.jpg', 'image/jpeg'));
-$store(8, 'Geheim', ['desktop' => [1920, 1080]]);
+$plain = $docs()->saveGenerated(TestMp4::bytes(1920, 1080), $request('schlicht.mp4', 'video/mp4'));
+$photo = $docs()->saveGenerated(TestJpeg::quadrants(300, 200), $request('bild.jpg', 'image/jpeg'));
+$geheim = $store(8, 'Geheim', ['desktop' => [1920, 1080]]);
 $weg = $store(3, 'Weg', ['desktop' => [1920, 1080]]);
 $aus = $store(3, 'Aus', ['desktop' => [1920, 1080]]);
 check('D. control: both are answered before', $media('front/slider/weg.mp4') !== null && $media('front/slider/aus.mp4') !== null);
@@ -271,6 +272,10 @@ foreach ([
 ] as $label => $path) {
     check("D. {$label}: null", $media($path) === null, $json($media($path)));
 }
+foreach (['a plain video' => $plain, 'an image' => $photo, 'one that is not public' => $geheim, 'one in the trash' => $weg, 'an inactive one' => $aus] as $label => $doc) {
+    check("D. by id, {$label}: null", $media((int) $doc->getId()) === null, $json($media((int) $doc->getId())));
+}
+check('D. by id, an unknown one and 0: null', $media(99999) === null && $media(0) === null);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "E. The config changed, the video moved\n";
@@ -313,6 +318,16 @@ check('F. one <video> with the slot\'s size, the poster and `object-fit`', ($att
 check('F. … its sources in order, the base without a condition', $sources === [['src' => $want['sources'][0]['src'], 'type' => 'video/mp4', 'media' => $phone], ['src' => $want['sources'][1]['src'], 'type' => 'video/mp4']], $json($sources));
 check('F. every printed value goes through e()', preg_match_all('/<\?=/', $example) === preg_match_all('/<\?= e\(/', $example));
 check('F. a video that is not there prints nothing', trim($render(str_replace('see.mp4', 'gibt-es-nicht.mp4', $example))) === '');
+
+$tile = array_values(array_filter($blocks[1], static fn (string $b): bool => str_contains($b, 'mediaVideo($tileId)')))[0] ?? '';
+$show = static function (?int $tileId) use ($tile): string {
+    ob_start();
+    eval('?>' . $tile);
+
+    return trim((string) ob_get_clean());
+};
+check('F. the field\'s id, either kind: a video by its id, a picture by its id, nothing for an empty field', $tile !== '' && str_contains($show((int) $see->getId()), '<video')
+    && str_contains($show((int) $photo->getId()), '<img') && $show(null) === '', $tile);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "G. Over HTTP\n";
