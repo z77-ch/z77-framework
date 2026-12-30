@@ -15,6 +15,8 @@ SOURCE=/packages/module-backend/res/assets/css/
 SOURCE=/packages/kernel/shared/res/scss/components/
 SOURCE=/packages/kernel/shared/res/assets/js/split.js
 SOURCE=/packages/module-dms/res/scss/components/_media.scss
+SOURCE=/packages/module-dms/res/scss/components/_image-adjust.scss
+SOURCE=/packages/module-dms/res/scss/components/_video-assign.scss
 SOURCE=/packages/module-backend/res/scss/components/_split-host.scss
 SOURCE=/packages/module-backend/res/assets/js/shell.js
 SOURCE=/packages/module-backend/res/assets/js/appearance.js
@@ -87,7 +89,7 @@ packages/module-backend/res/scss/
 │   ├── _form-actions-host.scss host binding: the form action bar (ADR-049)
 │   ├── _upload-host.scss       host binding: the upload component (UPLOAD-001)
 │   ├── _pending-host.scss      host binding: the pending state's bar in the palette accent (PENDING-001)
-│   └── _dms-host.scss          host binding: maps --dms-* onto --be-* on `.be .dms` (ADR-018 rule 4)
+│   └── _dms-host.scss          host binding: maps --dms-* onto --be-* on `.be .dms` (ADR-018 rule 4); --dms-media-* and --dms-adjust-* for what renders outside the Drive
 └── base.scss               tokens + base + all components — the ONLY stylesheet
 ```
 
@@ -102,6 +104,8 @@ packages/kernel/shared/res/scss/components/_form-actions.scss   .z77-form-action
 packages/kernel/shared/res/scss/components/_upload.scss         .z77-upload (fetch.md UPLOAD-001)
 packages/kernel/shared/res/scss/components/_pending.scss        the pending state: [data-z77-pending] + .z77-pending__spin, [aria-busy], html[data-z77-loading] (fetch.md PENDING-001)
 packages/module-dms/res/scss/components/_media.scss             media field + picker (documents.md)
+packages/module-dms/res/scss/components/_image-adjust.scss      «Bild anpassen», opened over any page with a media field (css-dms.md)
+packages/module-dms/res/scss/components/_video-assign.scss      «Video zuordnen», the same
 ```
 
 (No `layout/` dir and no per-breakpoint entry files any more — the shell cleanup

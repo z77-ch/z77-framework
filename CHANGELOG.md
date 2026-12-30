@@ -409,6 +409,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **module-dms, module-backend — «Bild anpassen» and «Video zuordnen» have their look on every backend page.** Opened from a media field outside the
+  Drive (e.g. «Inhalte»), the crop frame and the comparison did not show: their styles were only in the Drive's sheet. They are now in the backend's
+  `base.css`; the Drive looks as before. A project that overrides `base.css` or `_dms-host.scss` rebuilds it from the new sources. Ctrl+F5 for
+  `base.css` and `dms.css`. No migration.
 - **kernel — the upload says what became of a run.** The bar reaches its end when every file has ended, cancelled ones included. When nothing new
   was stored, a lasting line beside the bar says why («Nichts Neues hochgeladen: 1 schon vorhanden, 1 abgebrochen») instead of a flash «0 Dateien
   hochgeladen». A file refused earlier no longer keeps a later good one in the same open picker or dialog from «Bild anpassen», the automatic

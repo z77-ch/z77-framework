@@ -92,3 +92,15 @@
     --dms-media-danger:      var(--be-danger);
     --dms-media-radius:      var(--radius-md);
 }
+
+// The two dialogs the picker and the Drive open in the popup (module-dms `_image-adjust.scss`,
+// `_video-assign.scss`, compiled into this bundle). Their stage, frame and divider keep the
+// literals of the owner's board in every palette and in dark mode (css-dms.md DMS-POPUP-001).
+.be .dms-adjust,
+.be .dms-video {
+    --dms-adjust-muted:        var(--be-muted);
+    --dms-adjust-accent:       var(--be-accent);
+    --dms-adjust-on-accent:    var(--be-on-accent);
+    --dms-adjust-font-size-sm: var(--font-size-sm);
+    --dms-adjust-font-size-md: var(--font-size-md);
+}

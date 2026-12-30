@@ -17,7 +17,8 @@
  *   (C) a reference already STORED is not asked again: a document that turned inactive since
  *       does not block a save, a newly chosen inactive one is refused;
  *   (D) the slot editor (the bare page in the website's iframe): the script on the page, the
- *       field in the form, the same check on its save;
+ *       field in the form, the same check on its save; the page links the host bundle only, and that
+ *       bundle has every rule of «Bild anpassen» / «Video zuordnen», bound to the host (CE-ADJUST-CSS-001);
  *   (E) the content partition is made public ONLY when created: a person's later «geschützt»
  *       stays; a project remaps it with `dmsConfig['moduleFolders']` (`content` → an existing
  *       partition), which is used as it is — never switched public.
@@ -349,7 +350,21 @@ echo "(D) the slot editor (the bare page)\n";
 check('a blueprint document of media blocks: saved', $saved, substr(strip_tags($answer[1]), 0, 300));
 [$s, $page] = $chef('/backend/content/content/slot?slug=galerie&language=de&variant=&slot=fotos');
 check('the bare page: the media field script on the page', $s === 200 && preg_match('#<script[^>]+src="[^"]*/documents/media-field[^"]*\.js"#', $page) === 1, $s . ' ' . substr($page, 0, 300));
-check('… the DMS stylesheet, the look of «Bild anpassen» / «Video zuordnen»', preg_match('#<link[^>]+href="[^"]*/dms[^"/]*\.css"#', $page) === 1);
+check('… the host bundle, not the Drive\'s own sheet', preg_match('#<link[^>]+href="[^"]*/base[^"/]*\.css"#', $page) === 1 && preg_match('#<link[^>]+href="[^"]*/dms[^"/]*\.css"#', $page) === 0);
+$hostCss  = (string) file_get_contents($repo . '/packages/module-backend/res/assets/css/base.css');
+$driveCss = (string) file_get_contents($repo . '/packages/module-dms/res/assets/css/dms.css');
+$partials = implode("\n", array_map(static fn (string $name): string => (string) file_get_contents($repo . '/packages/module-dms/res/scss/components/' . $name . '.scss'), ['_image-adjust', '_video-assign']));
+$partials = (string) preg_replace(['#/\*.*?\*/#s', '#//[^\n]*#'], '', $partials);
+preg_match_all('/\.dms-(?:adjust|video)[a-z_-]*/', $partials, $classes);
+$classes  = array_unique($classes[0]);
+$missing  = array_filter($classes, static fn (string $class): bool => preg_match('/' . preg_quote($class, '/') . '(?![a-z_-])/', $hostCss) !== 1);
+check('… which has every class of «Bild anpassen» / «Video zuordnen»', count($classes) > 30 && $missing === [], implode(' ', $missing));
+check('… the Drive\'s sheet has none of them (they would load twice there)', $driveCss !== '' && preg_match('/\.dms-(?:adjust|video)/', $driveCss) === 0);
+preg_match_all('/var\((--(?!video-)[a-z-]+)/', $partials, $reads);
+$reads    = array_unique($reads[1]);
+$bound    = preg_match('/\.be \.dms-adjust,\s*\.be \.dms-video\{([^}]*)\}/', $hostCss, $m) === 1 ? $m[1] : '';
+$unbound  = array_filter($reads, static fn (string $token): bool => !str_starts_with($token, '--dms-adjust-') || preg_match('/' . $token . ':\s*var\(--/', $bound) !== 1);
+check('… every token they read is their own and bound to the host', $reads !== [] && $unbound === [], implode(' ', $unbound));
 check('… the closed dialog core.js copies for them, after the page body', preg_match('#<main[^>]* data-z77-popup>.*</main>.*<dialog class="be-modal" data-z77-popup-pattern>.*data-popup-close.*data-z77-popup-body.*</dialog>#s', $page) === 1
     && preg_match('/ data-z77-popup>/', $page) === 1 && !str_contains($page, 'id="z77-popup"'));
 check('… the gallery item\'s field with its image, the row template with an empty field', str_contains($page, 'data-bf-sub="documentId" data-bk="document" value="10" data-media-field-input')

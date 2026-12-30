@@ -418,8 +418,8 @@ stand-ins): 19 of its checks red against the code before, green after.
 - **`slot.js` listens on `window`.** On `document` its listener is registered before core.js's and would run first, so
   `defaultPrevented` would never be set. It also leaves the editor open while a popover is open.
 - **`dms.css` on the page editor (`ContentController::slotAction`), not in the plan.** «Bild anpassen» and «Video zuordnen» have their look only
-  there; without it the comparison and the crop frame do not show. The backend's content form has the same gap, NOT fixed here:
-  `content.md` CE-ADJUST-CSS-001. It affects §7 rows 1–7.
+  there; without it the comparison and the crop frame do not show. The backend's content form had the same gap.
+  Later the same day both dialogs moved into the backend's `base.css` and this line was removed (`content.md` CE-ADJUST-CSS-001).
 - **The focus after the further dialog closes** goes to the window in front here too; the check had to know the bare page.
 
 **Found, not built** (`content.md` CE-SLOT-ESC-001): the editor's own × lies exactly over the picker's ×, and an Esc pressed with

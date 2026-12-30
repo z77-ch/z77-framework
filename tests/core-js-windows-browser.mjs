@@ -87,6 +87,7 @@
  *      the form stay in the form; a dialog closed while its «Übernehmen» runs: the late answer closes neither the form
  *      nor another dialog; the picker closed before its dialog arrives: nothing opens, the form is not touched; a picker on a page and the Drive's own dialogs keep the one shared dialog. The answers have the
  *      commands of the PHP actions, whose own behaviour the dms harnesses prove; needs `php` in the path.
+ *      The page has only the backend's base.css, as «Inhalte» has: the look of both dialogs must come with it (CE-ADJUST-CSS-001).
  *  19  the website's page editor (popup stack stage 3, POPUP-STACK-001, CE-SLOT-ESC-001): the real `content-edit.js` opens the
  *      real `html-bare-skeleton` with the real `slot.js` in its iframe, a media field in the slot form. «Bild
  *      anpassen» / «Video zuordnen» stand in front inside the frame, the form keeps its element and its typed
@@ -290,7 +291,6 @@ const DMS_JS = 'packages/module-dms/res/assets/js/documents/';
 for (const name of ['image-adjust', 'media-pick', 'media-field', 'video-assign', 'chunk-upload']) {
     FILES['/assets/dms/js/documents/' + name + '.js'] = ['application/javascript', readFileSync(join(ROOT, DMS_JS + name + '.js'))];
 }
-FILES['/dms.css'] = ['text/css', readFileSync(join(ROOT, 'packages/module-dms/res/assets/css/dms.css'))];
 FILES['/dms/pic.svg'] = ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1600"><rect width="1100" height="1600" fill="#777"/></svg>'];
 FILES['/dms/grid'] = (u) => ['text/html; charset=utf-8', '<div class="dms-pick__list" data-fetch-region="' + u.searchParams.get('region') + '" data-fetch-region-src="/dms/grid?region=' + u.searchParams.get('region') + '" data-dms-pick-grid><p>Einträge neu</p></div>'];
 const dms = { id: 100, stored: 0, applyNext: [], windowFails: false, wait: {}, log: [] };
@@ -1302,7 +1302,7 @@ try {
     const DMS_FORM = '<form id="dform" data-dirty="clean"><input id="dtitle" name="title" value="Muster"><button type="submit" data-dirty-submit>Speichern</button>'
         + dmsTpl({ tpl: 'field', id: 'tile', slot: 21 }) + dmsTpl({ tpl: 'field', id: 'tile2', slot: 21 })
         + '<ul id="drows"><li class="z77-upload-row z77-upload-row--error">abgelehnt.pdf</li></ul></form>';
-    FILES['/dms.html'] = ['text/html; charset=utf-8', head.replace('</head>', '<link rel="stylesheet" href="/dms.css"></head>') + '<body><div id="flash-messages"></div><div id="messages"></div><main>' + dmsTpl({ tpl: 'field', id: 'ptile', slot: 21 }) + '</main>'
+    FILES['/dms.html'] = ['text/html; charset=utf-8', head + '<body><div id="flash-messages"></div><div id="messages"></div><main>' + dmsTpl({ tpl: 'field', id: 'ptile', slot: 21 }) + '</main>'
         + POPUP + '<script src="/core.js"></script><script src="/upload.js"></script><script src="/assets/dms/js/documents/media-field.js"></script></body></html>'];
     for (const name of ['eins.jpg', 'zwei.jpg', 'drei.jpg']) writeFileSync(picPath(name), jpegHead(2200, 3200));
     for (const name of ['film.mp4', 'film-gross.mp4']) writeFileSync(picPath(name), Buffer.from('kein echter Film ' + name));
@@ -1332,12 +1332,32 @@ try {
         await until(`document.getElementById('dform').getAttribute('data-dirty') === 'dirty'`);
     };
     const READY = `!!document.querySelector('dialog[open] [data-adjust-tag="ours"]') && document.querySelector('dialog[open] [data-adjust-tag="ours"]').textContent !== ''`;
+    // The look of the two dialogs comes with the host bundle alone (CE-ADJUST-CSS-001); our side's tag follows the palette, light and dark.
+    const ADJUST_LOOK = `(function(){
+        var d = document.querySelector('dialog[open] [data-dms-adjust]'), html = document.documentElement, theme = html.getAttribute('data-be-theme');
+        if (!d) return 'no dialog';
+        var css = function (s) { return getComputedStyle(d.querySelector('.dms-adjust__' + s)); };
+        var probe = document.createElement('span'); d.appendChild(probe);
+        var tag = function (t) { html.setAttribute('data-be-theme', t); probe.style.background = 'var(--be-accent)'; return [css('tag--right').backgroundColor, getComputedStyle(probe).backgroundColor]; };
+        var light = tag('light'), dark = tag('dark');
+        probe.remove();
+        if (theme === null) html.removeAttribute('data-be-theme'); else html.setAttribute('data-be-theme', theme);
+        var ok = css('frame').position === 'absolute' && css('frame').boxShadow.indexOf('9999px') > 0 && css('mat').backgroundColor === 'rgb(226, 226, 226)'
+            && css('viewer').position === 'relative' && css('viewer').backgroundColor === 'rgb(122, 122, 122)' && css('layer').position === 'absolute' && css('divider').width === '2px'
+            && light[0] === light[1] && dark[0] === dark[1] && light[0] !== dark[0];
+        return ok ? 'ok' : JSON.stringify([css('frame').position, css('frame').boxShadow, css('mat').backgroundColor, css('viewer').backgroundColor, css('layer').position, css('divider').width, light, dark]);
+    })()`;
+    const VIDEO_LOOK = `(function(){
+        var s = document.querySelector('dialog[open] [data-dms-video] .dms-video__stage'), c = s && getComputedStyle(s);
+        return !c ? 'no stage' : c.position === 'relative' && c.overflow === 'hidden' && c.backgroundColor === 'rgb(226, 226, 226)' ? 'ok' : [c.position, c.overflow, c.backgroundColor].join(' ');
+    })()`;
     const ADJUST_TITLE = `(document.querySelector('dialog[open] [data-adjust-title]')||{}).textContent`;
 
     await formOpen();
     await pickOpen('tile');
     await choose('#dms-pick-tile', ['eins.jpg']);
     check('a picture uploaded in the picker: «Bild anpassen» in front, picker and form behind it', await isLayers('2/1/1/0') && await until(READY) && await ev(HIT_IN('[data-dms-adjust]')) && await ev(DFORM_KEPT), await layers());
+    check('… with its look on a page that has only the host bundle: frame, comparison, tag in light and dark', await ev(ADJUST_LOOK) === 'ok', await ev(ADJUST_LOOK));
     await click('[data-adjust-apply]');
     check('«Übernehmen»: dialog and picker go, the picture is in the field, the form kept its input, no question', await isLayers('1/0/0/0') && await until(`${VALUE('tile')} === '${dms.id}'`, 1500) && await ev(DFORM_KEPT) && await ev(ASKED) === 0,
         [await layers(), await ev(VALUE('tile')), await ev(ASKED)]);
@@ -1381,6 +1401,7 @@ try {
     await pickOpen('tile');
     await choose('#dms-pick-tile', ['film.mp4']);
     check('a film: «Video zuordnen» in front, picker and form behind it', await isLayers('2/1/0/1') && await ev(HIT_IN('[data-dms-video]')) && await ev(DFORM_KEPT), await layers());
+    check('… with its look from the host bundle: the stage', await ev(VIDEO_LOOK) === 'ok', await ev(VIDEO_LOOK));
     check('… a refused row in the form below stays in the form', await ev(`document.querySelectorAll('#drows .z77-upload-row--error').length`) === 1 && await ev(`document.querySelectorAll('[data-video-zone] [data-upload-list] .z77-upload-row--error').length`) === 0);
     check('… its own upload zone is bound', await until(`!!document.querySelector('[data-video-zone] form.is-scripted')`, 1500));
     await choose('[data-video-zone]', ['film-gross.mp4']);
@@ -1629,7 +1650,7 @@ try {
     FILES['/slot.js'] = ['application/javascript', readFileSync(join(ROOT, 'packages/module-backend/res/assets/js/content/slot.js'))];
     FILES['/editor.css'] = ['text/css', readFileSync(join(ROOT, 'packages/module-backend/res/assets/css/content/editor.css'))];
     const slotPage = (main) => ['text/html; charset=utf-8', dmsTpl({ tpl: 'bare', main,
-        head: '<meta charset="utf-8"><meta name="csrf-token" content="x">' + ['base', 'editor', 'dms'].map((n) => '<link rel="stylesheet" href="/' + n + '.css">').join(''),
+        head: '<meta charset="utf-8"><meta name="csrf-token" content="x">' + ['base', 'editor'].map((n) => '<link rel="stylesheet" href="/' + n + '.css">').join(''),
         jsFooter: ['core', 'upload', 'slot'].map((n) => '<script src="/' + n + '.js" defer></script>').join('') + '<script src="/assets/dms/js/documents/media-field.js" defer></script>' })];
     const SLOT_FORM = '<form class="ce-slot" id="slotform" data-fetch-post="' + SLOT_URL + '"><div class="be-modal__header"><h2 class="be-modal__title">Bearbeiten: Kopf</h2></div>'
         + '<div class="be-modal__body"><input id="slottext" name="text" value="Muster"><input id="slotuses" name="uses">' + dmsTpl({ tpl: 'field', id: 'tile', slot: 21 }) + dmsTpl({ tpl: 'field', id: 'tile2', slot: 21 })
@@ -1659,6 +1680,7 @@ try {
     await pickOpen('tile');
     await choose('#dms-pick-tile', ['eins.jpg']);
     check('a picture uploaded in the picker: «Bild anpassen» in front, picker and slot form behind it', await isLayers('1/1/1/0') && await until(READY) && await ev(HIT_IN('[data-dms-adjust]')) && await ev(SLOT_KEPT), await state());
+    check('… with its look from the host bundle', await ev(ADJUST_LOOK) === 'ok', await ev(ADJUST_LOOK));
     check('… inside the frame, whole', await ev(`(function(){var d=document.querySelector('dialog[open]'); if(!d) return false; var r=d.getBoundingClientRect(); return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&r.width>300;})()`),
         await ev(`(function(){var d=document.querySelector('dialog[open]'); if(!d) return null; var r=d.getBoundingClientRect(); return [r.left,r.top,r.right,r.bottom,innerWidth,innerHeight];})()`));
     check('… with the look and the corner controls of the backend\'s dialog, without a copied id', await ev(`(function(){var d=document.querySelector('dialog[open]'); return !!d && d.className==='be-modal' && d.id==='' && !d.hasAttribute('data-z77-popup-pattern') && !!d.querySelector('.be-modal__close[data-popup-close]') && !!d.querySelector('[data-popup-fullscreen]');})()`));

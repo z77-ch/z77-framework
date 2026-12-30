@@ -51,5 +51,9 @@
 // The pending state of every request (PENDING-001): core.js sets it, nothing per screen.
 @use '../../../kernel/shared/res/scss/components/pending';
 @use 'components/pending-host';
+// module-dms outside the Drive page: the media field with its picker, and the two dialogs the picker
+// opens («Bild anpassen», «Video zuordnen»). In this order: the second shares classes of the first.
 @use '../../../module-dms/res/scss/components/media';
+@use '../../../module-dms/res/scss/components/image-adjust';
+@use '../../../module-dms/res/scss/components/video-assign';
 @use 'components/dms-host';

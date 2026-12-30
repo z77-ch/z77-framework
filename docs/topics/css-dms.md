@@ -74,8 +74,8 @@ packages/module-dms/res/scss/
 │   ├── _tree.scss         .dms-tree — left folder hierarchy (depth via --dms-depth)
 │   ├── _filelist.scss     .dms-file — middle document rows (thumbnail / kind icon, badge, actions)
 │   ├── _preview.scss      .dms-preview — right pane (media + metadata + actions)
-│   ├── _image-adjust.scss .dms-adjust — «Bild anpassen» dialog (crop frame, comparison); in the host's popup, OUTSIDE `.dms`
-│   ├── _video-assign.scss .dms-video — «Video zuordnen» dialog (stage); same place, shares the mat / panel / slider of .dms-adjust
+│   ├── _image-adjust.scss .dms-adjust — «Bild anpassen» dialog (crop frame, comparison); in the host's popup — NOT in dms.css, compiled into the HOST bundle like _media
+│   ├── _video-assign.scss .dms-video — «Video zuordnen» dialog (stage); same bundle, shares the mat / panel / slider and the tokens of .dms-adjust
 │   └── _media.scss        .dms-media-field / .dms-pick — NOT in dms.css: compiled into the HOST bundle (backend base.scss), bound in _dms-host.scss
 └── dms.scss               Entry: the single always-loaded bundle (tokens + base + components)
 ```
@@ -104,7 +104,7 @@ packages/module-dms/res/assets/css/
 | Radius, shadow, transition, z-index | `tokens/_effects.scss` |
 | `.dms`-scoped base element styles, `.dms--fill`, the `.dms-rowmenu` trigger | `base/_base.scss` |
 | `.dms-` prefixed components | `components/_*.scss` (one partial per block, see the tree above) |
-| Media field / picker (host bundle, not `dms.css`) | `components/_media.scss` + its binding in the host's `_dms-host.scss` |
+| Media field / picker, «Bild anpassen», «Video zuordnen» (host bundle, not `dms.css`) | `components/_media.scss`, `_image-adjust.scss`, `_video-assign.scss` + their binding in the host's `_dms-host.scss`; build with `npm run build:backend` |
 
 ## dms tokens (--dms-*)
 
@@ -150,9 +150,9 @@ host only and, at equal specificity but later load order, would override the bin
 
 ## rules
 
-- When a dms component must render OUTSIDE the Drive page (the media field in any backend form, the media picker window over any page — documents.md MEDIA-PICK-001) → MUST live in its own partial (`components/_media.scss`) that the HOST compiles into its own bundle (backend: `base.scss`) and binds in its host file (`_dms-host.scss`, `.be .dms-media-field, .be .dms-pick`); its neutral defaults (`--dms-media-*`) stand on the component roots, not on `.dms` — the `.dms` wrapper and `dms.css` are not on those pages (the split of the shared `_windows.scss` / `_upload.scss`). MUST NOT add it to `dms.scss` (it would not reach the pages that need it and would load twice on the Drive).
+- When a dms component must render OUTSIDE the Drive page (the media field in any backend form, the media picker window over any page — documents.md MEDIA-PICK-001 —, the two dialogs the picker opens) → MUST live in its own partial (`components/_media.scss`, `_image-adjust.scss`, `_video-assign.scss`) that the HOST compiles into its own bundle (backend: `base.scss`) and binds in its host file (`_dms-host.scss`, `.be .dms-media-field, .be .dms-pick` and `.be .dms-adjust, .be .dms-video`); its neutral defaults (`--dms-media-*`, `--dms-adjust-*`) stand on the component roots, not on `.dms` — the `.dms` wrapper and `dms.css` are not on those pages (the split of the shared `_windows.scss` / `_upload.scss`). MUST NOT add it to `dms.scss` (it would not reach the pages that need it and would load twice on the Drive).
 - When styling any colour, font, spacing, radius, shadow, transition, or z-index in dms CSS → MUST reference a `--dms-*` token; values MUST NOT be hardcoded outside `tokens/_*.scss`. Exception as built: the two popup dialogs (DMS-POPUP-001).
-- When a dms dialog renders in the host's popup (outside the `.dms` wrapper, like the ⋮ menu) → MUST take fields, buttons, tabs, selects and badges from the HOST's classes (`.be-*`); MUST NOT read `--dms-*` there — the tokens stand on `.dms` and do not resolve in the popup. Its own controls live in their own partial inside `dms.scss` (the dialog opens from the Drive page only, where `dms.css` is loaded) (DMS-POPUP-001).
+- When a dms dialog renders in the host's popup (outside the `.dms` wrapper, like the ⋮ menu) → MUST take fields, buttons, tabs, selects and badges from the HOST's classes (`.be-*`); MUST NOT read the `.dms` tokens there — they stand on `.dms` and do not resolve in the popup — and MUST NOT read `--be-*`: what must follow the host is a token on the dialog's root (`--dms-adjust-*`), bound host-side. When the media picker opens it too, the rule above applies: host bundle, not `dms.scss` (DMS-POPUP-001).
 - When declaring `--dms-*` tokens → MUST place them on the `.dms` wrapper selector in `tokens/_*.scss`; MUST NOT declare design tokens on `:root` (ADR-018).
 - When adding a token a dms component needs → MUST add it to `.dms` (keep the set complete); MUST NOT rely on a host token leaking into the fragment.
 - When a `--dms-*` colour must follow the host's palette or theme → MUST bind it HOST-side by redeclaring it on a two-class selector in the host's own bundle (backend: `.be .dms { --dms-x: var(--be-y) }` in `components/_dms-host.scss`); MUST NOT reference `--be-*` / `--fe-*` from dms SCSS and MUST NOT add a host-specific theme selector (`[data-be-theme="dark"] .dms`) to `tokens/_colors.scss` — both break every other host (DMS-HOST-BIND-001).
@@ -178,7 +178,7 @@ host only and, at equal specificity but later load order, would override the bin
 
 ## known issues
 
-- **DMS-POPUP-001** — the rule's «the dialog opens from the Drive page only» no longer holds: the media picker opens both dialogs over any page with a media field, and only the page editor loads `dms.css` besides the Drive ([`content.md`](content.md) CE-ADJUST-CSS-001, open). Added 2026-12-30 (doc catch-up for `_image-adjust.scss`, 2026-12-28, and `_video-assign.scss`, 2026-12-29). Don't assume everything in `dms.css` is token-driven: «Bild anpassen» (`.dms-adjust`) and «Video zuordnen» (`.dms-video`) render in the host's popup, outside `.dms`, so `--dms-*` does not resolve there. Their own controls carry LITERALS of the owner's boards («Bildwerkzeug Drive» 3a / 3b, «Videotyp Drive» V1 / V2, decided in black and white): `#e2e2e2` mat and stage, `#7a7a7a` viewer, `#262626` / `#fff` frame, meter, tags, divider, knob, px geometry. They therefore do NOT follow palette or dark mode. Three places read HOST tokens directly, with a literal fallback (`--be-muted`, `--be-accent` / `--be-on-accent` on `__tag--right`, `--font-size-sm` / `-md`) — against the rule that dms SCSS references no `--be-*`; a second host gets the fallbacks. Open: a `--dms-adjust-*` set on the component roots, bound host-side as `--dms-media-*` is. **Not verified live** in dark mode.
+- **DMS-POPUP-001** — added 2026-12-30, host binding built the same day. «Bild anpassen» (`.dms-adjust`) and «Video zuordnen» (`.dms-video`) are compiled into the host bundle (see rules). What follows the host are five tokens on their roots, `--dms-adjust-muted` / `-accent` / `-on-accent` / `-font-size-sm` / `-font-size-md`: small text and `__tag--right`; the backend binds them in `_dms-host.scss`. **Still literals, and still open:** the colours and px geometry of the owner's boards («Bildwerkzeug Drive» 3a / 3b, «Videotyp Drive» V1 / V2, decided in black and white): `#e2e2e2` mat and stage, `#7a7a7a` viewer, `#262626` / `#fff` frame, slider, meter, left tag, divider, knob. Don't assume they follow palette or dark mode: the `#262626` meter and slider stand on the dialog's own ground and are hard to see on a dark one. Whether they should follow is an owner decision. **Not seen live** in dark mode.
 
 - **DMS-MENU-001** — added 2026-10-22 (documents.md). Don't assume the Drive's ⋮ menu is styled by the fragment: core.js builds the menu box in `<body>`, OUTSIDE the `.dms` wrapper — as the dialog it replaced, it takes the HOST's classes (`.be-menu`, `.be-menu__switch`, `.be-switch`, `.be-icon` from the backend's `components/_menu.scss`), so no `--dms-*` mapping is needed and `_dms-host.scss` stays as it is. A non-backend host that embeds the Drive must bring `.be-menu` (it had to bring `.be-actions` / `.be-switch` before). Only the trigger is a DMS look: `.dms-rowmenu[aria-expanded="true"]` keeps its hover colours while its menu is open (`base/_base.scss`).
 - **DMS-HOST-BIND-002** — added 2026-10-17 (css-backend.md audit point 5, ADR-051 addendum).
@@ -308,7 +308,7 @@ host only and, at equal specificity but later load order, would override the bin
 ## pending
 
 - **Share materialization components** — the last R6 piece without CSS (`public/share/<hash>/…`, not built; tracked in [`documents.md`](documents.md) pending). Upload, ACL and delivery-mode controls are built (combined edit modal, 2026-07-03).
-- **A second host for the Drive (frontend / member)** — not built; the backend is the only host. Such a host must load `dms.css`, bind the `--dms-*` colours in its own bundle (DMS-HOST-BIND-001) and bring the menu classes the ⋮ uses (DMS-MENU-001).
+- **A second host for the Drive (frontend / member)** — not built; the backend is the only host. Such a host must load `dms.css`, compile `_image-adjust.scss` and `_video-assign.scss` (and `_media.scss` for a media field) into its own bundle, bind the `--dms-*` colours there (DMS-HOST-BIND-001) and bring the menu classes the ⋮ uses (DMS-MENU-001).
 - **DMS-THUMB-TINT-001** — the five hardcoded thumbnail tile colours (see known issues) are still to be moved onto tokens.
-- **DMS-POPUP-001** — the two popup dialogs carry board literals and read `--be-*` with fallbacks; a `--dms-adjust-*` set with a host binding is not built.
+- **DMS-POPUP-001** — the board literals of the two popup dialogs do not follow palette or dark mode; owner decision, see known issues.
 - **A host token override over `.dms`** — never exercised: a project overriding a `--dms-*` token from the host side and checking the fragment follows (unverified). The backend host itself is in daily use.

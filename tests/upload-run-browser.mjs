@@ -66,10 +66,9 @@ function dmsTpl(input) {
     return r.stdout;
 }
 for (const name of ['image-adjust', 'media-pick', 'media-field']) FILES['/assets/dms/js/documents/' + name + '.js'] = ['application/javascript', readFileSync(join(ROOT, 'packages/module-dms/res/assets/js/documents/' + name + '.js'))];
-FILES['/dms.css'] = ['text/css', readFileSync(join(ROOT, 'packages/module-dms/res/assets/css/dms.css'))];
 FILES['/dms/pic.svg'] = ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1600"><rect width="1100" height="1600" fill="#777"/></svg>'];
 FILES['/dms/grid'] = ['text/html; charset=utf-8', '<div class="dms-pick__list" data-fetch-region="dms-pick-tile-list" data-fetch-region-src="/dms/grid" data-dms-pick-grid><p>Einträge neu</p></div>'];
-FILES['/dms.html'] = ['text/html; charset=utf-8', '<!DOCTYPE html><html lang="de" class="be"><head><meta charset="utf-8"><meta name="csrf-token" content="x"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/dms.css"></head>'
+FILES['/dms.html'] = ['text/html; charset=utf-8', '<!DOCTYPE html><html lang="de" class="be"><head><meta charset="utf-8"><meta name="csrf-token" content="x"><link rel="stylesheet" href="/base.css"></head>'
     + '<body><div id="flash-messages"></div><div id="messages"></div><main>' + dmsTpl({ tpl: 'field', id: 'tile', slot: 21 }) + '</main>'
     + '<dialog id="z77-popup" class="be-modal" data-z77-popup><div class="be-modal__inner"><button type="button" class="be-modal__close" data-popup-close aria-label="Schliessen">×</button><div class="z77-popup__body" data-z77-popup-body></div></div></dialog>'
     + '<script src="/core.js"></script><script src="/upload.js"></script><script src="/assets/dms/js/documents/media-field.js"></script><script src="/probe.js"></script></body></html>'];
