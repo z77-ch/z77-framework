@@ -27,7 +27,7 @@
 </ol>
 
 <h4>Bilder</h4>
-<p>Ein Bildblock holt sein Bild aus dem <strong>Drive</strong> (Ablage «Inhalte»): im Block <strong>Auswählen …</strong>. Nur öffentliche Bilder sind wählbar und erscheinen auf der Webseite.</p>
+<p>Ein Bildblock holt sein Bild aus dem <strong>Drive</strong>: im Block <strong>Auswählen …</strong>. Jeder Abschnitt hat dort seinen eigenen Ordner (unter «Inhalte»); ein Bild aus einem anderen Ordner wird als Kopie übernommen. Nur öffentliche Bilder sind wählbar und erscheinen auf der Webseite.</p>
 
 <h4>Menü, Adresse, Google</h4>
 <ul>

@@ -184,6 +184,8 @@ $fieldError = function (string $name) use ($validator): string {
                 'name'      => 'blocks',
                 'actions'   => $actions,
                 'documents' => $documents ?? null,
+                // The folder of a picture follows from the stored slug; a new content has none yet.
+                'documentScope' => $isNew ? '' : $content->getSlug(),
                 'faults'    => $blockFaults,
                 'id'        => $validator->hasFieldError('blocks') ? 'content-blocks' : '',
             ], 'Z77\\Shared'); ?>

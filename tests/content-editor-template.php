@@ -270,16 +270,27 @@ $identity = [
 foreach ($identity as $label => $case) {
     $docs = $case['docs'] ? new StubDocuments() : null;
     $html = renderEditor($case['vars'] + ['documents' => $docs] + $richBase);
-    $sha  = hash('sha256', str_replace("\r\n", "\n", $html));
+    // Since 2026-12-30 a media field gets the area of its block (a new document: the sentence) where it
+    // got the picker's root (CONTENT-AREA-FOLDER-001). With the root put back, the bytes are the old ones.
+    $old  = preg_replace('/&quot;(?:area&quot;:\{[^}]*\}|locked&quot;:&quot;[^&]*&quot;)/', '&quot;root&quot;:&quot;42&quot;', $html);
+    $sha  = hash('sha256', str_replace("\r\n", "\n", $old));
     check("{$label}: same bytes as before the move", $sha === $case['sha']); // hashes renewed 2026-12-22: the slot-target title and the orphan label «nicht in der Struktur, bleibt erhalten» without «—» (TEXT-DASH-001), diffed against d0b2b675, nothing else; 2026-12-08: «Schliessen» removed (ADR-049 addendum); 2026-12-09: whitespace of the «Gruppe» block (field not rendered without groups) — diffed, nothing else; 2026-12-20: the required mark on the labels — without that class the old bytes
     if ($sha !== $case['sha']) {
         echo "       got {$sha} (" . strlen($html) . " bytes)\n";
     }
     if ($docs !== null) {
-        $fields = substr_count($html, '<dms-stub ');
-        check("{$label}: the picker root asked at most once", $fields === 0 ? $docs->rootCalls === 0 : $docs->rootCalls === 1);
+        check("{$label}: the picker root is not asked, opening the form makes nothing in the store", $docs->rootCalls === 0 && !str_contains($html, '&quot;root&quot;'));
+        preg_match_all('/<dms-stub [^>]*data-context="([^"]*)"/', $html, $stubs);
+        $given = array_map(static fn (string $c): array => (array)json_decode(html_entity_decode($c, ENT_QUOTES), true), $stubs[1]);
+        $want  = ($case['vars']['isNew'] ?? false) ? null : ['slug' => 'faq', 'slot' => $case['vars']['blueprint'] === null ? null : 'main'];
+        check("{$label}: every media field, the row template's too, names the area" . ($want === null ? ': none yet, the sentence instead' : ''), $given !== []
+            && array_filter($given, static fn (array $c): bool => ($c['area'] ?? null) !== $want || ($c['locked'] ?? null) !== ($want === null ? 'Nach dem ersten Speichern wählbar' : null)) === []);
     }
 }
+$rooted = new StubDocuments();
+$html   = (new StubRenderer())->partial('partials/blockEditor', ['schemas' => $richSchemas, 'blocks' => $richBlocks, 'documents' => $rooted], 'Z77\\Shared');
+check('a host that names no scope (the newsletter): the picker root, asked once, no area', $rooted->rootCalls === 1
+    && substr_count($html, '&quot;root&quot;:&quot;42&quot;') === substr_count($html, '<dms-stub ') && !str_contains($html, '&quot;area&quot;') && !str_contains($html, '&quot;locked&quot;'));
 
 echo "the shared partial for a second block registry (newsletter mail blocks, ADR-062)\n";
 $mailSchemas = [

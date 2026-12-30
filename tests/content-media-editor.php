@@ -7,19 +7,23 @@
  *   (A) the editor (backend popup, fetch): kind `document` is THE media field — its hidden input
  *       carries `data-bf` / `data-bk="document"` and no `name` (only `blocks` is posted), top
  *       level (`media-image`) AND inside the gallery row `<template>` (`data-bf-sub`); object rows
- *       carry ↑ / ↓; the answer loads `documents/media-field` with the editor; «Auswählen …» opens
- *       the picker at the content partition: module key `content`, created on first need with
- *       the name «Inhalte» and made public;
- *   (B) the save judges a CHANGED reference through `ContentExtensions::documents()` (module-dms
- *       `ContentDocuments`): a public image is taken; an unknown id, a PDF, a protected image,
- *       an image the user may not read and a protected gallery item are refused with the
- *       reason, nothing written;
+ *       carry ↑ / ↓; the answer loads `documents/media-field` with the editor. «Auswählen …» names
+ *       the AREA (CONTENT-AREA-FOLDER-001 stage 3): page and slot, or the document alone without a
+ *       blueprint; a new document says «Nach dem ersten Speichern wählbar». Opening a form makes no
+ *       folder, the first click does: the content partition (module key `content`, «Inhalte», public)
+ *       and the area's folder;
+ *   (B) the save judges a reference that is NEW in its area through `ContentExtensions::documents()`
+ *       (module-dms `ContentDocuments`): a public image of the area's folder is taken; an unknown
+ *       id, a PDF, a protected image, one of another folder, one the user may not read and a
+ *       protected gallery item are refused with the reason, nothing written. (B2) A page with fixed
+ *       areas: each compares its own SET of ids — another order asks nothing, a picture of another
+ *       area is refused, a type is asked only where the folder has a list;
  *   (C) a reference already STORED is not asked again: a document that turned inactive since
  *       does not block a save, a newly chosen inactive one is refused;
  *   (D) the slot editor (the bare page in the website's iframe): the script on the page, the
  *       field in the form, the same check on its save; the page links the host bundle only, and that
  *       bundle has every rule of «Bild anpassen» / «Video zuordnen», bound to the host (CE-ADJUST-CSS-001);
- *   (E) the content partition is made public ONLY when created: a person's later «geschützt»
+ *   (E) the content partition is made public ONLY when created (by the picker): a person's later «geschützt»
  *       stays; a project remaps it with `dmsConfig['moduleFolders']` (`content` → an existing
  *       partition), which is used as it is — never switched public.
  *
@@ -97,6 +101,11 @@ $projectConfig = static function (array $extra = []) use ($site, $repo): void {
     $extra += ['contentBlueprints' => ['galerie' => [
         ['key' => 'bild', 'type' => 'media-image', 'label' => 'Titelbild'],
         ['key' => 'fotos', 'type' => 'media-gallery', 'label' => 'Fotos'],
+    ], 'start' => [
+        ['key' => 'slider', 'type' => 'media-gallery', 'label' => 'Slider'],
+        ['key' => 'teasers', 'type' => 'media-gallery', 'label' => 'Teaser'],
+        ['key' => 'grossesBild', 'type' => 'media-gallery', 'label' => 'Grosses Bild'],
+        ['key' => 'bild', 'type' => 'media-image', 'label' => 'Bild'],
     ]]];
     file_put_contents($site . '/project-override/src/App/Config/dmsConfig.inc.php', "<?php\n\$c = require " . var_export($repo . '/packages/module-dms/src/App/Config/dmsConfig.inc.php', true) . ";\n"
         . 'return array_replace($c, ' . var_export($extra, true) . ");\n");
@@ -135,6 +144,9 @@ $seed(12, 3, 'intern', 'png', 'image/png', 'image', $png);
 $seed(13, 2, 'zweites', 'png', 'image/png', 'image', $png);
 $seed(14, 5, 'geheim', 'png', 'image/png', 'image', $png);
 $seed(15, 2, 'drittes', 'png', 'image/png', 'image', $png);
+foreach ([16, 17, 18, 20, 21, 22, 23, 30, 31, 32, 40] as $id) { // 17 and 18 stay here: stock from before the rule
+    $seed($id, 2, 'bild-' . $id, 'png', 'image/png', 'image', $png);
+}
 mkdir($site . '/data/documents', 0777, true);
 $docsFile    = $site . '/data/documents/documents.json';
 $foldersFile = $site . '/data/documents/folders.json';
@@ -250,21 +262,31 @@ $template = static function (string $html, string $type): string {
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(A) the editor\n";
-check('no content partition before the editor needs one', $partition('content') === null);
+$folders  = static fn (): int => count($readJson($foldersFile));
+$linkOf   = static fn (string $area): string => '#data-window-open="/backend/documents/drive/pick-area\?target=dms-mf-[0-9a-f]{8}&amp;' . preg_quote($area, '#') . '&amp;accept=image&amp;label=Bild&amp;public=1"#';
+$bySlug   = static function (string $path) use ($readJson, $foldersFile, $partition): int {
+    $id = (int) ($partition('content')['id'] ?? -1);
+    foreach (explode('/', $path) as $part) {
+        $id = (int) (array_values(array_filter($readJson($foldersFile), static fn (array $f): bool => (int) ($f['parent_id'] ?? 0) === $id && $f['slug'] === $part))[0]['id'] ?? -1);
+    }
+    return $id;
+};
+/** The click on «Auswählen …» in an area; its folder, 0 when there is none. */
+$click    = static function (Closure $who, string $t, string $page, ?string $slotKey = null) use ($get): array {
+    [$s, $html] = $get($who, $t, '/backend/documents/drive/pick-area?' . http_build_query(['target' => 'f1', 'area' => $page, 'area_slot' => $slotKey, 'accept' => 'image', 'label' => 'Bild', 'public' => '1']));
+    return [preg_match('/name="slot" value="(\d+)"/', $html, $m) === 1 ? (int) $m[1] : 0, $html, $s];
+};
+$start = $folders();
 [$s, $html] = $get($chef, $chefToken, '/backend/content/content/add');
-$content = $partition('content');
 check('the editor opens', $s === 200 && str_contains($html, 'data-ce-editor'), "{$s} " . substr($html, 0, 200));
-check('… the content partition: module key `content`, «Inhalte», below the drive root, public', $content !== null && ($content['name'] ?? '') === 'Inhalte'
-    && (int) ($content['parent_id'] ?? 0) === 1 && ($content['delivery_mode'] ?? null) === 'public', json_encode($content));
-$cid  = (int) ($content['id'] ?? 0);
 $tpl  = $template($html, 'media-image');
 check('media-image: THE media field, its input with data-bf + data-bk="document" and no name', str_contains($tpl, 'data-media-field ')
     && preg_match('#<input type="hidden" data-bf="documentId" data-bk="document" value="" data-media-field-input>#', $tpl) === 1, substr($tpl, 0, 600));
-check('… «Auswählen …» opens the picker at the content partition, images, public', str_contains($tpl, 'data-window-open="/backend/documents/drive/pick?target=dms-mf-')
-    && str_contains($tpl, '&amp;root=' . $cid . '&amp;accept=image&amp;public=1"'));
+$gtpl = $template($html, 'media-gallery');
+check('a new document has no folder yet: each media field says so and opens nothing, in a list row too', str_contains($tpl, 'Nach dem ersten Speichern wählbar') && str_contains($gtpl, 'Nach dem ersten Speichern wählbar')
+    && !str_contains($html, 'data-media-field-pick') && !str_contains($html, 'data-media-field-clear') && !str_contains($html, '/drive/pick'), substr($tpl, 0, 900));
 check('kind `url` (media-image › link) is a text input: the browser must not refuse `/contact` (CE-URL-001)', preg_match('#<input type="text" inputmode="url" spellcheck="false" data-bf="link"#', $tpl) === 1
     && !str_contains($html, 'type="url"'), substr($tpl, 0, 900));
-$gtpl =$template($html, 'media-gallery');
 check('media-gallery: the row template holds a media field with data-bf-sub', preg_match('#<template data-ce-row-tpl>.*data-bf-sub="documentId" data-bk="document".*data-media-field-input.*</template>#s', $gtpl) === 1, substr($gtpl, 0, 400));
 check('… the object row carries ↑ / ↓', str_contains($gtpl, 'data-ce-row-up') && str_contains($gtpl, 'data-ce-row-down'));
 $envelope = preg_match('#<script type="application/json" data-z77-envelope>(.*?)</script>#s', $html, $e) === 1 ? (array) json_decode($e[1], true) : [];
@@ -273,84 +295,158 @@ $media    = array_values(array_filter($scripts, static fn (array $c): bool => st
 check('the answer loads documents/media-field with the editor (init dms-media-field, the popup body)', ($media['init'] ?? '') === 'dms-media-field'
     && ($media['scope'] ?? '') === '[data-z77-popup-body]' && count($scripts) === 2, json_encode($scripts));
 
+[$answer, $saved] = $add($erna, $ernaToken, 'notiz', []);
+check('a free document: saved without blocks', $saved, substr(strip_tags($answer[1]), 0, 300));
+$open = static fn (Closure $who, string $t, string $slug): string => $get($who, $t, '/backend/content/content/edit?slug=' . $slug . '&language=de&variant=')[1];
+$html = $open($erna, $ernaToken, 'notiz');
+check('… now its media fields name the document as their area, no slot, no root', preg_match($linkOf('area=notiz'), $template($html, 'media-image')) === 1 && !str_contains($html, 'root=') && !str_contains($html, 'ersten Speichern'), substr($template($html, 'media-image'), 0, 900));
+check('… the row a list clones carries it too', preg_match('#<template data-ce-row-tpl>.*?</template>#s', $template($html, 'media-gallery'), $row) === 1 && preg_match($linkOf('area=notiz'), $row[0]) === 1);
+
+file_put_contents($site . '/data/content/start.de.json', json_encode(['slug' => 'start', 'language' => 'de', 'title' => 'Start', 'active' => true, 'blocks' => []]));
+$html  = $open($erna, $ernaToken, 'start');
+$cards = [];
+foreach (preg_split('/(?=<div class="ce-block )/', $html) ?: [] as $part) {
+    if (preg_match('/^<div class="ce-block [^>]*data-key="([^"]+)"/', $part, $m) === 1) {
+        $cards[$m[1]] = $part;
+    }
+}
+check('a page with fixed areas: each card its own, the empty row of its list too', array_keys($cards) === ['slider', 'teasers', 'grossesBild', 'bild']
+    && preg_match('#<template data-ce-row-tpl>.*?</template>#s', $cards['slider'], $row) === 1 && preg_match($linkOf('area=start&amp;area_slot=slider'), $row[0]) === 1
+    && substr_count($cards['teasers'], 'area_slot=teasers') > 0 && !str_contains($cards['teasers'], 'area_slot=slider') && str_contains($cards['bild'], 'area_slot=bild'), implode(',', array_keys($cards)) . ' ' . substr($cards['slider'] ?? '', 0, 900));
+check('opening a form makes nothing: no partition, no folder', $partition('content') === null && $folders() === $start, json_encode($partition('content')));
+
+[$noteDir, $html, $s] = $click($reto, $retoToken, 'notiz');
+$content = $partition('content');
+$cid     = (int) ($content['id'] ?? 0);
+check('the first «Auswählen …», by an EDITOR: the content partition («Inhalte», public) and the document\'s folder', $s === 200 && $noteDir > 0 && $noteDir === $bySlug('notiz') && ($content['name'] ?? '') === 'Inhalte'
+    && (int) ($content['parent_id'] ?? 0) === 1 && ($content['delivery_mode'] ?? null) === 'public', "{$s} " . json_encode($content));
 // The editor role (owner 2026-11-11): the new partition grants `editor` write and `admin`
 // manage — role ACEs match by exact name, so each role is granted on its own.
 $aces    = $readJson($site . '/data/documents/access_control.json');
 $roleAce = static fn (string $role): ?string => (array_values(array_filter($aces, static fn (array $a): bool => ($a['resource_type'] ?? '') === 'folder'
     && (int) ($a['resource_id'] ?? 0) === $cid && ($a['subject_type'] ?? '') === 'role' && ($a['subject_id'] ?? '') === $role))[0] ?? [])['rights'] ?? null;
 check('… granted: `editor` write, `admin` manage on the new partition', $roleAce('editor') === 'write' && $roleAce('admin') === 'manage', json_encode($aces));
-$pickQ = ['target' => 'f1', 'root' => (string) $cid, 'accept' => 'image', 'public' => '1'];
-[$s, $html] = $get($reto, $retoToken, '/backend/documents/drive/pick?' . http_build_query($pickQ));
-check('an EDITOR opens the picker at the content partition', $s === 200 && str_contains($html, 'data-window="dms-pick"'), "{$s} " . substr($html, 0, 300));
-check('… one folder, nothing below it: no tree column, the grid takes the width', !str_contains($html, 'dms-pick__tree') && str_contains($html, 'dms-pick__body--single'));
-$boundary = 'z77' . bin2hex(random_bytes(8));
-$body     = '';
-foreach ($pickQ + ['folder_id' => (string) $cid] as $k => $v) {
-    $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$k}\"\r\n\r\n{$v}\r\n";
-}
-$body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"Redaktor.png\"\r\nContent-Type: application/octet-stream\r\n\r\n" . TestPng::bytes(80, 50) . "\r\n--{$boundary}--\r\n";
-$up    = $json($reto('/backend/documents/drive/pick-upload', $body, array_merge($fetch($retoToken), ["Content-Type: multipart/form-data; boundary={$boundary}"])));
+[$slider, $html] = $click($reto, $retoToken, 'start', 'slider');
+check('start › slider: the window stands on <content>/start/slider, two tabs, no folder tree', $slider > 0 && $slider === $bySlug('start/slider') && str_contains($html, '>In diesem Ordner</a>') && str_contains($html, '>Aus dem Drive</a>')
+    && !str_contains($html, 'dms-pick__tree'), substr($html, 0, 400));
+$upload = static function (int $slot, string $name, string $bytes) use ($reto, $retoToken, $fetch, $json): array {
+    $boundary = 'z77' . bin2hex(random_bytes(8));
+    $body     = '';
+    foreach (['target' => 'f1', 'slot' => (string) $slot, 'accept' => 'image', 'public' => '1'] as $k => $v) {
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$k}\"\r\n\r\n{$v}\r\n";
+    }
+    $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"{$name}\"\r\nContent-Type: application/octet-stream\r\n\r\n{$bytes}\r\n--{$boundary}--\r\n";
+    return $json($reto('/backend/documents/drive/pick-upload', $body, array_merge($fetch($retoToken), ["Content-Type: multipart/form-data; boundary={$boundary}"])));
+};
+$up      = $upload($slider, 'Redaktor.png', TestPng::bytes(80, 50));
 $retoDoc = (int) ($up['data']['id'] ?? 0);
-check('… uploads into it', ($up['status'] ?? '') === 'success' && $retoDoc > 0, json_encode($up));
+$docRow  = static fn (int $id): array => array_values(array_filter($readJson($docsFile), static fn (array $r): bool => (int) $r['id'] === $id))[0] ?? [];
+check('… he uploads into it', ($up['status'] ?? '') === 'success' && $retoDoc > 0 && (int) ($docRow($retoDoc)['folder_id'] ?? 0) === $slider, json_encode($up));
 [$s] = $get($reto, $retoToken, '/backend/documents/document/preview?id=' . $retoDoc . '&variant=s');
 check('… and loads its thumbnail (document/preview is EDITOR)', $s === 200, (string) $s);
 [$s] = $get($reto, $retoToken, '/backend/documents/drive/list');
 check('… the Drive itself stays closed to him', $s !== 200, (string) $s);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
-echo "(B) the save judges a changed reference\n";
-[$answer, $saved] = $add($erna, $ernaToken, 'mit-bild', [$image('10')]);
-check('a public image: saved', $saved, substr($answer[1], 0, 300));
-$stored = $readJson($site . '/data/content/mit-bild.de.json');
-check('… the id stored as the editor sent it', ($stored['blocks'][0]['documentId'] ?? null) === '10', json_encode($stored['blocks'] ?? null));
+echo "(B) the save judges a reference that is new in its area\n";
+[$teasers] = $click($reto, $retoToken, 'start', 'teasers');
+[$cover]   = $click($reto, $retoToken, 'start', 'bild');
+foreach ([10 => $noteDir, 11 => $noteDir, 13 => $noteDir, 15 => $noteDir, 16 => $noteDir, 20 => $slider, 21 => $slider, 22 => $slider, 23 => $slider, 30 => $teasers, 31 => $teasers, 40 => $cover] as $id => $dir) {
+    $patch($docsFile, $id, ['folder_id' => $dir] + ($id === 16 ? ['delivery_mode' => 'protected'] : []));
+}
+/** The dialog opened and saved: the answer. */
+$save = static function (Closure $who, string $t, string $slug, array $blocks) use ($open, $post): array {
+    $html = $open($who, $t, $slug);
+    preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $c);
+    preg_match('/name="entity_hash" value="([^"]+)"/', $html, $h);
+    return $post($who, $t, '/backend/content/content/edit?slug=' . $slug . '&language=de&variant=', [
+        'entity_csrf' => $c[1] ?? '', 'entity_hash' => $h[1] ?? '', 'title' => 'Titel ' . $slug, 'active' => true, 'blocks' => json_encode($blocks)]);
+};
+$ok      = static fn (array $answer): bool => ($json($answer)['status'] ?? '') === 'success';
+$says    = static fn (array $answer, string $word): bool => !$ok($answer) && str_contains(html_entity_decode($answer[1], ENT_QUOTES), $word);
+$stored  = static fn (string $slug): array => $readJson("{$site}/data/content/{$slug}.de.json")['blocks'] ?? [];
+$short   = static fn (array $answer): string => substr((string) preg_replace('/\s+/', ' ', strip_tags($answer[1])), 0, 500);
+
+[$answer, $saved] = $add($erna, $ernaToken, 'neu', [$image('10')]);
+check('a new free document that names a picture (a crafted post): refused, nothing written', !$saved && $says($answer, 'Den Inhalt «neu» gibt es nicht'), $short($answer));
+check('… its form keeps the choice locked', str_contains($answer[1], 'Nach dem ersten Speichern wählbar') && !str_contains($answer[1], 'data-media-field-pick'));
+$answer = $save($erna, $ernaToken, 'notiz', [$image('10')]);
+check('a public image of the document\'s folder: saved', $ok($answer), $short($answer));
+check('… the id stored as the editor sent it', ($stored('notiz')[0]['documentId'] ?? null) === '10', json_encode($stored('notiz')));
 foreach ([
     ['an unknown id', [$image('999')], 'nennt kein Dokument, das es gibt (Nr. 999)'],
     ['a PDF', [$image('11')], 'Nr. 11 ist kein Bild'],
-    ['a protected image', [$image('12')], 'Nr. 12: Nicht öffentlich (geschützt). Hier sind nur öffentlich ausgelieferte Dokumente wählbar'],
+    ['a protected image', [$image('16')], 'Nr. 16: Nicht öffentlich (geschützt). Hier sind nur öffentlich ausgelieferte Dokumente wählbar'],
+    ['an image of another folder', [$image('17')], 'Nr. 17 liegt nicht im Ordner dieses Feldes'],
     ['an image the user may not read (as if unknown)', [$image('14')], 'nennt kein Dokument, das es gibt (Nr. 14)'],
-    ['a gallery with a protected item', [$gallery(['10', '12'])], 'Eintrag 2, «Bild» Nr. 12: Nicht öffentlich (geschützt)'],
-] as $n => [$label, $blocks, $message]) {
-    [$answer, $saved] = $add($erna, $ernaToken, 'falsch-' . $n, $blocks);
-    check("refused: {$label}, with the reason, nothing written", !$saved && str_contains($answer[1], htmlspecialchars($message, ENT_QUOTES)) || (!$saved && str_contains($answer[1], $message)),
-        substr(strip_tags($answer[1]), 0, 400));
+    ['a gallery with a protected item', [$gallery(['10', '16'])], 'Eintrag 2, «Bild» Nr. 16: Nicht öffentlich (geschützt)'],
+] as [$label, $blocks, $message]) {
+    $answer = $save($erna, $ernaToken, 'notiz', $blocks);
+    check("refused: {$label}, with the reason, nothing written", $says($answer, $message) && ($stored('notiz')[0]['type'] ?? '') === 'media-image', $short($answer));
 }
-[$answer, $saved] = $add($chef, $chefToken, 'chef-geheim', [$image('14')]);
-check('the super user may read Geheim, but it is not public: refused for that', !$saved && str_contains($answer[1], 'Nr. 14: Nicht öffentlich'), substr(strip_tags($answer[1]), 0, 300));
-[$answer, $saved] = $add($erna, $ernaToken, 'galerie-ok', [$gallery(['10', '13'])]);
-check('a gallery of public images: saved', $saved, substr(strip_tags($answer[1]), 0, 300));
-
-[, $html] = $get($erna, $ernaToken, '/backend/content/content/edit?slug=mit-bild&language=de&variant=');
+$answer = $save($erna, $ernaToken, 'notiz', [$image('10'), $gallery(['10', '13'])]);
+check('a gallery of public images beside it: saved', $ok($answer), $short($answer));
+$html = $open($erna, $ernaToken, 'notiz');
 check('the editor shows the chosen image (preview, variant s)', str_contains($html, 'src="/backend/documents/document/preview?id=10&amp;variant=s"')
     && preg_match('#data-bf="documentId" data-bk="document" value="10" data-media-field-input#', $html) === 1);
+
+echo "(B2) a page with fixed areas: every area by itself\n";
+$page = static fn (array $slider, array $teasers, string $bild = '40', string $old = ''): array => [
+    ['key' => 'slider'] + $gallery($slider), ['key' => 'teasers'] + $gallery($teasers),
+    ['key' => 'grossesBild'] + $gallery([$old !== '' ? $old : '18']), ['key' => 'bild'] + $image($bild),
+];
+$old = static fn (array $blocks) => file_put_contents($site . '/data/content/start.de.json', json_encode(['slug' => 'start', 'language' => 'de', 'title' => 'Start', 'active' => true, 'blocks' => $blocks]));
+$ids = static fn (string $key): array => array_column((array_values(array_filter($stored('start'), static fn (array $b): bool => ($b['key'] ?? '') === $key))[0] ?? [])['items'] ?? [], 'documentId');
+// What was there before the rule: 17 lies in another folder and is the slider's stored picture; 18 is the one of an area whose key is no folder name.
+$old($page(['17', '20'], ['30']));
+$answer = $save($erna, $ernaToken, 'start', $page(['17', '20', (string) $retoDoc], ['30']));
+check('«+ Eintrag» with the uploaded picture; the old stock beside it is not asked', $ok($answer) && $ids('slider') === ['17', '20', (string) $retoDoc], $short($answer));
+$answer = $save($erna, $ernaToken, 'start', $page([(string) $retoDoc, '17', '20'], ['30']));
+check('rows in another order: saved, nothing asked', $ok($answer) && $ids('slider') === [(string) $retoDoc, '17', '20'], $short($answer));
+$answer = $save($erna, $ernaToken, 'start', $page(['17', '17'], ['30']));
+check('… a picture from one row to another of the same area, a row gone', $ok($answer) && $ids('slider') === ['17', '17'], $short($answer));
+$answer = $save($erna, $ernaToken, 'start', $page(['17'], ['30', '17']));
+check('refused: the old picture of the slider in the teasers — an id is known only in its own area', $says($answer, 'Teaser: «Bilder» Eintrag 2, «Bild» Nr. 17 liegt nicht im Ordner dieses Feldes'), $short($answer));
+$answer = $save($erna, $ernaToken, 'start', $page(['17', '30'], ['30']));
+check('refused: a picture that lies in the folder of the other area', $says($answer, 'Slider: «Bilder» Eintrag 2, «Bild» Nr. 30 liegt nicht im Ordner'), $short($answer));
+$answer = $save($erna, $ernaToken, 'start', $page(['17', '30'], ['20']));
+check('… two areas that swap theirs: both refused', $says($answer, 'Nr. 30 liegt nicht') && $says($answer, 'Nr. 20 liegt nicht'), $short($answer));
+$answer = $save($erna, $ernaToken, 'start', $page(['17'], ['30'], '40', '10'));
+check('an area whose key is no folder name: a new picture is refused with that reason', $says($answer, 'Der Bereich «grossesBild» der Seite «start» kann kein Ordner sein'), $short($answer));
+check('… nothing of the refused saves was written', $ids('slider') === ['17', '17'] && $ids('teasers') === ['30'] && $ids('grossesBild') === ['18'], json_encode($stored('start')));
+$count = $folders();
+[$answer, $saved] = $add($erna, $ernaToken, 'galerie', [['key' => 'bild'] + $image('10'), ['key' => 'fotos'] + $gallery(['10'])]);
+check('an area nobody has opened yet: refused, and the save makes no folder', !$saved && $says($answer, 'Titelbild: «Bild» Nr. 10 liegt nicht im Ordner') && $folders() === $count, $short($answer));
+
+// The slot editor's teasers have types from here on: 31 has the type, 30 and 32 have not.
+file_put_contents($site . '/project-override/src/App/Config/imageProfilesConfig.inc.php', "<?php\nreturn " . var_export(['content' => ['teaser-bild' => ['format' => 'webp', 't60' => ['w' => 60, 'h' => 40]]]], true) . ";\n");
+file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export(['content' => ['start/teasers' => ['teaser-bild']]], true) . ";\n");
+$patch($docsFile, 31, ['profile' => 'teaser-bild']);
+$patch($docsFile, 32, ['folder_id' => $teasers]);
+$answer = $save($erna, $ernaToken, 'start', $page(['17'], ['30', '31']));
+check('an area with types: a picture of the type is taken, the stored one without it stays', $ok($answer) && $ids('teasers') === ['30', '31'], $short($answer));
+$answer = $save($erna, $ernaToken, 'start', $page(['17'], ['30', '32']));
+check('… a new one without the type is refused', $says($answer, 'Nr. 32: Kein Typ dieses Ordners'), $short($answer));
+$answer = $save($erna, $ernaToken, 'start', $page(['17', '22'], ['30']));
+check('… an area without types asks for none', $ok($answer), $short($answer));
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(C) a stored reference is not asked again\n";
 $patch($docsFile, 10, ['active' => false]);
 $patch($docsFile, 15, ['active' => false]);
-[, $html] = $get($erna, $ernaToken, '/backend/content/content/edit?slug=mit-bild&language=de&variant=');
-preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $c);
-preg_match('/name="entity_hash" value="([^"]+)"/', $html, $h);
-$edit = static fn (array $blocks) => $post($erna, $ernaToken, '/backend/content/content/edit?slug=mit-bild&language=de&variant=', [
-    'entity_csrf' => $c[1] ?? '', 'entity_hash' => $h[1] ?? '', 'title' => 'Neu betitelt', 'active' => true, 'blocks' => json_encode($blocks)]);
-$answer = $edit([$image('10')]);
-check('the stored image turned inactive: another change still saves', ($json($answer)['status'] ?? '') === 'success', substr(strip_tags($answer[1]), 0, 300));
-[, $html] = $get($erna, $ernaToken, '/backend/content/content/edit?slug=mit-bild&language=de&variant=');
-preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $c);
-preg_match('/name="entity_hash" value="([^"]+)"/', $html, $h);
-$answer = $edit([$image('10'), $image('15')]);
-check('… a newly chosen inactive image is refused', ($json($answer)['status'] ?? '') !== 'success' && str_contains($answer[1], 'Nr. 15: Nicht öffentlich (inaktiv)'), substr(strip_tags($answer[1]), 0, 300));
+$answer = $save($erna, $ernaToken, 'notiz', [$image('10')]);
+check('the stored image turned inactive: another change still saves', $ok($answer), $short($answer));
+$answer = $save($erna, $ernaToken, 'notiz', [$image('10'), $image('15')]);
+check('… a newly chosen inactive image is refused', $says($answer, 'Nr. 15: Nicht öffentlich (inaktiv)'), $short($answer));
 $patch($docsFile, 10, ['active' => true]);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(D) the slot editor (the bare page)\n";
-[$answer, $saved] = $add($chef, $chefToken, 'galerie', [
-    ['type' => 'media-image', 'key' => 'bild'] + $image('10'),
-    ['type' => 'media-gallery', 'key' => 'fotos'] + $gallery(['10']),
-]);
-check('a blueprint document of media blocks: saved', $saved, substr(strip_tags($answer[1]), 0, 300));
-[$s, $page] = $chef('/backend/content/content/slot?slug=galerie&language=de&variant=&slot=fotos');
-check('the bare page: the media field script on the page', $s === 200 && preg_match('#<script[^>]+src="[^"]*/documents/media-field[^"]*\.js"#', $page) === 1, $s . ' ' . substr($page, 0, 300));
-check('… the host bundle, not the Drive\'s own sheet', preg_match('#<link[^>]+href="[^"]*/base[^"/]*\.css"#', $page) === 1 && preg_match('#<link[^>]+href="[^"]*/dms[^"/]*\.css"#', $page) === 0);
+$old($page(['17', '20'], ['30']));
+$slotUrl = '/backend/content/content/slot?slug=start&language=de&variant=&slot=slider';
+[$s, $slotPage] = $chef($slotUrl);
+check('the bare page: the media field script on the page', $s === 200 && preg_match('#<script[^>]+src="[^"]*/documents/media-field[^"]*\.js"#', $slotPage) === 1, $s . ' ' . substr($slotPage, 0, 300));
+check('… the host bundle, not the Drive\'s own sheet', preg_match('#<link[^>]+href="[^"]*/base[^"/]*\.css"#', $slotPage) === 1 && preg_match('#<link[^>]+href="[^"]*/dms[^"/]*\.css"#', $slotPage) === 0);
 $hostCss  = (string) file_get_contents($repo . '/packages/module-backend/res/assets/css/base.css');
 $driveCss = (string) file_get_contents($repo . '/packages/module-dms/res/assets/css/dms.css');
 $partials = implode("\n", array_map(static fn (string $name): string => (string) file_get_contents($repo . '/packages/module-dms/res/scss/components/' . $name . '.scss'), ['_image-adjust', '_video-assign']));
@@ -365,32 +461,40 @@ $reads    = array_unique($reads[1]);
 $bound    = preg_match('/\.be \.dms-adjust,\s*\.be \.dms-video\{([^}]*)\}/', $hostCss, $m) === 1 ? $m[1] : '';
 $unbound  = array_filter($reads, static fn (string $token): bool => !str_starts_with($token, '--dms-adjust-') || preg_match('/' . $token . ':\s*var\(--/', $bound) !== 1);
 check('… every token they read is their own and bound to the host', $reads !== [] && $unbound === [], implode(' ', $unbound));
-check('… the closed dialog core.js copies for them, after the page body', preg_match('#<main[^>]* data-z77-popup>.*</main>.*<dialog class="be-modal" data-z77-popup-pattern>.*data-popup-close.*data-z77-popup-body.*</dialog>#s', $page) === 1
-    && preg_match('/ data-z77-popup>/', $page) === 1 && !str_contains($page, 'id="z77-popup"'));
-check('… the gallery item\'s field with its image, the row template with an empty field', str_contains($page, 'data-bf-sub="documentId" data-bk="document" value="10" data-media-field-input')
-    && preg_match('#<template data-ce-row-tpl>.*data-bf-sub="documentId" data-bk="document" value="" data-media-field-input#s', $page) === 1);
-preg_match('/name="entity_csrf" value="([^"]+)"/', $page, $c);
-preg_match('/name="entity_hash" value="([^"]+)"/', $page, $h);
-$slot = static fn (array $items) => $post($chef, $chefToken, '/backend/content/content/slot?slug=galerie&language=de&variant=&slot=fotos', [
-    'entity_csrf' => $c[1] ?? '', 'entity_hash' => $h[1] ?? '', 'blocks' => json_encode([['type' => 'media-gallery', 'key' => 'fotos'] + $gallery($items)])]);
-$answer = $slot(['10', '12']);
-check('slot save with a protected image: refused, the form again, its script with it', ($json($answer)['status'] ?? '') !== 'success'
-    && str_contains($answer[1], 'Nr. 12: Nicht öffentlich') && str_contains($answer[1], 'dms-media-field'), substr(strip_tags($answer[1]), 0, 300));
-$answer = $slot(['13', '10']);
-check('slot save with public images: saved, the page told', ($json($answer)['status'] ?? '') === 'success' && str_contains($answer[1], 'z77:content-saved'), substr($answer[1], 0, 300));
-$fotos = array_values(array_filter($readJson($site . '/data/content/galerie.de.json')['blocks'] ?? [], static fn (array $b): bool => ($b['key'] ?? '') === 'fotos'))[0] ?? [];
-check('… the gallery in the new order', array_column($fotos['items'] ?? [], 'documentId') === ['13', '10'], json_encode($fotos));
+check('… the closed dialog core.js copies for them, after the page body', preg_match('#<main[^>]* data-z77-popup>.*</main>.*<dialog class="be-modal" data-z77-popup-pattern>.*data-popup-close.*data-z77-popup-body.*</dialog>#s', $slotPage) === 1
+    && preg_match('/ data-z77-popup>/', $slotPage) === 1 && !str_contains($slotPage, 'id="z77-popup"'));
+check('… the row\'s field with its image, the row template with an empty field', str_contains($slotPage, 'data-bf-sub="documentId" data-bk="document" value="17" data-media-field-input')
+    && preg_match('#<template data-ce-row-tpl>.*data-bf-sub="documentId" data-bk="document" value="" data-media-field-input#s', $slotPage) === 1);
+preg_match_all('/data-window-open="([^"]+)"/', $slotPage, $links);
+check('… every field on the one area of the slot', count($links[1]) === 3 && array_filter($links[1], static fn (string $u): bool => !str_contains($u, '/drive/pick-area?') || !str_contains($u, 'area=start&amp;area_slot=slider&amp;accept=image')) === [], implode(' ', $links[1]));
+$slot = static function (array $items, array $more = []) use ($chef, $chefToken, $post, $gallery, $slotUrl): array {
+    [, $html] = $chef($slotUrl);
+    preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $c);
+    preg_match('/name="entity_hash" value="([^"]+)"/', $html, $h);
+    return $post($chef, $chefToken, $slotUrl, ['entity_csrf' => $c[1] ?? '', 'entity_hash' => $h[1] ?? '', 'blocks' => json_encode([['key' => 'slider'] + $gallery($items), ...$more])]);
+};
+$patch($docsFile, 23, ['delivery_mode' => 'protected']);
+$answer = $slot(['17', '23']);
+check('slot save with a protected image: refused, the form again, its script with it', $says($answer, 'Nr. 23: Nicht öffentlich') && str_contains($answer[1], 'dms-media-field'), $short($answer));
+$answer = $slot(['17', '30']);
+check('… with a picture of another area: refused', $says($answer, 'Nr. 30 liegt nicht im Ordner'), $short($answer));
+$answer = $slot(['21', '20', '17'], [['key' => 'teasers'] + $gallery(['999'])]);
+check('slot save with a new picture of the area and another order: saved, the page told', $ok($answer) && str_contains($answer[1], 'z77:content-saved'), $short($answer));
+check('… the slider in the new order, the other areas as they were', $ids('slider') === ['21', '20', '17'] && $ids('teasers') === ['30'] && $ids('grossesBild') === ['18'], json_encode($stored('start')));
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(E) public only when created\n";
 $patch($foldersFile, $cid, ['delivery_mode' => 'protected']);
-$get($chef, $chefToken, '/backend/content/content/add');
-check('a person set the content partition protected: the editor leaves it so', ($partition('content')['delivery_mode'] ?? null) === 'protected');
-$count = count($readJson($foldersFile));
+$click($chef, $chefToken, 'notiz');
+check('a person set the content partition protected: the picker leaves it so', ($partition('content')['delivery_mode'] ?? null) === 'protected');
 $projectConfig(['moduleFolders' => ['content' => 'geheim']]);
-[, $html] = $get($chef, $chefToken, '/backend/content/content/add');
-check('remapped (`moduleFolders`): the picker opens at that partition', str_contains($template($html, 'media-image'), '&amp;root=5&amp;'), substr($template($html, 'media-image'), 0, 500));
-check('… which is used as it is: not switched public, nothing created', array_key_exists('delivery_mode', $partition('geheim') ?? []) && $partition('geheim')['delivery_mode'] === null && count($readJson($foldersFile)) === $count);
+$count = $folders();
+$open($chef, $chefToken, 'notiz');
+check('remapped (`moduleFolders`): opening the form makes nothing', $folders() === $count);
+[$dir] = $click($chef, $chefToken, 'notiz');
+$made  = array_values(array_filter($readJson($foldersFile), static fn (array $f): bool => (int) $f['id'] === $dir))[0] ?? [];
+check('… the area lies in that partition', $dir > 0 && (int) ($made['parent_id'] ?? 0) === 5 && $made['slug'] === 'notiz' && $folders() === $count + 1, json_encode($made));
+check('… which is used as it is: not switched public', array_key_exists('delivery_mode', $partition('geheim') ?? []) && $partition('geheim')['delivery_mode'] === null);
 
 echo "\n{$pass} passed, {$fail} failed\n";
 if ($fail > 0) {

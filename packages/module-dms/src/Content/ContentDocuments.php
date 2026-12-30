@@ -9,7 +9,8 @@ use Z77\Shared\Content\DocumentReferences;
  * The DMS behind the content editor's `document` fields (media-picker bauplan P2b), declared in
  * `dmsConfig['contentDocuments']` and folded in by `ContentExtensions::assemble()`.
  *
- *   - {@see refusal()}: the server's check of a CHANGED document id on save — it must name a
+ *   - {@see refusal()}: the server's check of a document id that is new in its area on save — it must
+ *     lie in the folder of that area ({@see ContentAreas}, CONTENT-AREA-FOLDER-001) and name a
  *     live document the session may read, of the field's `accept` kind, and (unless the
  *     descriptor says `public => false`) one `/media` delivers openly: a content page is
  *     public, a protected image would silently show nothing there. The picker's rule
@@ -27,9 +28,24 @@ final class ContentDocuments implements DocumentReferences
 
     private ?string $root = null;
 
+    private ?ContentAreas $areas = null;
+
     public function refusal(int $id, array $field): ?string
     {
-        return MediaField::refusal($id, $field);
+        $area = $field['area'] ?? null;
+        if (!is_array($area)) {
+            return MediaField::refusal($id, $field);
+        }
+        try {
+            // Find-only: a save makes no folder. Where nobody has opened the picker nothing can lie (0).
+            $folder = ($this->areas ??= ContentAreas::create())->find((string) ($area['slug'] ?? ''), $area['slot'] ?? null);
+        } catch (AreaRefused $e) {
+            return 'Nr. ' . $id . ' kann hier nicht stehen. ' . $e->getMessage();
+        }
+
+        // Whether a document follows the folder's list is `MediaField::typeRefusal()`'s to say, for the
+        // picker's choice and for this save alike.
+        return MediaField::refusal($id, ['slot' => (int) $folder?->getId()] + $field);
     }
 
     public function pickerRoot(): string

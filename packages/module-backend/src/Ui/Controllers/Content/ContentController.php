@@ -379,8 +379,8 @@ class ContentController extends BackendAbstractController
             // A bool field is stored as a bool, whatever type the post gave it (Rule 7; FW-13).
             $content->setBlocks(BlockSchemaValidator::normalizeBools($content->getBlocks(), $schemas));
             $validator->useBlueprint($blueprint);
-            // A CHANGED document reference must name a document the store lets stand there
-            // (media-picker P2b) — the picker is the convenience, this is the gate.
+            // A document reference that is new in its area must name a document the store lets stand
+            // there (media-picker P2b, CONTENT-AREA-FOLDER-001) — the picker is the convenience, this is the gate.
             $validator->useDocuments($extensions->documents(), $storedBlocks);
         }
 

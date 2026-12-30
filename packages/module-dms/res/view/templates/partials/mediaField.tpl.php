@@ -48,6 +48,7 @@
  * @var string|int|null $root     picker root: partition key / slug or folder id ('' = every readable partition)
  * @var int|null        $slot     id of the element's folder: the picker is bound to it
  * @var array{slug: string, slot: string|null}|null $area  the content area: before `slot` and `root`
+ * @var string|null     $locked   why nothing can be chosen yet: the sentence stands in place of «Auswählen …»
  * @var string|null     $accept   'image' (default), 'video' or '' (any kind)
  * @var bool|null       $public   only documents delivered publicly may be chosen (default true)
  * @var bool|null       $required marks the label (the host's save enforces it)
@@ -87,8 +88,14 @@ $rootClass = trim('be-form__field dms-media-field ' . (string) ($class ?? ''));
     <div class="dms-media-field__body" role="group" aria-labelledby="<?= e($fieldId) ?>-label">
         <?= $this->partial('partials/mediaFieldThumb', ['thumb' => MediaField::thumb($docId, $base)], MediaField::NS) ?>
         <div class="dms-media-field__actions">
+            <?php if (($locked = (string) ($locked ?? '')) !== ''): ?>
+            <small class="be-form__hint"><?= e($locked) ?></small>
+            <?php else: ?>
             <a class="be-btn be-btn--ghost be-btn--sm" href="<?= e($pickUrl) ?>" data-window-open="<?= e($pickUrl) ?>" data-media-field-pick>Auswählen …</a>
+            <?php endif; ?>
+            <?php if ($locked === '' || $docId !== null): ?>
             <button type="button" class="be-btn be-btn--quiet be-btn--sm" data-media-field-clear>Entfernen</button>
+            <?php endif; ?>
         </div>
     </div>
     <input type="hidden"<?= $inputAttr ?> value="<?= $docId !== null ? $docId : '' ?>" data-media-field-input>

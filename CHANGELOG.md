@@ -20,8 +20,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   `<content partition>/<page slug>/<slot key>`, and of a content document without a blueprint, `<content partition>/<slug>`:
   `folder()` makes it, `find()` looks it up. A page slug or slot key that is no folder name (a–z, 0–9 and `-`) is refused; the new
   health line `dms.content-areas` names such slots. The folder of a declared page or area can no longer be renamed or moved in the
-  Drive, also by a super user. New `ModuleDrive::folderAt()` / `findAt()`: folders by slug path. No migration; the content form
-  does not use the folders yet.
+  Drive, also by a super user. New `ModuleDrive::folderAt()` / `findAt()`: folders by slug path. No migration.
 - **module-dms — the media picker opens on a content area.** `partials/mediaField` takes `area` (`slug`, `slot`): «Auswählen …» goes to
   the new `drive/pick-area` (EDITOR), which makes the area's folder at the first click of a person who may write there. `accept` knows
   `video` beside `image`, and narrows the choice inside a fixed folder too. A project with its own role list for the Drive adds
@@ -267,6 +266,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-backend, module-dms, kernel — a picture of a page goes into the folder of its area.** «Auswählen …» in the content form and in the
+  page editor opens the folder of the area being edited (`<content partition>/<page slug>/<slot key>`, without a blueprint
+  `<content partition>/<slug>`), with «In diesem Ordner» and «Aus dem Drive», no folder tree; opening a form makes no folder. The save
+  refuses a picture that is new in its area and lies elsewhere; stored pictures and another order of rows are not asked. A new content
+  says «Nach dem ersten Speichern wählbar». `partials/blockEditor` takes `documentScope`, `partials/mediaField` takes `locked`; a
+  project's own `DocumentReferences` gets `area` in `$field`. A field for films names `'accept' => 'video'`; a slug or slot key that is
+  no folder name takes no new picture. No migration.
 - **module-dms — a media field with a `slot` opens on a folder without configured types.** It is plain storage: upload, choice and «Aus
   dem Drive» work, `MediaField::refusal()` asks for no type there. Before, the picker showed «… ist kein Typ konfiguriert.» A folder with
   types is unchanged. A project that relied on the refusal to notice a path missing in `folderTypesConfig` sees it now by the missing type line.
