@@ -426,7 +426,32 @@ now, not later) — after stages 1 and 2.
 - **Not covered without a browser inside a real site:** the iframe (the parent's own Esc and ×, the
   dialog's size inside the frame). Hand check §7, rows 9–10.
 
-### Stage 4 — three display fixes of the upload component (separate)
+### Stage 4 — three display fixes of the upload component (separate) — built 2026-12-30
+
+**Built** in `upload.js`: `_settled()` is the one notion for bar, count and pending; `this.run` holds the rows added since the last
+announcement, and bar, count, flash, closing line and the command filter go by it. The closing line is `[data-upload-closing]` in the
+summary of `partials/upload`.
+
+**What the line says:** nothing stored → «Nichts Neues hochgeladen: » and the parts; something stored → the parts alone. Parts, only those
+that occur: «1 hochgeladen», «1 schon vorhanden», «1 nicht überschrieben», «1 abgebrochen», «1 nicht gespeichert». It stands only when a file was
+already there, not overwritten or cancelled; after a plain success the flash and the rows say it, after a refusal its lasting flash and its row.
+
+**Deviations from the plan:**
+
+- «Nein» to «Überschreiben?» is «nicht überschrieben», not «schon vorhanden»: another file has the name.
+- Where the line is not on the screen (the `cell` window closed during the run) an info flash carries its text.
+- A run of refused files alone left the zone dimmed (`is-busy` was set after its end) — corrected with it.
+- One file at a time: choosing the next one relabelled an earlier duplicate «abgebrochen» — `cancel()` now leaves every ended row alone.
+- (c) in the Drive: a clean run after a refused one now closes the dialog (`close-modal` runs), the old refused row goes with it.
+- An own harness, `tests/upload-run-browser.mjs` (group `js`), instead of checks in `core-js-windows-browser`: 21 checks, 15 red before.
+  Not covered: the real picker and Drive (the commands are probes) — hand check §7, rows 11–13.
+- The help of picker and Drive does not describe the bar: no change.
+
+**The seam for stage 5:** `settle()`, the `duplicate` branch: `this.keepCommands(answer.commands)` BEFORE its `finish()` (as in the success
+branch: the last file's `finish()` reaches `done()`). `done()` needs no change: a duplicate is no refusal, so its commands run. The line stays true.
+
+**The plan as written** (line numbers of the code before):
+
 
 All three verified in `upload.js`:
 

@@ -81,8 +81,8 @@ return [
         ],
         'mail'   => ['alert-service', 'mail-html-to-text', 'mail-redirect', 'mail-sender-check', 'mail-sender-identity', 'mail-standard', 'module-mailing', 'module-newsletter', 'module-newsletter-signup', 'module-newsletter-subscribers'],
         'kibot'  => ['creditor-ai', 'kibot', 'kibot-adapter', 'kibot-assistant'],
-        // Client-side JavaScript (node; the browser one needs Chrome or Edge) and the .min.js markers.
-        'js'     => ['app-queue', 'app-viewer', 'core-js', 'core-js-windows-browser', 'js-min-markers'],
+        // Client-side JavaScript (node; the browser ones need Chrome or Edge) and the .min.js markers.
+        'js'     => ['app-queue', 'app-viewer', 'core-js', 'core-js-windows-browser', 'js-min-markers', 'upload-run-browser'],
         // The runner itself.
         'runner' => ['run-selftest'],
     ],

@@ -409,6 +409,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **kernel — the upload says what became of a run.** The bar reaches its end when every file has ended, cancelled ones included. When nothing new
+  was stored, a lasting line beside the bar says why («Nichts Neues hochgeladen: 1 schon vorhanden, 1 abgebrochen») instead of a flash «0 Dateien
+  hochgeladen». A file refused earlier no longer keeps a later good one in the same open picker or dialog from «Bild anpassen», the automatic
+  choice or closing the dialog. A project with its own `partials/upload` adds `<span data-upload-closing hidden>` to the summary; without it a flash
+  carries the text. No migration.
 - **kernel — a dialog asked for in a window over a dialog opens on top.** When a window stands over the open popup (a form's media picker) and its
   answer asks for a popup, core.js opens a further dialog in front instead of replacing the form under the window; the form keeps its unsaved
   input. Esc, × and `close-modal` close the dialog in front only. Module scripts ask `_Z77.core.popup.root()` for the popup in use. Not yet on the

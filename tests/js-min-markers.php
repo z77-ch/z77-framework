@@ -105,6 +105,8 @@ const MARKERS = [
         'openNode',
         '.always',                  // a command that runs although another file was refused (DMS-VIDEO-TYPE-001, 2026-12-29)
         'popup.find',               // bind-upload binds the popup in front (POPUP-STACK-001, 2026-12-30)
+        'data-upload-closing',      // the line beside the bar at the end of a run (UPLOAD-RUN-001, 2026-12-30)
+        'js.upload.closingNothing',
     ],
     'packages/module-member/res/assets/js/shell.js' => [
         'member.js.themeNotSaved',  // its two messages in the reader's language (ADR-056, 2026-11-07)

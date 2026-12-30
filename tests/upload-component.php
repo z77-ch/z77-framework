@@ -135,7 +135,7 @@ $scss    = $src('packages/kernel/shared/res/scss/components/_upload.scss');
 foreach (['data-upload', 'data-upload-max', 'data-upload-accept', 'data-upload-multiple', 'data-upload-conflict'] as $name) {
     check("{$name}: policy → js", str_contains($js, $name));
 }
-foreach (['data-upload-list', 'data-upload-summary', 'data-upload-bar', 'data-upload-count', 'data-upload-submit'] as $hook) {
+foreach (['data-upload-list', 'data-upload-summary', 'data-upload-bar', 'data-upload-count', 'data-upload-closing', 'data-upload-submit'] as $hook) {
     check("{$hook}: partial → js", str_contains($partial, $hook) && str_contains($js, $hook));
 }
 
@@ -237,7 +237,7 @@ check('a click on the button while the run lasts shows the window, not the file 
     && str_contains($js, 'e.preventDefault();' . "\n" . '                    uploader.show();'));
 check('the button counts the run («3 / 20») and the label gives way only while busy',
     str_contains($partial, 'data-upload-running') && str_contains($partial, 'data-upload-label')
-    && str_contains($js, "this.badge.textContent = settled + ' / ' + this.items.length")
+    && str_contains($js, "this.badge.textContent = settled + ' / ' + files")
     && str_contains($scss, '.z77-upload--cell.is-busy .z77-upload__cell-count { display: inline; }')
     && str_contains($scss, '.z77-upload--cell.is-busy .z77-upload__cell-label { display: none; }'));
 check('«nicht schliessen» is not said inside the window (it may be closed, the run goes on)',
@@ -337,8 +337,8 @@ check('the client reads the form\'s hint, a selected target option wins, per dro
     str_contains($js, "this.form.getAttribute('data-upload-image')") && str_contains($js, "querySelector('select option[data-upload-image]:checked')")
     && str_contains($js, 'var hint = this.imageHint();') && str_contains($js, '} else if (hint) {' . "\n" . '                self.inspect(item, hint);'));
 check('a row waits while its picture is read: «checking» is pending, so the run is not announced early and is not counted settled',
-    str_contains($js, "return item.state === 'checking' || item.state === 'queued'") && str_contains($js, 'var pending = this.pending();')
-    && str_contains($js, "item.state !== 'checking' && item.state !== 'queued'") && str_contains($js, "if (item.state !== 'checking') return;   // cancelled meanwhile"));
+    str_contains($js, "return ['checking', 'queued', 'running', 'asking'].indexOf(item.state) === -1;") && str_contains($js, 'var pending = this.pending();')
+    && str_contains($js, 'return !_settled(item);') && str_contains($js, 'this.run.filter(_settled).length') && str_contains($js, "if (item.state !== 'checking') return;   // cancelled meanwhile"));
 check('the header is read, not decoded: the first bytes only, JPEG frame + EXIF turn, PNG colour type + tRNS, WebP VP8X / VP8L / VP8',
     str_contains($js, 'var HEAD_BYTES   = 512 * 1024;') && str_contains($js, 'file.slice(0, HEAD_BYTES)') && str_contains($js, '0x0112')
     && str_contains($js, "name === 'tRNS'") && str_contains($js, "kind === 'VP8X'") && str_contains($js, "kind === 'VP8L'") && str_contains($js, "kind === 'VP8 '"));
@@ -365,6 +365,11 @@ check('the warning colour: one modifier on the message line, bound to the backen
     str_contains($scss, '.z77-upload-row__message--warn { color: var(--z77-up-warn') && str_contains($host, '--z77-up-warn:        var(--be-warn);')
     && str_contains($js, "item.row.message.classList.remove('z77-upload-row__message--warn');")
     && is_file($css) && str_contains((string) file_get_contents($css), 'z77-upload-row__message--warn'));
+$closing = ['closingDone', 'closingIdentical', 'closingKept', 'closingCancelled', 'closingNotSaved', 'closingNothing'];
+check('the closing line of a run (UPLOAD-RUN-001; its behaviour: upload-run-browser): its texts in all three languages, the German ones the script\'s own fallback, no «ß»; styled and compiled',
+    array_reduce($closing, static fn (bool $ok, string $k): bool => $ok && isset($i18n['de']["js.upload.{$k}"], $i18n['en']["js.upload.{$k}"], $i18n['fr']["js.upload.{$k}"])
+        && str_contains($js, "_tr('js.upload.{$k}', '" . $i18n['de']["js.upload.{$k}"] . "'") && !str_contains($i18n['de']["js.upload.{$k}"], 'ß'), true)
+    && str_contains($scss, '.z77-upload__closing') && is_file($css) && str_contains((string) file_get_contents($css), 'z77-upload__closing'));
 check('the status words stay the component\'s («hochgeladen», never «fertig»)', !str_contains($js, "'fertig'"));
 
 echo "\n{$pass} ok, {$fail} failed\n";
