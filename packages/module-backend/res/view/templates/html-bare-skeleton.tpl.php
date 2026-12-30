@@ -14,7 +14,9 @@
  *  The content column is the popup channel's root ([data-z77-popup] /
  *  [data-z77-popup-body], core.js): an HTML answer to a fetch — a form re-rendered
  *  after a failed save — replaces the page body in place, the way it would replace a
- *  modal's body in the shell. A <div> root has no showModal(), so nothing opens.
+ *  modal's body in the shell. The root is no dialog, so nothing opens. Only when a window
+ *  stands over the form (the media picker) and asks for a popup («Bild anpassen») does core.js
+ *  open a dialog in front, copied from the closed pattern below; the form stays.
  *  Look: `.be-bare*` in content/editor.css (its only user today). */
 /** @var string $bePalette */
 /** @var string $beTheme */
@@ -31,6 +33,8 @@
     <main class="be-bare__main" data-z77-popup>
         <div class="be-bare__body" data-z77-popup-body><?= $main ?? '' ?></div>
     </main>
+    <?= $this->partial('partials/popupDialog', ['pattern' => true], 'Z77\Module\Backend') ?>
+
     <?= is_string($flash ?? null) ? $flash : '' ?>
     <?= is_string($messages ?? null) ? $messages : '' ?>
     <?= $jsFooter ?? '' ?>

@@ -349,6 +349,9 @@ echo "(D) the slot editor (the bare page)\n";
 check('a blueprint document of media blocks: saved', $saved, substr(strip_tags($answer[1]), 0, 300));
 [$s, $page] = $chef('/backend/content/content/slot?slug=galerie&language=de&variant=&slot=fotos');
 check('the bare page: the media field script on the page', $s === 200 && preg_match('#<script[^>]+src="[^"]*/documents/media-field[^"]*\.js"#', $page) === 1, $s . ' ' . substr($page, 0, 300));
+check('… the DMS stylesheet, the look of «Bild anpassen» / «Video zuordnen»', preg_match('#<link[^>]+href="[^"]*/dms[^"/]*\.css"#', $page) === 1);
+check('… the closed dialog core.js copies for them, after the page body', preg_match('#<main[^>]* data-z77-popup>.*</main>.*<dialog class="be-modal" data-z77-popup-pattern>.*data-popup-close.*data-z77-popup-body.*</dialog>#s', $page) === 1
+    && preg_match('/ data-z77-popup>/', $page) === 1 && !str_contains($page, 'id="z77-popup"'));
 check('… the gallery item\'s field with its image, the row template with an empty field', str_contains($page, 'data-bf-sub="documentId" data-bk="document" value="10" data-media-field-input')
     && preg_match('#<template data-ce-row-tpl>.*data-bf-sub="documentId" data-bk="document" value="" data-media-field-input#s', $page) === 1);
 preg_match('/name="entity_csrf" value="([^"]+)"/', $page, $c);

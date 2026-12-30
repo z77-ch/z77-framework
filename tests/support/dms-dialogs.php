@@ -10,6 +10,7 @@
  *   {tpl: 'adjust', ids, pos, region, known, notice}  _adjust of the picture `ids[pos]`; the last two may be left out
  *   {tpl: 'video', uploads, doc, url, name}         _video; `doc` = a stored video that plays `url`
  *   {tpl: 'video-parts', uploads, name}             the three parts of _videoPart as a JSON list
+ *   {tpl: 'bare', main, head, jsFooter}             module-backend's html-bare-skeleton around `main` (section 19)
  *
  * Only the view data is made up here; what the controllers put into it is proven by
  * `dms-media-picker.php`, `dms-image-adjust.php` and `dms-video-assign.php`.
@@ -43,7 +44,11 @@ $renderer = new class ($repo) extends TemplateRenderer {
             return '<div class="dms-pick__list" data-fetch-region="' . e($context['region']) . '" data-fetch-region-src="/dms/grid?region=' . e($context['region']) . '" data-dms-pick-grid><p>Einträge</p></div>';
         }
 
-        return $this->render($this->repo . ($nameSpace === 'Z77\\Shared' ? '/packages/kernel/shared' : '/packages/module-dms') . '/res/view/templates/' . $path . '.tpl.php', $context);
+        $package = match ($nameSpace) {
+            'Z77\\Shared' => 'kernel/shared', 'Z77\\Module\\Backend' => 'module-backend', default => 'module-dms',
+        };
+
+        return $this->render($this->repo . '/packages/' . $package . '/res/view/templates/' . $path . '.tpl.php', $context);
     }
 };
 
@@ -54,7 +59,10 @@ $chunks = static fn (string $target, bool $inWindow): array => [
     'query' => 'target=' . $target . '&slot=21' . ($inWindow ? '&in_window=1' : ''),
 ];
 
-if ($in['tpl'] === 'field') {
+if ($in['tpl'] === 'bare') {
+    echo $renderer->partial('html-bare-skeleton', ['bePalette' => 'p', 'beTheme' => 'light', 'beFontScale' => 1.0,
+        'main' => $in['main'], 'head' => $in['head'], 'jsFooter' => $in['jsFooter']], 'Z77\\Module\\Backend');
+} elseif ($in['tpl'] === 'field') {
     echo $renderer->partial('partials/mediaField', ['id' => $in['id'], 'name' => $in['id'], 'value' => null, 'label' => 'Bild ' . $in['id'], 'slot' => $in['slot']]);
 } elseif ($in['tpl'] === 'pick') {
     $target = (string) $in['target'];

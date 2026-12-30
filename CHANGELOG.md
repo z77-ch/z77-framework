@@ -421,8 +421,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   existing document's id as a second argument. Videos, a picker without `slot` and the Drive's upload are unchanged. No migration.
 - **kernel — a dialog asked for in a window over a dialog opens on top.** When a window stands over the open popup (a form's media picker) and its
   answer asks for a popup, core.js opens a further dialog in front instead of replacing the form under the window; the form keeps its unsaved
-  input. Esc, × and `close-modal` close the dialog in front only. Module scripts ask `_Z77.core.popup.root()` for the popup in use. Not yet on the
-  website's page editor. No migration.
+  input. Esc, × and `close-modal` close the dialog in front only. Module scripts ask `_Z77.core.popup.root()` for the popup in use. No migration.
+- **module-backend, kernel — the website's page editor: the same, and Esc one layer at a time.** «Bild anpassen» and «Video zuordnen» from a media
+  field's picker open in front inside the editor's frame, with their stylesheet; the changed text stays. Esc closes the layer in front
+  (dialog, then picker); the editor closes only when nothing stands above its form. The popup's dialog is now the partial
+  `partials/popupDialog`, rendered by both skeletons; a project's own skeleton keeps working as it is. No migration.
 - **module-dms — «Bild anpassen» and «Video zuordnen» from a picker over a form.** They stand in front of the picker; after «Übernehmen» the picker
   chooses into the field and the form keeps its unsaved input, also for a further picture, film or field of the same open form. A stored
   video whose poster is sent last closes its own dialog only. Closing the dialog while

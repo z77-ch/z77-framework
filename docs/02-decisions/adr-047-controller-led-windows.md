@@ -207,9 +207,10 @@ never asks ([`backend-screen.md`](../01-handbook/backend-screen.md) §4).
 
 ## Addendum 2026-12-30 — a popup above a window above a popup: a second dialog on top (owner)
 
-**Decided by the owner 2026-12-30; the kernel part (stage 1) and the DMS scripts (stage 2) built the same day.** Plan and stages:
+**Decided by the owner 2026-12-30; the kernel part (stage 1), the DMS scripts (stage 2) and the
+bare page of the website's page editor (stage 3) built the same day.** Plan and stages:
 [`popup-stack-bauplan.md`](../03-development/popup-stack-bauplan.md); the defect it answers and what is
-still open: `fetch.md` POPUP-STACK-001. Not built yet: the bare page of the website's page editor (stage 3).
+still open: `fetch.md` POPUP-STACK-001.
 
 *Context.* A popup is the page's shared modal `<dialog>`. Since WIN-002 (2026-11-11) a window opened
 while the popup is open stands in a layer INSIDE that dialog, and the popup's content is inert

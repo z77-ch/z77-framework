@@ -74,7 +74,7 @@ function check(string $label, bool $ok, string $got = ''): void
 
 // ── the pages ───────────────────────────────────────────────────────────────────────────────
 
-/** The skeleton rendered with the given slots. `$this->partial()` is never reached: hc3 is set, no help. */
+/** The skeleton rendered with the given slots. `$this->partial()` is reached for the popup's dialog only: hc3 is set, no help. */
 function renderShell(string $skeleton, array $vars): string
 {
     $render = function (string $__file, array $__vars): string {
@@ -84,7 +84,14 @@ function renderShell(string $skeleton, array $vars): string
         return (string) ob_get_clean();
     };
     $stub = new class {
-        public function partial(string $name, array $vars = [], ?string $ns = null): string { return ''; }
+        public function partial(string $name, array $vars = [], ?string $ns = null): string
+        {
+            if ($name !== 'partials/popupDialog') return '';
+            extract($vars);
+            ob_start();
+            include dirname(__DIR__) . '/packages/module-backend/res/view/templates/partials/popupDialog.tpl.php';
+            return (string) ob_get_clean();
+        }
     };
     return \Closure::bind($render, $stub, null)($skeleton, $vars);
 }

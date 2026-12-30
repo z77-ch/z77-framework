@@ -90,6 +90,7 @@ const MARKERS = [
         'currentScript',            // load-script only below the asset root read from core.js's own tag (JS-LOADSCRIPT-PATH-001, 2026-12-12)
         'data-row-hints',           // the server's hint per row — «verfügbar 18 Fl.» (P7b stage 6, 2026-12-19)
         'data-z77-popup-level',     // the popup stack: a further dialog above a window over the popup (POPUP-STACK-001, 2026-12-30)
+        'data-z77-popup-pattern',   // … on the bare page, copied from the closed pattern (stage 3, 2026-12-30)
     ],
     'packages/module-frontend/res/assets/js/content-edit.js' => [
         '/backend/content/content/slot', // a marker opens only the slot editor of the own origin (CE-FRAME-ORIGIN-001, 2026-12-12)
@@ -107,6 +108,9 @@ const MARKERS = [
         'popup.find',               // bind-upload binds the popup in front (POPUP-STACK-001, 2026-12-30)
         'data-upload-closing',      // the line beside the bar at the end of a run (UPLOAD-RUN-001, 2026-12-30)
         'js.upload.closingNothing',
+    ],
+    'packages/module-backend/res/assets/js/content/slot.js' => [
+        'popoverOpen',              // Esc closes the page editor only when nothing stands above the form (CE-SLOT-ESC-001, 2026-12-30)
     ],
     'packages/module-member/res/assets/js/shell.js' => [
         'member.js.themeNotSaved',  // its two messages in the reader's language (ADR-056, 2026-11-07)
