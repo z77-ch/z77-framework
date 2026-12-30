@@ -83,10 +83,12 @@ trait MediaVideoTrait
             $place = $this->pickChunkPlace();
 
             return $this->chunkStage(function (array $file) use ($place): array {
-                $commands = [$this->videoCommand($file['id'], $this->pickVideoMount($place['state'])->urls['window'])];
+                // `region`: the window opens only while this picker stands.
+                $region   = $this->pickRegion($place['state']['target']);
+                $commands = [$this->videoCommand($file['id'], $this->pickVideoMount($place['state'])->urls['window']) + ['region' => $region]];
                 // Dropped into the open window: no new run of the picker.
                 if (!(bool) DI::getRequest()->getGetParameter('in_window')) {
-                    $commands[] = ['action' => 'dms-pick-fresh', 'region' => $this->pickRegion($place['state']['target']), 'video' => true];
+                    $commands[] = ['action' => 'dms-pick-fresh', 'region' => $region, 'video' => true];
                 }
 
                 return $commands;

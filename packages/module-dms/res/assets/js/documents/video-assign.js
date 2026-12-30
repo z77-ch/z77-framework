@@ -459,6 +459,7 @@
             stop();
             clearTimeout(timer);
             saving = true;
+            root.setAttribute('data-dms-saving', ''); // `media-pick.js`: the answer is this window's
             var run = core.busy.guard(form, submit, function () {
                 var frames = [];
                 return asks.then(sendFrames).then(storedFrames).then(function (taken) {
@@ -466,6 +467,8 @@
                     return gone ? null : core.fetch.post(cfg.urls.apply, values(overwrite, frames.length));
                 }).then(function (env) {
                     if (!env) return;
+                    // Closed meanwhile: its uploads are taken back, and nothing opens over what is there now.
+                    if (gone && (env.status === 'conflict' || env.status === 'stale')) { core.flash.show('error', 'Video nicht gespeichert.'); return; }
                     if (env.status === 'conflict') { askOverwrite(env.data && env.data.message ? env.data.message : ''); return; }
                     if (env.status === 'stale') { reload(); return; }
                     if (env.status !== 'success') return;
@@ -473,16 +476,17 @@
                     shut(); // in the Drive the answer has closed it already
                 });
             });
-            if (run) run.finally(function () { saving = false; });
-            else saving = false;
+            function rest() { saving = false; root.removeAttribute('data-dms-saving'); }
+            if (run) run.finally(rest);
+            else rest();
         }
 
         /* The video or the folder's types changed meanwhile: the window as it is now, with the same uploads. */
         function reload() {
             core.message.show('error', 'Inzwischen geändert, neu geladen. Bitte prüfen.');
             leave(true);
-            core.fetch.get(cfg.urls.window + '&uploads=' + ids.join(',')).then(function (env) {
-                if (env && env.status === 'html') return;
+            _Z77.dms.load(cfg.urls.window + '&uploads=' + ids.join(','), function () { return _Z77.dms.inFront(root) ? 'show' : 'gone'; }).then(function (result) {
+                if (result === 'shown') return;
                 discard();
                 shut();
             });
@@ -581,7 +585,7 @@
                     if (carried.indexOf(row) === -1) carried.push(row);
                 });
             }
-            if (_Z77.dms && _Z77.dms.collect) _Z77.dms.collect(cmd.url, 'uploads', cmd.id);
+            if (_Z77.dms && _Z77.dms.collect) _Z77.dms.collect(cmd.url, 'uploads', cmd.id, typeof cmd.region === 'string' ? cmd.region : '');
         });
     }
 }());

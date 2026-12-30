@@ -527,6 +527,12 @@ $env = $apply($erna, $token, $html, $kid, 'dms-pick-fld2-list');
 check('«Übernehmen» from the picker: the grid reloads, only the dialog of this picture closes — no Drive panes', array_column($env['commands'] ?? [], 'action') === ['refresh-region', 'dms-adjust-close', 'dms-adjusted']
     && ($env['commands'][1]['id'] ?? null) === $kid
     && ($env['commands'][0]['name'] ?? '') === 'dms-pick-fld2-list', json_encode($env));
+[, $html] = $adjustDialog($erna, $token, "ids={$kid},{$kid2}&region=dms-pick-fld2-list");
+$env = $apply($erna, $token, $html, $kid, 'dms-pick-fld2-list', ['ids' => "{$kid},{$kid2}"]);
+check('… a queue: no dialog in the answer, the script is told where the next picture is', array_column($env['commands'] ?? [], 'action') === ['refresh-region', 'dms-adjust-next']
+    && $env['commands'][1] == ['action' => 'dms-adjust-next', 'id' => $kid, 'url' => "/backend/documents/drive/adjust?ids={$kid},{$kid2}&region=dms-pick-fld2-list&pos=1"], json_encode($env));
+[$s, $h] = $adjustDialog($erna, $token, substr((string) strstr($env['commands'][1]['url'] ?? '', '?'), 1));
+check('… and there it is', $s === 200 && str_contains($h, 'name="id" value="' . $kid2 . '"') && str_contains($h, '2 von 2'), (string) $s);
 [, $html] = $adjustDialog($erna, $token, 'ids=' . $kid2);
 $env = $apply($erna, $token, $html, $kid2, null);
 check('… without a region (the Drive): the panes and the dialog closed, as before', !str_contains($html, 'name="region"')
@@ -722,7 +728,7 @@ $one   = $film($eddi, $eddiToken, $vSlot, 'hof-film.mp4', $small);
 $fid   = $one['uploadId'];
 $url   = '/backend/documents/drive/pick-video?target=tile&public=1&slot=21';
 check('an editor\'s MP4 into the empty field: staged, the window asked for, the picker told of ONE film', ($one['status'] ?? '') === 'success' && $fid !== ''
-    && ($one['commands'] ?? null) == [['action' => 'dms-video', 'id' => $fid, 'url' => $url, 'always' => true], ['action' => 'dms-pick-fresh', 'region' => 'dms-pick-tile-list', 'video' => true]], json_encode($one));
+    && ($one['commands'] ?? null) == [['action' => 'dms-video', 'id' => $fid, 'url' => $url, 'always' => true, 'region' => 'dms-pick-tile-list'], ['action' => 'dms-pick-fresh', 'region' => 'dms-pick-tile-list', 'video' => true]], json_encode($one));
 check('… nothing stored yet', count($storeDocs()) === $count && $waiting() === 1);
 $env = $send($eddi, $eddiToken, 'pick-chunk-stage', $vSlot + ['in_window' => '1'], ['upload_id' => $fid]);
 check('… dropped into the open window: only the window hears of it', $actions($env) === ['dms-video'], json_encode($env));

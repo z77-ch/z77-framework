@@ -75,12 +75,12 @@ trait ImageAdjustTrait
 
     /**
      * «Übernehmen»: crop and values validated and computed ({@see ImageAdjustService::apply()}).
-     * Answers the next picture of the queue (the dialog stays, the panes behind refresh) or, at
+     * Answers `dms-adjust-next` for the next picture of the queue (the dialog stays, the panes behind refresh) or, at
      * the end of the queue, the panes and the dialog closed — with `region`, that region instead
      * of the panes ({@see adjustBehind()}). A refusal stays in the dialog.
      */
     #[Fetch, HttpMethod('POST')]
-    protected function adjustApplyAction(): HtmlResponse|FetchResponse
+    protected function adjustApplyAction(): FetchResponse
     {
         $body = DI::getRequest()->getJsonBody();
         $id   = (int) ($body['id'] ?? 0);
@@ -123,18 +123,16 @@ trait ImageAdjustTrait
         $region = self::adjustRegion($body['region'] ?? null);
         $next   = array_search($id, $ids, true);
         if ($next !== false && $next + 1 < count($ids)) {
-            try {
-                $response = $this->adjustDialog($ids, $next + 1, $region);
-                foreach ($this->adjustBehind($doc, $region) as $command) {
-                    $action = $command['action'];
-                    unset($command['action']);
-                    $response->addCommand($action, $command);
-                }
-
-                return $response;
-            } catch (NotFoundException) {
-                // the next one went meanwhile: the run ends here
+            // Not the dialog itself: HTML goes into the popup in front, and that is another form when the
+            // person has closed this dialog meanwhile. The script asks for it and knows where it may stand.
+            $response = $this->fetch();
+            foreach ($this->adjustBehind($doc, $region) as $command) {
+                $action = $command['action'];
+                unset($command['action']);
+                $response->addCommand($action, $command);
             }
+
+            return $response->addCommand('dms-adjust-next', ['id' => $id, 'url' => $this->adjustUrl($ids, $region) . ($next + 1)]);
         }
         if ($region === null) {
             return $this->paneRefresh($doc->getFolderId(), $id);
@@ -257,7 +255,7 @@ trait ImageAdjustTrait
     {
         $id    = $ids[$pos];
         $state = ImageAdjustService::create()->state($id, $typeName);
-        $url   = $this->groupBase() . '/drive/adjust?ids=' . implode(',', $ids) . ($region !== null ? '&region=' . rawurlencode($region) : '') . '&pos=';
+        $url   = $this->adjustUrl($ids, $region);
         /** @var Document $doc */
         $doc   = $state['doc'];
         /** @var ImageProfile $type */
@@ -299,6 +297,16 @@ trait ImageAdjustTrait
         ]);
 
         return $response;
+    }
+
+    /**
+     * The address of the queue's dialogs, up to the position.
+     *
+     * @param list<int> $ids
+     */
+    private function adjustUrl(array $ids, ?string $region): string
+    {
+        return $this->groupBase() . '/drive/adjust?ids=' . implode(',', $ids) . ($region !== null ? '&region=' . rawurlencode($region) : '') . '&pos=';
     }
 
     /**

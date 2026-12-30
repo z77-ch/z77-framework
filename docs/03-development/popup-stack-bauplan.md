@@ -1,7 +1,7 @@
 # Bauplan — a popup above a window above a popup (the popup stack)
 
 **Status:** `[PLAN]` — 2026-12-30. **Decided by the owner 2026-12-30 (§8, Q1–Q9). Stage 0 written, stage 1
-(the kernel) and stage 2 (the DMS scripts) built 2026-12-30, stages 3–5 open; one case beside the plan is open for the owner (§6 stage 2, «Open»).** The defect was found by reading the code; it is
+(the kernel) and stage 2 (the DMS scripts) built 2026-12-30, stages 3–5 open.** The defect was found by reading the code; it is
 reproduced in a browser since stage 1 (section 17 of `tests/core-js-windows-browser.mjs`: 26 checks red
 against the code before, green after; the owner: that is enough, no hand reproduction first, Q8). Recorded in
 [`fetch.md`](../topics/fetch.md#known-issues) → POPUP-STACK-001 and UPLOAD-RUN-001, with pointers in
@@ -380,10 +380,16 @@ the picture's answer over a picker names its dialog (`dms-adjust-close {id}`); t
 command could name. The Drive's answers keep `close-modal`. Section 18: picture and film with a delayed answer, 4 checks red
 before, green after; over a page and in the Drive unchanged (green before and after).
 
-**Open — for the owner, not built:** a dialog that arrives after the picker was closed too (the picker closed while its upload
-runs; or dialog and picker closed while «Übernehmen» computes and a next picture follows). No window covers the form any more,
-so by R1 the answer replaces the form, without the unsaved-changes question (seen in Chrome 2026-12-30 with delayed answers).
-A way: `_Z77.dms.collect` and the next picture show their dialog only while the picker that wanted it still stands.
+**A dialog that arrives after its picker was closed (owner 2026-12-30: it is shown only while its picker still stands; same for
+«Video zuordnen»):** no window covers the form any more, so by R1 the answer replaced the form. `image-adjust.js` now fetches these
+dialogs itself (`_Z77.dms.load`) and judges on arrival: picker gone → nothing opens; another dialog or form in front → it waits
+for its close. The next picture of a queue is no HTML answer any more but the command `dms-adjust-next {id, url}` (picker and
+Drive); «Nächstes Bild», «Bildtyp» and the redrawn video window follow the same rule. `dms-video` carries the picker's `region`.
+Section 18: 15 checks red against the scripts before (four more only because the stand-in server sends the new command), green
+after. What the person sees: `documents.md` POPUP-STACK-001.
+
+**Not closable in the DMS, left:** in the Drive a slow answer of its own forms (a re-rendered «Bearbeiten», a `close-modal`) still
+goes to the popup in front, i.e. to another Drive form opened meanwhile. That is the kernel's general property (§3.3).
 
 **The plan as written:**
 
