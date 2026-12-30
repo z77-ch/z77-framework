@@ -354,6 +354,16 @@ trait DriveControllerTrait
     }
 
     /**
+     * Whether the list shows the bar «… Bilder warten auf neue Fassungen» with «Neu rechnen»
+     * (`dmsConfig['showImageRecomputeBar']`, absent = shown). The bar only: the loops after a move
+     * or a profile change and {@see recomputeImageAction()} do not ask it.
+     */
+    private function showsImageRecomputeBar(): bool
+    {
+        return DI::getConfigManager()->getArrayConfig('App/Config/dmsConfig', self::DMS_NS)->get('showImageRecomputeBar', true) === true;
+    }
+
+    /**
      * Closes the modal and refreshes the Drive panes for the given folder/document —
      * the success response of an in-place document action (rename/move/delete). No page
      * reload, so the open folder + selection are preserved.
@@ -1814,6 +1824,7 @@ trait DriveControllerTrait
         $files   = [];
         $preview = null;
         $waiting = [];
+        $showBar = $this->showsImageRecomputeBar();
         if ($selectedFolderId !== null && ($readable[$selectedFolderId] ?? false)) {
             foreach ($svc->listByFolder($selectedFolderId) as $doc) {
                 $files[] = $this->fileVm($doc, $svc, $selectedDoc);
@@ -1821,7 +1832,7 @@ trait DriveControllerTrait
                     $preview = $this->previewVm($doc, $svc);
                 }
                 // «Typ passt nicht zum Ordner» / «Fassungen fehlen»: the bar «Neu rechnen» (stage 5).
-                if ($svc->waitsForImages($doc)) {
+                if ($showBar && $svc->waitsForImages($doc)) {
                     $waiting[] = (int) $doc->getId();
                 }
             }

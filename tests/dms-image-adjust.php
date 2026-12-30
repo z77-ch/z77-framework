@@ -28,7 +28,11 @@
  *       (its pictures that now share one address); a legacy target keeps the rule per extension;
  *       the static copy at the old address goes;
  *   (H) a stale image-type document (its profile lost `format`, not rebuilt yet) never lets the
- *       original into the srcset (5b), a legacy picture without large sizes still does.
+ *       original into the srcset (5b), a legacy picture without large sizes still does;
+ *   (I) the Drive's bar «… Bilder warten auf neue Fassungen» with «Neu rechnen»
+ *       (`dmsConfig['showImageRecomputeBar']`, DMS-RECOMPUTE-BAR-001): shown by default and for a
+ *       project file without the key, not rendered when off, while the marks at the rows stay and
+ *       the loop after a move is still built; the bar carries the fragment's own classes.
  *
  * A temp installation (file persistence, no database, no HTTP server); the person is a fake
  * AuthService that the test switches.
@@ -520,6 +524,62 @@ $noOrig = $srcset->candidates($staleDoc);
 $origUrl = $fresh->publicUrl($staleDoc);
 check('H. the stale image-type document never takes the original', $noOrig !== null && !in_array(900, $widths($noOrig), true)
     && !in_array($origUrl, array_column($noOrig, 'url'), true), json_encode($noOrig));
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "I. The bar «Neu rechnen» and its switch (DMS-RECOMPUTE-BAR-001)\n";
+final class ImageAdjustFakeRequest
+{
+    public function getModule(): string { return 'backend'; }
+    public function getGroup(): string { return 'documents'; }
+    public function getLanguage(): string { return 'de'; }
+    public function getGetParameter(string $name): mixed { return null; }
+}
+final class ImageAdjustFakeSession
+{
+    public function get(string $key, mixed $default = null): mixed { return $default; }
+    public function set(string $key, mixed $value): void {}
+    public function remove(string $key): void {}
+}
+final class ImageAdjustFakeCsrf
+{
+    public function generateEntityToken(string $entity, int|string $id): string { return "token-{$entity}-{$id}"; }
+}
+$dmsConfigFile = $site . '/project-override/src/App/Config/dmsConfig.inc.php';
+$packageConfig = $repo . '/packages/module-dms/src/App/Config/dmsConfig.inc.php';
+/** The list pane of folder 3 as the Drive renders it; $change = the project's own dmsConfig (PHP on $c), null = none. */
+$listPane = static function (?string $change) use ($site, $wire, $dmsConfigFile, $packageConfig): array {
+    if ($change === null) {
+        @unlink($dmsConfigFile);
+    } else {
+        file_put_contents($dmsConfigFile, "<?php\n\$c = require " . var_export($packageConfig, true) . ";\n{$change}\nreturn \$c;\n");
+    }
+    removeTree($site . '/var/cache');
+    $wire()->set('Request', fn () => new ImageAdjustFakeRequest(), true)
+        ->set('SessionManager', fn () => new ImageAdjustFakeSession(), true)->set('CsrfService', fn () => new ImageAdjustFakeCsrf(), true);
+    DI::getCacheManager()->setCacheDir($site . '/var/cache');
+    $class = \Z77\Module\Backend\Ui\Controllers\Documents\DriveController::class;
+    $drive = (new ReflectionClass($class))->newInstanceWithoutConstructor();
+    $vm    = (new ReflectionMethod($class, 'buildViewModel'))->invoke($drive, 3, null);
+
+    return [
+        'vm'   => $vm,
+        'html' => (new \Z77\Core\Services\TemplateRenderer('Z77\\Module\\Dms'))->partial('Documents/DriveController/_list', $vm),
+        'loop' => (new ReflectionMethod($class, 'recomputeCommand'))->invoke($drive, [1], 3),
+    ];
+};
+$hasBar  = static fn (array $pane): bool => str_contains($pane['html'], 'dms-filelist__waiting') && str_contains($pane['html'], 'data-dms-recompute=');
+$hasMark = static fn (array $pane): bool => str_contains($pane['html'], 'Typ passt nicht zum Ordner');
+check('I. the package dmsConfig ships the bar shown', ((require $packageConfig)['showImageRecomputeBar'] ?? null) === true);
+$pane = $listPane(null);
+check('I. default: the bar with its button, for the waiting picture', $hasBar($pane) && in_array($sid2, $pane['vm']['recompute']['ids'] ?? [], true), json_encode($pane['vm']['recompute']));
+check('I. … in the classes of the fragment, none of the backend', str_contains($pane['html'], 'class="dms-btn dms-btn--ghost" data-dms-recompute=') && !preg_match('/class="[^"]*\bbe-/', $pane['html']));
+check('I. … the row carries its mark', $hasMark($pane));
+check('I. a project file without the key keeps the bar', $hasBar($listPane("unset(\$c['showImageRecomputeBar']);")));
+$pane = $listPane("\$c['showImageRecomputeBar'] = false;");
+check('I. switched off: neither bar nor button', $pane['vm']['recompute'] === null && !$hasBar($pane) && !str_contains($pane['html'], 'Neu rechnen'));
+check('I. … the mark at the row stays, the picture still waits', $hasMark($pane) && in_array($sid2, DocumentService::create()->waitingForImagesIn(3), true));
+check('I. … the loop after a move is still built (the switch is the bar\'s alone)', ($pane['loop']['action'] ?? '') === 'dms-recompute');
+check('I. a value that is no boolean `true` hides it', !$hasBar($listPane("\$c['showImageRecomputeBar'] = 'true';")));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

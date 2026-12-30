@@ -71,6 +71,14 @@ return [
         'sharpen' => 'medium',
     ],
 
+    // Whether the Drive shows the bar «… Bilder warten auf neue Fassungen» with its button «Neu
+    // rechnen» above the document list. The button recomputes every waiting picture of the folder
+    // and drops its old variants: a project whose website still reads the old variant names sets
+    // `false`. Shown only for `true`; a project file without the key keeps the bar. It decides about
+    // this bar alone: the marks at the rows stay, a move and `bin/dms-rebuild-variants.php` recompute
+    // as before.
+    'showImageRecomputeBar' => true,
+
     // Chunked upload (F3, a client project 2026-10-31): a file bigger than one request may be
     // (host cap — cyon 500 MB — and PHP's upload_max_filesize / post_max_size) goes up in
     // pieces of this size ({@see \Z77\Module\Dms\Services\ChunkedUploadService}). Clamped

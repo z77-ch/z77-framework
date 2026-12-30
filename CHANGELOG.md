@@ -16,6 +16,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-dms — the bar with «Neu rechnen» in the Drive can be switched off.** `dmsConfig['showImageRecomputeBar']`, default `true`; `false`
+  for a project whose templates still read the old variant names. The marks at the rows stay; a move, a folder's profile change and
+  `dms-rebuild-variants.php` recompute as before. No migration.
 - **module-dms — image types: pictures in the format, crop and quality of their slot.** A profile in `imageProfilesConfig.inc.php`
   that names `format` (`jpg` / `webp` / `png`) is an image type: its sizes share one aspect and are cut to it, with an optional
   `quality` per lossy format, `sharpen` as a step (`none` / `light` / `medium` / `strong`) and a `label` for the screen; the
@@ -405,6 +408,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **module-dms — the bar «… Bilder warten auf neue Fassungen» in the Drive has its spacing, and «Neu rechnen» the look of a tool.** The text
+  started at the pane's edge and the button was the green of booking; text and rows now stand on one line, the button is outlined like the
+  Drive's other tools. No migration.
 - **module-dms — the poster of a video is computed on every way in.** A generated video (`saveGenerated()` with `posterBytes`) now gets
   its poster sizes, and overwriting a video replaces the poster with the new video's; before, the generated one had none and the
   overwritten one lost it. Overwritten without a poster, no old one stays. Videos stored without a poster get one by uploading them
