@@ -490,8 +490,8 @@ not touched. Take a backup of `data/` first; there is no way back by itself.
 | the file, every computed size, the crop, the `?v=` token | the slug, when it is taken in the folder: `foto` → `foto-2` |
 | alt text, caption, profile or type | the row in the Drive shows «Alter Stand» |
 
-A page that renders by id (`mediaSrcset()`, `mediaVideo()`, `mediaUrl()`) follows by itself. A `/media/…` address
-written into a text or a template must be replaced by the script.
+A page that renders by id (`mediaSrcset($id)`, `mediaVideo($id)`) follows by itself. A path or a `/media/…` address
+written into a text or a template (`mediaUrl()` takes a path) must be replaced by the script.
 
 **The mark «Alter Stand».** While it stands, nothing computes the picture: no «Neu rechnen», no move, no changed type
 of the folder, no rebuild command. It falls when a person
