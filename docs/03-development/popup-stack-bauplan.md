@@ -1,11 +1,15 @@
 # Bauplan — a popup above a window above a popup (the popup stack)
 
-**Status:** `[PLAN]` — 2026-12-30. Nothing built, nothing run. The defect was found by reading the
-code and is **not yet reproduced in a browser**; stage 1 starts with that reproduction (a browser
-harness section that is red against today's code). Recorded in
+**Status:** `[PLAN]` — 2026-12-30. **Decided by the owner 2026-12-30 (§8, Q1–Q8), nothing built,
+nothing run.** Stage 0 (this plan, the ADR-047 addendum, the rule in `fetch.md`) is written. The
+defect was found by reading the code and is **not yet reproduced in a browser**; stage 1 starts with
+that reproduction (a browser harness section that is red against today's code — the owner: that is
+enough, no hand reproduction first, Q8). Recorded in
 [`fetch.md`](../topics/fetch.md#known-issues) → POPUP-STACK-001 and UPLOAD-RUN-001, with pointers in
 [`documents.md`](../topics/documents.md#known-issues) and [`content.md`](../topics/content.md#known-issues).
-**Touches:** [ADR-047](../02-decisions/adr-047-controller-led-windows.md) (an addendum is needed, §2.3),
+**Still owed before stage 1 builds:** the walk through the case of §7 with the owner, and his word
+on a third dialog (§8, Q9).
+**Touches:** [ADR-047](../02-decisions/adr-047-controller-led-windows.md) (addendum 2026-12-30, §2.3),
 `fetch.md` rules POPUP-CLOSE-001, POPUP-ESC-001, WIN-002, MENU-001.
 **Read in the code for this plan** (main at `c38f1729`): `packages/kernel/shared/res/assets/js/core.js`
 (popup channel 207–307, `wire` 751–815, envelope handlers 973–1014, `close-modal` 1171–1181,
@@ -101,7 +105,7 @@ In detail:
   `data-popup-refresh`.
 - **R5 — a level never outlives the level below it,** and it is removed from the document after its
   `close` — after every `close` listener has run (the window layer's, the help's, a module's).
-- **R6 — Esc closes one layer per press, the topmost.** While more than one level is open the kernel
+- **R6 — Esc closes one layer per press, the topmost** (owner 2026-12-30, Q4). While more than one level is open the kernel
   takes the Escape itself (`keydown`, `preventDefault`, then `close()` of the top level with the
   dirty question) and does not leave it to the browser. Reason: a dialog opened without a fresh user
   action (after a long upload) can be grouped with the one below by the browser's close handling, and
@@ -127,9 +131,10 @@ In detail:
 | Rule 9 (module-agnostic) | The stack is the kernel's; the DMS only stops assuming one popup |
 | Rule 7 (JavaScript no attack surface) | Cloned nodes, no HTML from data; nothing new is trusted |
 
-**An ADR-047 addendum is needed** (owner approval): R1–R6 in short, plus the sentence on the
-never-built consequence. `backend-screen.md` needs no change — it speaks of «a dialog or window», not
-of how many.
+**The ADR-047 addendum is written** (owner 2026-12-30, Q2: yes): «Addendum 2026-12-30» in
+[ADR-047](../02-decisions/adr-047-controller-led-windows.md) — the rule in binding sentences, the
+sentence on the never-built consequence, status «decided, not built». `backend-screen.md` needs no
+change — it speaks of «a dialog or window», not of how many.
 
 ---
 
@@ -144,7 +149,10 @@ of how many.
 | **C** | **The picker refuses what needs the popup while it sits in one:** no «Bild anpassen», the centre crop, the choice at once | Small, DMS only (the client knows it sits in a popup; the server path «without the script» exists: `MediaSlotTrait` 87–90) | Takes «Bild anpassen» away exactly where editors use it most (the content form). A video cannot be handled this way at all — «Video zuordnen» is the only way to store one. Kernel hole stays open |
 | **D** | **The content form becomes a window** (ADR-047's original direction); the picker is its child, the popup is free | The block editor form is built as a popup: its own width (`.be-modal__body--blocks`, 95vw), ⤢, `load-script` scope, the re-render after a failed save, the scripts' init on the popup body. Every further popup form with a media field needs the same. A board is due | Large; the bare page is not helped (its root is the page). Kernel hole stays open for every other popup |
 
-### 3.2 Recommendation: A
+### 3.2 Decided: A (owner 2026-12-30, Q1)
+
+The kernel opens a second modal dialog on top, only when a window stands over the popup in use;
+without such a window today's path stays unchanged. The reasons as recommended:
 
 - It repairs a rule the code already claims («a popup stays a modal above the windows») instead of
   adding a concept, and it repairs it for every module at once.
@@ -166,6 +174,11 @@ of how many.
   the save's answer time) would act on the top level. Rare, loses nothing (today the same answer
   closes the form and the picker). Not built; named so that nobody assumes it.
 - **No depth limit and no reuse of levels.** A level is created when needed and removed when closed.
+  The owner decided the SECOND dialog (Q1); a third arises only when a window stands over the second
+  one and its answer asks for a popup — no such screen was seen. The kernel keeps no counter, because
+  a cap would have to write the third answer into the covered dialog or drop it, and both are the
+  defect. A level is added only when the top one is covered, so a repeated answer never adds twice.
+  This is the plan's proposal, not yet the owner's word: §8, Q9.
 
 ---
 
@@ -198,13 +211,13 @@ of how many.
 | `image-adjust.js` 64–68, `video-assign.js` 546–550: `root.closest('dialog')` + a flag + a `close` listener per dialog element | **Unaffected** — a level is a new element each time and takes its listeners with it |
 | `video-assign.js` 568: `[data-z77-popup][open] [data-z77-popup-body] .z77-upload-row--error` | **Changes:** the top root only (else rows of a popup below could be carried over) |
 | `data-copy` (791–793): the wired container first, then the document | **Unaffected** |
-| Help: `help.follow()` (227, 2396), `[data-popup-help]` (228), `_place()` + its `close` listener per host (2222–2238), `_templateIn()` (2254–2265), `_lastKeyFor()` | **Works unchanged:** every one goes through `topHost()` or the given root. One difference to name: a level without a help of its own falls back to the first help in the document (the page's), not to the popup's below. Accepted; say if wrong |
+| Help: `help.follow()` (227, 2396), `[data-popup-help]` (228), `_place()` + its `close` listener per host (2222–2238), `_templateIn()` (2254–2265), `_lastKeyFor()` | **Works unchanged:** every one goes through `topHost()` or the given root. One difference to name: a level without a help of its own falls back to the first help in the document (the page's), not to the popup's below. **Decided: it shows the page's help** (owner 2026-12-30, Q7) |
 | Context menu (4624): appended to the trigger's `closest('dialog')` | **Unaffected** |
 | Flash and message channels (`#flash-messages`, `#messages`, children of `<body>`) | **Unaffected, and as limited as today:** under any modal dialog they are painted behind its backdrop and cannot be clicked. Two backdrops make them darker. Not part of this plan |
 | Windows `_inert()` skips `DIALOG` children (1660), `all()`, `close()`'s next focus (1992) | **Unaffected** — levels are children of `<body>`; the `<body>` layer's inert pass already leaves dialogs alone |
 | `html-shell-skeleton.tpl.php` 126–143 | **Unaffected** in stage 1 (it is the pattern). Stage 3 moves its markup into a partial both skeletons render |
 | The bare page: `html-bare-skeleton.tpl.php` 31–33, `slot.js` 26–30 (init on the body), 55–57 (Esc) | **Changes in stage 3:** a closed pattern dialog; R1's second case; Esc respects a used key and an open layer |
-| `_modal.scss` (`.be-modal`, `::backdrop`, `:has()` rules) | **Unaffected** — a level carries the same class. The second backdrop darkens the screen further: to be judged in the browser (§8 Q5) |
+| `_modal.scss` (`.be-modal`, `::backdrop`, `:has()` rules) | **Unaffected** — a level carries the same class. The second backdrop darkens the screen further. **Decided: the same look; the owner judges the doubled dark background at the hand check, a change follows only if it disturbs** (2026-12-30, Q5) |
 | Member shell (`shell.js` 180–184, native dialogs), frontend | **Unaffected** — no `[data-z77-popup]` there |
 | A project's own skeleton (override) | A `<dialog data-z77-popup>` root works as the pattern without a change. A non-dialog root without a pattern keeps today's behaviour |
 
@@ -238,7 +251,9 @@ rule is not bent silently.
 | R-6 | A script initialises on the wrong body (`load-script` scope, `bind-upload`) | R7 + harness check with a fake script init; manual check «Video zuordnen» from the content form (its upload zone must work) |
 | R-7 | The help opens in the wrong host, or stays in a removed level | `_place()`'s `close` listener moves it before the level is removed (R5 order). Harness section 10 extended by one check |
 | R-8 | `.min.js` out of step | `npm run build:js -- <file>` per changed script, `tests/js-min-markers.php` with a new marker (`data-z77-popup-level` or the name the builder chooses) |
-| R-9 | Two backdrops look too dark; the level looks like the base and the person loses track | Same look on purpose (no new control or look without a board). Judged at the hand check; a lighter backdrop for a level is a one-line SCSS rule if the owner wants it |
+| R-9 | Two backdrops look too dark; the level looks like the base and the person loses track | Same look on purpose (owner 2026-12-30, Q5; no new control or look without a board). Judged by the owner at the hand check (§7 row 1); a lighter backdrop for a level is a one-line SCSS rule if it disturbs |
+| R-12 | Stage 5: «Bild anpassen» on a picture that is already used elsewhere changes it everywhere it is shown | Decided by the owner (Q6) — the crop of the existing picture can be set anew. Not new: the Drive's ⋮ «Bild anpassen» and «Aus dem Drive» → «Übernehmen» on a picture that is already in the folder do the same today. Gated by `manage` on the document; said in the picker's help |
+| R-13 | Stage 5: a duplicate answer tells an id the person may not see, or the client chooses a picture the field must not take | The id is given only after the server's checks (§6 stage 5); the choice itself is sent by the picker's own form and judged again by `pickChoose()`; the adjust actions ask `manage` again |
 | R-10 | An answer of the base popup arrives while a level is open (§3.3) | Accepted and documented; no data is lost by it |
 | R-11 | The bare page: a real dialog inside the iframe behaves differently (size, Esc reaching the parent) | Own stage 3 with its own harness section and hand check; stage 1 leaves the bare page as it is |
 
@@ -251,13 +266,15 @@ asked for first** (owner 2026-11-26). Times: `kernel` + `js` together were measu
 (`testing.md`, 2026-11-17); for `dms` and `content` no wall time is recorded — the builder names the
 last run's time when asking.
 
-### Stage 0 — decide and write down (no code)
+### Stage 0 — decide and write down (no code) — written 2026-12-30
 
-- The owner answers §8. The case in §7 is walked through with him step by step (CLAUDE.md: a base
-  rule is checked against a real project case before it is fixed).
-- ADR-047 addendum (R1–R6, the never-built consequence), `fetch.md` `## rules`: one rule for the
-  stack, one sentence added to the WIN-002 rule.
-- Files: `docs/02-decisions/adr-047-controller-led-windows.md`, `docs/topics/fetch.md`.
+- **Done:** the owner answered §8, Q1–Q8 (2026-12-30). ADR-047 «Addendum 2026-12-30» (the rule, the
+  never-built consequence; status «decided, not built»). `fetch.md` `## rules`: one rule for the
+  stack, one sentence added to the WIN-002 rule; POPUP-STACK-001 and UPLOAD-RUN-001 brought in line.
+- **Still owed, before stage 1 builds:** the case in §7 walked through with the owner step by step
+  (CLAUDE.md: a base rule is checked against a real project case before it is fixed), and his word
+  on a third dialog (§8, Q9).
+- Files: `docs/02-decisions/adr-047-controller-led-windows.md`, `docs/topics/fetch.md`, this plan.
 - Check: `npm run docs:check`. No harness.
 
 ### Stage 1 — the kernel stack (dialog roots)
@@ -299,6 +316,9 @@ last run's time when asking.
 
 ### Stage 3 — the bare page (the website's page editor)
 
+**Fixed as its own stage, built now** (owner 2026-12-30, Q3: the iframe page editor is corrected
+now, not later) — after stages 1 and 2.
+
 - The popup dialog's markup moves into ONE partial of module-backend that both skeletons render: the
   shell as its popup root (unchanged output), the bare page as a closed **pattern** dialog (marked as
   pattern, not as a root). `core.js`: R1's second case (root is no dialog, a window in the `<body>`
@@ -314,7 +334,7 @@ last run's time when asking.
 - **Not covered without a browser inside a real site:** the iframe (the parent's own Esc and ×, the
   dialog's size inside the frame). Hand check §7, rows 9–10.
 
-### Stage 4 — three display fixes of the upload component (separate, last)
+### Stage 4 — three display fixes of the upload component (separate)
 
 All three verified in `upload.js`:
 
@@ -339,7 +359,8 @@ All three verified in `upload.js`:
   CURRENT run (the rows added since the last announcement); the old rows stay listed and readable.
   The same over-count makes the flash say «3 Dateien hochgeladen» for a run of one, and the bar's
   total spans all runs — both fall with the same fix.
-- **Open, not decided here:** what the picker does with a duplicate (§8 Q6).
+- **Decided 2026-12-30 (Q6), built in stage 5:** what the picker does with a duplicate. Stage 4
+  keeps the row's text «identisch, schon vorhanden» and adds only the closing line of (b).
 - Files: `packages/kernel/shared/res/assets/js/upload.js`, `upload.min.js`,
   `packages/kernel/shared/res/view/templates/partials/upload.tpl.php`, the three i18n files,
   `packages/kernel/shared/res/scss/components/_upload.scss` (the line), `tests/js-min-markers.php`, `docs/topics/fetch.md`, `CHANGELOG.md`.
@@ -347,6 +368,95 @@ All three verified in `upload.js`:
   behaviour (the PHP harness checks the partial and the policy). If the browser harness's fixture
   server can answer a POST, three checks go into `core-js-windows-browser`; else these stay with the
   hand check §7, rows 11–13.
+
+### Stage 5 — the picker chooses a picture that is already there (owner 2026-12-30, Q6)
+
+**The decision.** A picture uploaded in the picker that is already in the folder (a duplicate) is
+chosen into the field; with «Bilder einzeln anpassen» switched on, «Bild anpassen» opens for it
+first. The owner's reason: «es sollte ja überschrieben werden können» — the crop of the existing
+picture can be set anew. The assistant had recommended choosing without opening «Bild anpassen» by
+itself, because adjusting changes a picture that may be used elsewhere; the owner decided otherwise.
+
+**What the code does today** (read at `c38f1729`):
+
+- A duplicate is: the folder holds a live document with the same original name AND the same
+  checksum (`UploadService::store()` 351–362, `findLiveByName()` 459). The same bytes under another
+  name are no duplicate; they are stored as a new document.
+- `DuplicateUploadException` carries only a message (`Services/DuplicateUploadException.php`, an
+  empty class); the existing document is at hand where it is thrown (`$existing`, 351) and is lost
+  there.
+- `DriveControllerTrait::storeUpload()` 620–621 answers `duplicate {name}` — no id, no commands.
+  It is shared by the Drive's `uploadAction()` and the picker's `pickUploadAction()`
+  (`MediaPickerTrait` 128, 165).
+- The chunked path: `ChunkedUploadTrait::chunkAnswer()` 235–237 answers `duplicate` with the message
+  only. It is reached by `chunk-finish`, which only the Drive has. **The picker never gets there:**
+  its chunked wire takes films alone and stages them (`MediaVideoTrait::pickVideoTransport()`
+  295–303: `only` = `.mp4`, `finish` = `chunk-stage`); a picture in the picker always goes through
+  `pick-upload`. A staged film is not stored yet, so no duplicate is judged for it.
+- `upload.js` `settle()` 707–708: a `duplicate` answer finishes its row as `skipped` and its
+  commands are **not kept** (`keepCommands()` runs only for `error` and success) — a duplicate
+  answer cannot ask for anything today.
+- `adjustCommand()` (`DriveControllerTrait` 305–314) gives `dms-adjust` only when
+  `SaveService::adjustRequested($id)` is set, and that is set only by a save (`SaveService` 1606–
+  1608). For a duplicate nothing is saved, so the helper answers null as it stands.
+- «Aus dem Drive» → «Übernehmen» already does what was decided: `UploadService::copyFrom()` 239–242
+  returns the document of the slot that has the same checksum instead of a copy, and
+  `pickCopyAction()` (`MediaSlotTrait` 89–99) then answers `dms-pick-fresh` + `dms-adjust` for it
+  when `ImageAdjustService::offers()` says yes. The upload follows that path.
+- The automatic choice exists only in a picker with a slot (`withFreshCommand()` only when
+  `$state['slot'] !== null`, `MediaPickerTrait` 181). A picker without a slot never chooses by
+  itself; there a duplicate stays a hint, as today.
+
+**What is built.**
+
+1. **The exception carries the document.** `DuplicateUploadException` gets the existing document's
+   id (a constructor argument, read-only); `UploadService::store()` passes `$existing->getId()`.
+   Both `save()` and `saveAssembled()` go through `store()`, so the chunked path carries it too.
+2. **`storeUpload()` takes an optional answer for a duplicate** (a closure, like `$success`).
+   Without one: `duplicate {name}` as today — the Drive's upload and its `chunk-finish` answer stay
+   as they are (no field to fill there; the id is not put into an answer that does not use it).
+3. **The picker's answer for a duplicate, slot pickers only.** Before the id leaves the server:
+   - the person may read the document — `readableDoc($id)` (a folder-write holder may be denied a
+     document by its own ACL);
+   - it lies in the slot folder, has one of its types, and is delivered as the field asks —
+     `MediaField::refusal($id, ['slot' => …, 'public' => …])` (144–170), the check `pickChoose()`
+     applies to a clicked tile;
+   - any check fails → `duplicate {name}` as today, no id, no command.
+   All pass → `duplicate {name, id}` with the grid on the page that holds the document (marked, as
+   after an upload) and `dms-pick-fresh {region, id, adjust}`.
+4. **«Bild anpassen» for it.** `adjust` is true, and `dms-adjust` is added, only when the request
+   carries `adjust_each` (the switch) AND `ImageAdjustService::offers($existing)` holds — the folder
+   has an image type and the person has `manage` on the document (`ImageAdjustService` 82–85). That
+   is the right every adjust action demands again (`ImageAdjustTrait` 29, `adjustQueue()` 309–318).
+   The decision is taken for the duplicate path on its own — `adjustCommand()` is not bent, because
+   its `adjustRequested` mark belongs to a save. Without `manage`: chosen, no «Bild anpassen».
+5. **`upload.js` keeps a duplicate answer's commands** (`settle()`, the `duplicate` branch calls
+   `keepCommands()`); they run at the end of the run like a success's. An endpoint that sends none
+   (the Drive) behaves as before. `media-pick.js` needs no change: `dms-pick-fresh` and
+   `dms-adjusted` already choose the only element of a run, at once or after its dialog; several
+   files in one run choose nothing (a click does), duplicates included.
+6. **Nothing the client sends is trusted** (Rule 7): the choice is the picker's own form, judged by
+   `pickChoose()` (199–220); «Bild anpassen» is fetched and applied through the adjust actions with
+   their own gates. The checks of point 3 only keep the answer from naming a document it should not.
+7. **Texts.** The row of a chosen duplicate keeps «identisch, schon vorhanden»; stage 4's closing
+   line stays true («nichts Neues hochgeladen»). The picker's help (`pick.help`) gets the sentence
+   that an existing picture is taken and that adjusting it changes it wherever it is shown — on the
+   screen no hint (Rule 8).
+
+- **Depends on:** stage 1 and 2 («Bild anpassen» above the picker from a form), stage 4 (c) (a
+  refusal of an earlier run must not swallow the commands) — therefore last.
+- Files: `packages/module-dms/src/Services/DuplicateUploadException.php`, `UploadService.php`,
+  `packages/module-dms/src/Ui/DriveControllerTrait.php` (`storeUpload()`), `MediaPickerTrait.php`
+  (`pickUploadAction()`), `packages/module-dms/res/view/templates/Documents/DriveController/pick.help.tpl.php`,
+  `packages/kernel/shared/res/assets/js/upload.js`, `upload.min.js`, `tests/dms-media-picker.php`,
+  `tests/upload-component.php`, `tests/js-min-markers.php` (only if a marker changes),
+  `docs/topics/documents.md`, `fetch.md`, `CHANGELOG.md`.
+- Harnesses: `dms-media-picker` (new checks: a duplicate in a slot answers the id and the commands;
+  not readable / not of the slot's types / no `manage` → no id resp. no `dms-adjust`; the Drive's
+  duplicate answer unchanged), `dms-image-adjust`, `dms-chunked-upload`, `upload-component`,
+  `js-min-markers` while building; group **`dms`** once before the commit, group **`js`** for
+  `upload.js`. Time: ask with the last run's figure.
+- **Not covered without a browser:** the run in the picker itself. Hand check §7, rows 14–15.
 
 ---
 
@@ -367,25 +477,34 @@ The owner's case: a page of a project in the backend, «Inhalte», an entry with
 | 9 | Website page editor | On the website, logged in as editor: pencil → the editor → as rows 1–2 | As rows 1–2, inside the editor frame |
 | 10 | Esc in the editor frame | As 9 with the picker open: Esc | Only the picker goes; the editor stays |
 | 11 | Upload: cancel | In the picker upload two large files, cancel one | The bar runs to the end when both rows are settled; text «2 von 2» |
-| 12 | Upload: nothing new | Upload a picture that is already there | A lasting line beside the bar says so; no «0 Dateien hochgeladen» |
+| 12 | Upload: nothing new | Dokumente (Drive): upload a picture that is already in the folder | A lasting line beside the bar says so; no «0 Dateien hochgeladen» |
 | 13 | Upload: after a refusal | Upload a file that is refused (wrong type), then, without closing the picker, a good picture | «Bild anpassen» opens and the picture is chosen; the refused row stays readable |
+| 14 | Duplicate in the picker, switch off | Inhalte → an entry → at the picture «Auswählen …» → «Bilder einzeln anpassen» off → upload a picture that is already in this folder | The row says «identisch, schon vorhanden»; the existing picture stands in the field, the picker goes; no second copy in the folder |
+| 15 | Duplicate in the picker, switch on | As 14 with «Bilder einzeln anpassen» on | «Bild anpassen» opens for the existing picture; «Übernehmen» sets its crop anew and the picture stands in the field. The new crop shows wherever this picture is used |
 
-Rows 1–8 after stages 1–2, rows 9–10 after stage 3, rows 11–13 after stage 4.
+Rows 1–8 after stages 1–2, rows 9–10 after stage 3, rows 11–13 after stage 4, rows 14–15 after
+stage 5. Row 1 is also where the owner judges the doubled dark background (Q5).
 
 ---
 
-## 8. Open questions for the owner
+## 8. Owner decisions of 2026-12-30 — and one open question
+
+| # | Question | Decided 2026-12-30 |
+|---|---|---|
+| Q1 | Which way: **A** a second dialog on top (kernel, for all modules), **B** «Bild anpassen» / «Video zuordnen» as windows, **C** no «Bild anpassen» from inside a form, **D** the content form as a window? | **A.** The kernel opens a second modal dialog on top, only when a window stands over the popup in use; without such a window today's path stays unchanged (§3.2) |
+| Q2 | May ADR-047 get an addendum for it? | **Yes.** Written: ADR-047 «Addendum 2026-12-30» (§2.3) |
+| Q3 | Is the website's page editor (iframe) part of this plan, or later? | **Now, as its own stage** (stage 3) |
+| Q4 | Esc closes one layer per press — first «Bild anpassen», then the picker, then the form? | **Yes.** One layer per press (R6) |
+| Q5 | A second dialog looks like the first, and the screen behind gets darker twice. | **The same look.** The owner judges the doubled dark background at the hand check; a change follows only if it disturbs (R-9, §7 row 1) |
+| Q6 | The picker and a picture that is already in the folder (duplicate): only say so, or choose the existing picture for the field? | **Choose it, and with «Bilder einzeln anpassen» on, «Bild anpassen» opens for it.** The owner: «es sollte ja überschrieben werden können» — the crop of the existing picture can be set anew. The assistant had recommended choosing without opening «Bild anpassen» by itself, because adjusting changes a picture that may be used elsewhere; the owner decided otherwise. Built in stage 5 |
+| Q7 | A level without a help of its own shows the PAGE's help, not that of the form below. | **Yes.** It shows the page's help (§4.2) |
+| Q8 | The reproduction: a red browser-harness section, or by hand first? | **The red harness section is enough**; no hand reproduction first (stage 1, step 2) |
+
+**Open:**
 
 | # | Question | Recommendation | Answer with |
 |---|---|---|---|
-| Q1 | Which way: **A** a second dialog on top (kernel, for all modules), **B** «Bild anpassen» / «Video zuordnen» as windows, **C** no «Bild anpassen» from inside a form, **D** the content form as a window? | **A** (§3.2) | A / B / C / D |
-| Q2 | May ADR-047 get an addendum for it (more than one dialog; the sentence that the «window manager replaces the dialog» was never built)? | **Yes** | yes / no |
-| Q3 | Is the website's page editor (iframe) part of this plan (stage 3), or later? There the form is lost without any way back | **Now**, as its own stage after 1 and 2 | now / later |
-| Q4 | Esc closes one layer per press — first «Bild anpassen», then the picker, then the form? | **Yes** | yes / no |
-| Q5 | A second dialog looks like the first, and the screen behind gets darker twice. Leave it and judge at the hand check? | **Yes** — no new look without a board | yes / no |
-| Q6 | The picker and a picture that is already in the folder (duplicate): only say so, or choose the existing picture for the field? **Open — not decided in this plan.** | Leaning to **choose it** (the person wanted exactly this picture in the field); to be confirmed on his real case | hint / choose |
-| Q7 | A level without a help of its own shows the PAGE's help, not that of the form below. Good enough? | **Yes** | yes / no |
-| Q8 | The reproduction: is a red browser-harness section (stage 1, step 2) enough, or do you want to see the defect by hand first? | **The harness is enough** | harness / hand |
+| Q9 | Q1 decided the SECOND dialog. If a window ever stands over that second dialog and asks for a popup: does a third open by the same rule, or is two the end? No screen does this today (§3.3) | **The same rule, no counter** — a cap would have to replace the covered content or drop the answer, which is the defect | same rule / two is the end |
 
 ---
 

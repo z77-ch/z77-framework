@@ -118,6 +118,8 @@ computes, `core.js` writes them.
   per instruction.
 - Existing popups keep working: a `data-fetch-get` without `data-window` is a window without an
   identity (no uniqueness check), the single-popup behaviour is the special case of one window.
+  _(Never built this way — the shared popup stayed beside the windows; see the addendum
+  2026-12-30.)_
 - First users: the journal entry detail as a window (FIN-JOURNAL-CAPTURE-001, owner
   2026-09-29) — built the same day (`fetch.md` WIN-001); then order processing.
 - Addition 2026-09-29 ([ADR-048](adr-048-help-service.md) part 5): the WIDTH is the
@@ -202,6 +204,91 @@ never asks ([`backend-screen.md`](../01-handbook/backend-screen.md) §4).
 - The rollout is in stages — the shared popup learns the question, the large contact dialog first,
   then the remaining save forms by module (`fetch.md` `## pending`).
 - Unchanged: a closed browser tab loses everything; no `beforeunload` trick.
+
+## Addendum 2026-12-30 — a popup above a window above a popup: a second dialog on top (owner)
+
+**Decided by the owner 2026-12-30, not built.** Plan and stages:
+[`popup-stack-bauplan.md`](../03-development/popup-stack-bauplan.md); the defect it answers:
+`fetch.md` POPUP-STACK-001. Until stage 1 of the plan is built, the code behaves as that entry
+describes, not as written here.
+
+*Context.* A popup is the page's shared modal `<dialog>`. Since WIN-002 (2026-11-11) a window opened
+while the popup is open stands in a layer INSIDE that dialog, and the popup's content is inert
+behind it. An HTML answer that is not window content still goes to that one popup: it replaces the
+form under the window, without the unsaved-changes question, and the new content is covered and
+cannot be used. First seen: a content form (popup) → the media picker (window) → «Bild anpassen»
+(popup).
+
+*What this ADR said and what was built.* The Consequences above say «a window manager replaces the
+single `<dialog>` … the single-popup behaviour is the special case of one window». That was never
+built: the shared popup stayed beside the windows, and `core.js` relies on it (an HTML answer
+without `data-window` is a popup). This addendum records the state as it is — one popup root in the
+skeleton, windows beside it — and adds the one missing case. The Context line «there is exactly one
+`<dialog>`» now reads: one popup root, and a second dialog on demand.
+
+**The rule.**
+
+1. **When a second dialog opens.** A popup always opens above what is on the screen. When an HTML
+   answer asks for a popup while the popup in use is **covered** — it is open and a window stands
+   over it — the kernel opens a second modal dialog on top and writes the answer into that one.
+2. **What stays untouched.** The popup below keeps its content, its form values, its dirty state and
+   its window. Nothing asks the unsaved-changes question for it, because nothing drops it. Without a
+   window over the popup, nothing changes at all: the answer is written into the popup as before
+   (a form re-rendered with its errors, the next step of a dialog). Every screen that never opens a
+   window over a popup behaves as before.
+3. **Which dialog acts.** Everything that means «the popup» means the topmost dialog:
+   - `popup.show` — the topmost dialog, or a new one when the topmost is covered (point 1);
+   - `popup.close`, × / `[data-popup-close]`, the full-screen toggle — the topmost;
+   - `close-modal` in an answer without a window context — the topmost only; the window below it
+     and the popup below that stay open. With a window context it closes that window, as before;
+   - the unsaved-changes guard — asks for the dialog that is being closed, the topmost; a save's
+     `close-modal` stays quiet as before;
+   - a command's `[data-z77-popup-body]` (`load-script` `scope`, `bind-upload` `selector`) — the
+     body of the topmost dialog.
+4. **Esc closes one layer per press, the topmost** (owner 2026-12-30): first the second dialog, then
+   the window, then the popup below; each asks first when its save form is dirty. While two dialogs
+   are open the kernel takes the key itself and does not leave it to the browser, which may close
+   both at once.
+5. **Help.** «?» in the second dialog opens the help in that dialog. A second dialog that brings no
+   help of its own shows the page's help (owner 2026-12-30), not the help of the popup below.
+6. **Look.** The second dialog looks like the first: the same frame, the same corner controls, no
+   new control. Its dark background lies over the first one's. The owner judges that at the hand
+   check; a change follows only if it disturbs (owner 2026-12-30).
+7. **Lifetime.** The second dialog is removed from the document when it closes. It never outlives
+   the popup below: closing that one closes it too.
+8. **How many.** The decided case is two dialogs: the popup and one above it. The kernel keeps no
+   counter. A third request — a window stands over the second dialog and its answer asks for a
+   popup — falls under point 1 again and opens a further dialog on top. Why not a cap at two: the
+   kernel would have to do something with the third answer, and both ways out — write it into the
+   covered dialog, or drop it — are the defect this addendum removes. A dialog is added only when a
+   window covers the topmost one, so an answer that repeats (a re-render, a live listener) never
+   adds a second time: after the first, the topmost dialog is not covered. No screen asks for a
+   third dialog today. *The owner was asked about the second dialog; this sentence on a third is the
+   plan's proposal and is put to him before stage 1 builds (plan §8, Q9).*
+
+**Unchanged.** Closing stays explicit — × or Esc, never a backdrop click (part 4, POPUP-CLOSE-001).
+A window or a context menu that must be usable above an open modal dialog still goes INSIDE that
+dialog (WIN-002, MENU-001); only a further MODAL dialog stands beside it, because `showModal()` puts
+it into the browser's top layer itself. «One `<dialog>` with a stack inside» stays rejected: that
+was about windows side by side; here each popup is its own dialog. The rule is the kernel's and
+module-agnostic (Rule 9); the second dialog is built from cloned nodes, never from an HTML string
+(Rule 7).
+
+**What a module author must know.**
+
+- A controller changes nothing. An HTML answer without `data-window` is still «a popup»,
+  `close-modal` still means «close what this answer belongs to», and a `scope` or `selector` of
+  `[data-z77-popup-body]` still means «the popup this answer filled».
+- A module script MUST NOT assume one popup: it does not take the first `[data-z77-popup]` of the
+  document, it asks the kernel for the topmost one. A script that waits for «its» dialog to close
+  waits for that dialog's `close`.
+- A window over a popup MUST NOT answer HTML without `data-window` in order to re-render the popup
+  below. That answer opens above the window. To change the popup below, answer with commands aimed
+  at the origin (part 2).
+- A request sent from the popup below carries no context of its own. If its answer arrives while a
+  second dialog is open, it acts on the topmost one. Accepted: it loses no input.
+- The page editor of the website (the bare page, whose popup root is no `<dialog>`) follows the same
+  rule in its own stage of the plan (owner 2026-12-30: corrected now, not later).
 
 ## Rejected Alternatives
 
