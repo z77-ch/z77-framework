@@ -244,7 +244,7 @@ $richContent = static fn (array $blocks): Content => new Content([
 $richBase = [
     'isNew' => false, 'knownTypes' => ['kitchen', 'cta'], 'schemas' => $richSchemas,
     'actions' => ['contact' => ['href' => '/kontakt'], 'shop' => ['href' => '/shop']], 'entityCsrf' => 'tok', 'entityHash' => 'h4sh',
-    'validator' => new StubValidator(), 'rawBlocks' => '',
+    'validator' => new StubValidator(), 'rawBlocks' => '', 'documentScope' => 'faq',
 ];
 $richBp = new Blueprint('faq', [
     ['key' => 'main', 'type' => 'kitchen', 'label' => 'Hauptteil'],
@@ -256,7 +256,7 @@ $identity = [
                                         'sha' => '21e9cdf58eb7bc9db711eb3e66f1bf5edcaa8d033b2cfc17b479b8ec94cf658a'],
     'free, without the asset store' => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => null], 'docs' => false,
                                         'sha' => '3e629a14b153c6a9a666aeac3da62ecf697a9f29df1f3d7d7c8e81c7542d4025'],
-    'free, no blocks yet (new)'     => ['vars' => ['content' => $richContent([]), 'blueprint' => null, 'isNew' => true], 'docs' => true,
+    'free, no blocks yet (new)'     => ['vars' => ['content' => $richContent([]), 'blueprint' => null, 'isNew' => true, 'documentScope' => ''], 'docs' => true,
                                         'sha' => '963f60b97d62dfd5560757affef6c51e64ff302d4ff78bc5b044939b7c7d15ae'],
     'blueprint, orphans'            => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp], 'docs' => true,
                                         'sha' => 'fc5f68e91e5552dad68812d832cd93d55ed15bc5c122564b4aaccd223efd18f8'],

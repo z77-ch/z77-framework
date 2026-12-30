@@ -270,7 +270,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   page editor opens the folder of the area being edited (`<content partition>/<page slug>/<slot key>`, without a blueprint
   `<content partition>/<slug>`), with «In diesem Ordner» and «Aus dem Drive», no folder tree; opening a form makes no folder. The save
   refuses a picture that is new in its area and lies elsewhere; stored pictures and another order of rows are not asked. A new content
-  says «Nach dem ersten Speichern wählbar». `partials/blockEditor` takes `documentScope`, `partials/mediaField` takes `locked`; a
+  says «Nach dem ersten Speichern wählbar» until the server knows its page: after the first save attempt for a slug with a blueprint
+  or one that exists in another language. `partials/blockEditor` takes `documentScope`, `partials/mediaField` takes `locked`; a
   project's own `DocumentReferences` gets `area` in `$field`. A field for films names `'accept' => 'video'`; a slug or slot key that is
   no folder name takes no new picture. No migration.
 - **module-dms — a media field with a `slot` opens on a folder without configured types.** It is plain storage: upload, choice and «Aus

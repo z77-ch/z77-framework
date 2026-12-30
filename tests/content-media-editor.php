@@ -9,7 +9,7 @@
  *       level (`media-image`) AND inside the gallery row `<template>` (`data-bf-sub`); object rows
  *       carry ↑ / ↓; the answer loads `documents/media-field` with the editor. «Auswählen …» names
  *       the AREA (CONTENT-AREA-FOLDER-001 stage 3): page and slot, or the document alone without a
- *       blueprint; a new document says «Nach dem ersten Speichern wählbar». Opening a form makes no
+ *       blueprint; a new document whose page the server does not know says «Nach dem ersten Speichern wählbar». Opening a form makes no
  *       folder, the first click does: the content partition (module key `content`, «Inhalte», public)
  *       and the area's folder;
  *   (B) the save judges a reference that is NEW in its area through `ContentExtensions::documents()`
@@ -17,7 +17,8 @@
  *       id, a PDF, a protected image, one of another folder, one the user may not read and a
  *       protected gallery item are refused with the reason, nothing written. (B2) A page with fixed
  *       areas: each compares its own SET of ids — another order asks nothing, a picture of another
- *       area is refused, a type is asked only where the folder has a list;
+ *       area is refused, a type is asked only where the folder has a list. (D2) A new page: its areas
+ *       as soon as the server knows the slug, a second language, a slug changed after the choice;
  *   (C) a reference already STORED is not asked again: a document that turned inactive since
  *       does not block a save, a newly chosen inactive one is refused;
  *   (D) the slot editor (the bare page in the website's iframe): the script on the page, the
@@ -86,6 +87,7 @@ realFlowSite($site, $repo, [
     ['id' => 7, 'username' => 'erna', 'name' => 'Erna Muster', 'email' => 'erna.muster@example.ch', 'password_hash' => $hash, 'roles' => ['admin'], 'sort_key' => 1],
     ['id' => 8, 'username' => 'reto', 'name' => 'Reto Muster', 'email' => 'reto.muster@example.ch', 'password_hash' => $hash, 'roles' => ['editor'], 'sort_key' => 2],
 ]);
+file_put_contents($site . '/config/i18n.inc.php', "<?php\nreturn ['defaultLanguage' => 'de', 'languages' => ['de', 'en']];\n");
 // The DMS on the installation, with a project's override of its config (a blueprint, the remap).
 $finder = (string) file_get_contents($site . '/config/fileFinder.inc.php');
 file_put_contents($site . '/config/fileFinder.inc.php', str_replace(
@@ -101,6 +103,10 @@ $projectConfig = static function (array $extra = []) use ($site, $repo): void {
     $extra += ['contentBlueprints' => ['galerie' => [
         ['key' => 'bild', 'type' => 'media-image', 'label' => 'Titelbild'],
         ['key' => 'fotos', 'type' => 'media-gallery', 'label' => 'Fotos'],
+    ], 'archiv' => [
+        ['key' => 'bild', 'type' => 'media-image', 'label' => 'Titelbild'],
+    ], 'schau' => [
+        ['key' => 'bild', 'type' => 'media-image', 'label' => 'Titelbild'],
     ], 'start' => [
         ['key' => 'slider', 'type' => 'media-gallery', 'label' => 'Slider'],
         ['key' => 'teasers', 'type' => 'media-gallery', 'label' => 'Teaser'],
@@ -283,7 +289,7 @@ $tpl  = $template($html, 'media-image');
 check('media-image: THE media field, its input with data-bf + data-bk="document" and no name', str_contains($tpl, 'data-media-field ')
     && preg_match('#<input type="hidden" data-bf="documentId" data-bk="document" value="" data-media-field-input>#', $tpl) === 1, substr($tpl, 0, 600));
 $gtpl = $template($html, 'media-gallery');
-check('a new document has no folder yet: each media field says so and opens nothing, in a list row too', str_contains($tpl, 'Nach dem ersten Speichern wählbar') && str_contains($gtpl, 'Nach dem ersten Speichern wählbar')
+check('a new document has no folder yet: each media field says so and opens nothing, in a list row too', str_contains($tpl, '>Nach dem ersten Speichern wählbar</small>') && str_contains($gtpl, 'Nach dem ersten Speichern wählbar')
     && !str_contains($html, 'data-media-field-pick') && !str_contains($html, 'data-media-field-clear') && !str_contains($html, '/drive/pick'), substr($tpl, 0, 900));
 check('kind `url` (media-image › link) is a text input: the browser must not refuse `/contact` (CE-URL-001)', preg_match('#<input type="text" inputmode="url" spellcheck="false" data-bf="link"#', $tpl) === 1
     && !str_contains($html, 'type="url"'), substr($tpl, 0, 900));
@@ -299,7 +305,7 @@ check('the answer loads documents/media-field with the editor (init dms-media-fi
 check('a free document: saved without blocks', $saved, substr(strip_tags($answer[1]), 0, 300));
 $open = static fn (Closure $who, string $t, string $slug): string => $get($who, $t, '/backend/content/content/edit?slug=' . $slug . '&language=de&variant=')[1];
 $html = $open($erna, $ernaToken, 'notiz');
-check('… now its media fields name the document as their area, no slot, no root', preg_match($linkOf('area=notiz'), $template($html, 'media-image')) === 1 && !str_contains($html, 'root=') && !str_contains($html, 'Nach dem ersten Speichern wählbar'), substr($template($html, 'media-image'), 0, 900));
+check('… now its media fields name the document as their area, no slot, no root', preg_match($linkOf('area=notiz'), $template($html, 'media-image')) === 1 && !str_contains($html, 'root=') && !str_contains($html, '>Nach dem ersten Speichern wählbar</small>'), substr($template($html, 'media-image'), 0, 900));
 check('… the row a list clones carries it too', preg_match('#<template data-ce-row-tpl>.*?</template>#s', $template($html, 'media-gallery'), $row) === 1 && preg_match($linkOf('area=notiz'), $row[0]) === 1);
 
 file_put_contents($site . '/data/content/start.de.json', json_encode(['slug' => 'start', 'language' => 'de', 'title' => 'Start', 'active' => true, 'blocks' => []]));
@@ -369,7 +375,7 @@ $short   = static fn (array $answer): string => substr((string) preg_replace('/\
 
 [$answer, $saved] = $add($erna, $ernaToken, 'neu', [$image('10')]);
 check('a new free document that names a picture (a crafted post): refused, nothing written', !$saved && $says($answer, 'Den Inhalt «neu» gibt es nicht'), $short($answer));
-check('… its form keeps the choice locked', str_contains($answer[1], 'Nach dem ersten Speichern wählbar') && !str_contains($answer[1], 'data-media-field-pick'));
+check('… its form keeps the choice locked', str_contains($answer[1], '>Nach dem ersten Speichern wählbar</small>') && !str_contains($answer[1], 'data-media-field-pick'));
 $answer = $save($erna, $ernaToken, 'notiz', [$image('10')]);
 check('a public image of the document\'s folder: saved', $ok($answer), $short($answer));
 check('… the id stored as the editor sent it', ($stored('notiz')[0]['documentId'] ?? null) === '10', json_encode($stored('notiz')));
@@ -481,6 +487,55 @@ check('… with a picture of another area: refused', $says($answer, 'Nr. 30 lieg
 $answer = $slot(['21', '20', '17'], [['key' => 'teasers'] + $gallery(['999'])]);
 check('slot save with a new picture of the area and another order: saved, the page told', $ok($answer) && str_contains($answer[1], 'z77:content-saved'), $short($answer));
 check('… the slider in the new order, the other areas as they were', $ids('slider') === ['21', '20', '17'] && $ids('teasers') === ['30'] && $ids('grossesBild') === ['18'], json_encode($stored('start')));
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "(D2) a new page: its areas as soon as the server knows the slug\n";
+$lockedText = '>Nach dem ersten Speichern wählbar</small>';
+/** The areas the form's fields name, `page/slot`, each once. */
+$areasOf = static function (string $html): array {
+    preg_match_all('/data-window-open="[^"]*pick-area\?[^"]*?&amp;area=([^&"]*)(?:&amp;area_slot=([^&"]*))?/', $html, $m, PREG_SET_ORDER);
+    return array_values(array_unique(array_map(static fn (array $one): string => $one[1] . (isset($one[2]) ? '/' . $one[2] : ''), $m)));
+};
+$is = static fn (string $slug, string $lang = 'de'): bool => is_file("{$site}/data/content/{$slug}.{$lang}.json");
+[, $html] = $get($reto, $retoToken, '/backend/content/content/add?slug=galerie&documentScope=galerie');
+check('the empty form knows no slug, and takes none from its address: locked', $areasOf($html) === [] && str_contains($html, $lockedText));
+$count = $folders();
+[$answer, $saved] = $add($reto, $retoToken, 'galerie', []);
+check('step 1, the slug alone: refused for the required pictures; the form names the areas of that page, nothing is locked', !$saved && $says($answer, 'Titelbild: «Bild» darf nicht leer sein')
+    && $areasOf($answer[1]) === ['galerie/bild', 'galerie/fotos'] && !str_contains($answer[1], $lockedText) && $folders() === $count, implode(' ', $areasOf($answer[1])));
+[$dirBild]  = $click($reto, $retoToken, 'galerie', 'bild');
+[$dirFotos] = $click($reto, $retoToken, 'galerie', 'fotos');
+$one = (int) ($upload($dirBild, 'Eins.png', TestPng::bytes(81, 50))['data']['id'] ?? 0);
+$two = (int) ($upload($dirFotos, 'Zwei.png', TestPng::bytes(82, 50))['data']['id'] ?? 0);
+$gal = [['key' => 'bild'] + $image((string) $one), ['key' => 'fotos'] + $gallery([(string) $two])];
+[$answer, $saved] = $add($reto, $retoToken, 'galerie', $gal);
+check('step 2, with the pictures uploaded there: the page is created', $one > 0 && $two > 0 && $saved, $short($answer));
+
+$get($reto, $retoToken, '/backend/content/content/list?language=en');
+[$answer] = $add($reto, $retoToken, 'galerie', []);
+check('its second language: the same areas in the form', !$is('galerie', 'en') && $areasOf($answer[1]) === ['galerie/bild', 'galerie/fotos'], implode(' ', $areasOf($answer[1])));
+check('… the same folder', $click($reto, $retoToken, 'galerie', 'bild')[0] === $dirBild);
+[$answer] = $add($reto, $retoToken, 'galerie', $gal);
+check('… created with the same pictures', $ok($answer) && $is('galerie', 'en'), $short($answer));
+[$answer] = $add($reto, $retoToken, 'notiz', [$image('')]);
+check('… of a content without a blueprint: its one folder', !$is('notiz', 'en') && $areasOf($answer[1]) === ['notiz'] && !str_contains($answer[1], $lockedText), implode(' ', $areasOf($answer[1])));
+$get($reto, $retoToken, '/backend/content/content/list?language=de');
+
+[$answer] = $add($reto, $retoToken, 'archiv', []);
+[$dir]    = $click($reto, $retoToken, 'archiv', 'bild');
+$pic      = (int) ($upload($dir, 'Drei.png', TestPng::bytes(83, 50))['data']['id'] ?? 0);
+$block    = [['key' => 'bild'] + $image((string) $pic)];
+[$answer] = $add($reto, $retoToken, 'schau', $block);
+check('the slug changed after the choice: refused with a sentence at the field, the form is on the new page', $areasOf($answer[1]) === ['schau/bild'] && $says($answer, 'Nr. ' . $pic . ' liegt nicht im Ordner dieses Feldes. Bitte neu wählen.') && !$is('schau') && !$is('archiv'), $short($answer));
+[$answer] = $add($reto, $retoToken, 'irgendwas', $block);
+check('… to one that is no page yet: refused, locked, the picture can be taken out', $says($answer, 'kann hier nicht stehen') && !$is('irgendwas') && $areasOf($answer[1]) === [] && str_contains($answer[1], $lockedText) && str_contains($answer[1], 'data-media-field-clear'), $short($answer));
+[$answer] = $add($reto, $retoToken, '', $block);
+check('… to none: locked', !$ok($answer) && $areasOf($answer[1]) === [], $short($answer));
+[$answer] = $add($reto, $retoToken, 'galerie', $gal);
+check('… to one that is taken: locked', $says($answer, 'bereits vergeben') && $areasOf($answer[1]) === [], $short($answer));
+check('… the picture stays in the folder of the first page', (int) ($docRow($pic)['folder_id'] ?? 0) === $dir && $dir === $bySlug('archiv/bild'));
+[$answer] = $add($reto, $retoToken, 'archiv', $block);
+check('… which takes it when that page is created after all', $ok($answer) && $is('archiv'), $short($answer));
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(E) public only when created\n";

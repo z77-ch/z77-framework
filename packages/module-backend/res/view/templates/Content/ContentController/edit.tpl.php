@@ -13,6 +13,7 @@
 /** @var string $slotUrl     slot mode: where the form posts */
 /** @var string $slotTarget  slot mode: the preview set a save creates the document in ('' = the document shown) */
 /** @var \Z77\Shared\Content\DocumentReferences|null $documents  the asset store behind `document` fields (ContentExtensions) */
+/** @var string $documentScope  the page whose areas the media fields name, '' while the server knows none (`ContentController::documentScope()`) */
 /** @var array<string,string> $groups  the configured groups, key → label (`backendConfig['contentGroups']`); empty/unset = no field */
 /** @var array<int, list<string|array<string, mixed>>> $blockFaults  a refused save: block index ⇒ its faults (`ContentValidator::blockFaults()`) */
 /** @var string $group  the content's group key — kept per slug, the same in every language (`ContentGroup`); '' = none */
@@ -184,8 +185,7 @@ $fieldError = function (string $name) use ($validator): string {
                 'name'      => 'blocks',
                 'actions'   => $actions,
                 'documents' => $documents ?? null,
-                // The folder of a picture follows from the stored slug; a new content has none yet.
-                'documentScope' => $isNew ? '' : $content->getSlug(),
+                'documentScope' => $documentScope ?? '',
                 'faults'    => $blockFaults,
                 'id'        => $validator->hasFieldError('blocks') ? 'content-blocks' : '',
             ], 'Z77\\Shared'); ?>

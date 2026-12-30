@@ -332,7 +332,7 @@ no purpose field) — the check lists the claimed folders so a developer reads t
 |---|---|---|
 | A content document WITH a blueprint | root + tree | the area `<slug>/<slot key>` |
 | A free content document (no blueprint, a stream of blocks) | root + tree | **one folder per document: `<partition>/<slug>`**, every `document` field of every block. Checked: the slug is a folder name and a content document of that slug exists in some language (there is no blueprint to check against). (Q1) |
-| A NEW document, not saved yet (`addAction`) | root + tree | the slug is still a form field: the media fields show «Nach dem ersten Speichern wählbar» and open nothing. (Q6) |
+| A NEW document, not saved yet (`addAction`) | root + tree | while the server does not know the page: the media fields show «Nach dem ersten Speichern wählbar» and open nothing; after a post whose slug is a known page: its areas. (Q6, corrected 2026-12-30) |
 | module-newsletter's mail blocks (`module-newsletter/src/Ui/NewsletterControllerTrait.php:118-121`, `:1185`) | the content store's root + tree | **unchanged.** A newsletter is no content page and has no slug; the host passes no area, the partial keeps `root`. Its own target is the newsletter module's question, not this plan's |
 | A project form with `partials/mediaField` and `slot` | the slot | unchanged |
 
@@ -456,7 +456,7 @@ are the last recorded runs.
 | **0** (done 2026-12-30: the answers; no board, §8) | The answers of §8; a delta on the accepted board «Picker with a slot» (the tile note «Alter Stand», the window of a folder without a list, the three sentences of §3 i), agent-checked against `backend-screen.md` | docs, canvas | — | — | — |
 | **1** (done 2026-12-30, §10) | **The area and its folder.** `Content\ContentAreas` (`folder()`, `find()`, `claims()`), `AreaRefused`, `ModuleDrive::folderAt()`, the guard in `assertFolderMayChange()`, the health check | new `module-dms/src/Content/ContentAreas.php`, `AreaRefused.php`; `Services/ModuleDrive.php` (one method), `Services/DocumentService.php` (`assertFolderMayChange()` only), `ProjectHealth/` | Q1 | new `content-area-folder` (register in `dms` and `content`; offline, seconds): names, blueprint checks, by slug not by name, created once, the guard on rename / move, a clash under a remapped partition. `project-health` (11 s) | — |
 | **2** (done 2026-12-30, §10) | **The picker.** The way in `pickAreaAction`; the slot window without a list; `accept` in the slot mode with `video`; `partials/mediaField` with `area`; `media-field.js` | `Ui/MediaField.php`, `Ui/MediaPickerTrait.php`, `Ui/MediaSlotTrait.php`, `Ui/MediaSources.php`, `Services/UploadService.php` (`copyFrom()`, `isCopySource()`), `_pickSlot` / `_pickSource` / `_pickGrid` templates, `partials/mediaField.tpl.php`, `documents/media-field.js` (+ min), `module-backend` `backendConfig.inc.php` | 1; Q5 | `dms-media-picker` (22 s, new sections), `backend-access` (< 1 s, the role line), `upload-component` (< 1 s), `js-min-markers` (< 1 s), `content-area-folder` | the window opened from a cloned row; the value handed over at the click; the tabs; an upload by drag; «Aus dem Drive» → «Bild anpassen» over the picker |
-| **3** (built 2026-12-30, §10; one contradiction open there) | **The editor and the save.** `documentScope` in the block editor; the save by area | `kernel/shared` `partials/blockEditor.tpl.php`, `Content/BlockSchemaValidator.php`, `Content/DocumentReferences.php` (doc), `Validators/ContentValidator.php`; `module-backend` `ContentController.php`, `edit.tpl.php`; `module-dms` `Content/ContentDocuments.php` | 1, 2; Q1, Q6 | `content-media-editor` (4 s), `content-editor-template`, `content-page-editor`, `content-blueprints`, `content-media-blocks` (each < 1 s), `module-newsletter` (80 s: the other user of the partial and of the validator) | the content form in the popup and the page editor in its frame: «+ Eintrag», «Auswählen …», the field filled, a refused save shown at the field |
+| **3** (built 2026-12-30, §10) | **The editor and the save.** `documentScope` in the block editor; the save by area | `kernel/shared` `partials/blockEditor.tpl.php`, `Content/BlockSchemaValidator.php`, `Content/DocumentReferences.php` (doc), `Validators/ContentValidator.php`; `module-backend` `ContentController.php`, `edit.tpl.php`; `module-dms` `Content/ContentDocuments.php` | 1, 2; Q1, Q6 | `content-media-editor` (4 s), `content-editor-template`, `content-page-editor`, `content-blueprints`, `content-media-blocks` (each < 1 s), `module-newsletter` (80 s: the other user of the partial and of the validator) | the content form in the popup and the page editor in its frame: «+ Eintrag», «Auswählen …», the field filled, a refused save shown at the field |
 | **4** | **Kept stock.** `Document::$kept`; `ContentAreas::adopt()`; the readers of §3 a; the choice that computes | `Entities/Document.php`, `Content/ContentAreas.php` (`adopt()`), `Services/DocumentService.php` (`needsImageRecompute()`, `waitsForImages()`, a slot-gated recompute), `Services/SaveService.php` (`rebuildVariants()`), `Services/VariantRebuild.php`, `Images/ImageMarks.php`, `Videos/VideoMarks.php`, `bin/dms-rebuild-variants.php`; in `Ui/MediaPickerTrait.php` only `pickChoose()` and `pickItems()` | 2; Q3, Q4, Q7 | `dms-image-adjust` (4 s), `dms-image-types` (6 s), `dms-media-picker` (22 s), `dms-media-invalidate` (4 s), `dms-activity` (9 s), `content-area-folder` (adopt: address, slug, variants byte-identical, the mark, refused targets) | a kept picture clicked in the picker: the note, the new crop, «Bild anpassen» |
 | **5** | **Docs.** `dms-images.md` (a section «The pictures of a content page», the migration, the upgrade notes of §6), the rules of `content.md` and `documents.md`, an ADR-044 addendum (the area and its folder, PROPOSED) and a line in the ADR-016 addendum 2026-12-29 (the slot without a list, `accept` in a slot), `CHANGELOG.md`; the health check's list of stored ids outside their area | docs | 2, 3, 4 | groups `content` (7 harnesses, seconds) and `dms` (29 harnesses, minutes side by side) once; `npm run docs:check` | the list of §7 on a real installation |
 | **6** (only with Q2 = «jetzt») | A pass-through type | see §8 Q2 | 2 | `dms-folder-types`, `dms-upload-types`, `dms-media-picker` | — |
@@ -538,7 +538,7 @@ of his decisions, and that he judges the result at the hand check. **These five 
 | Q3 a kept picture is computed to the folder's type at the click in the picker, not at the save | yes, the click | **the owner's own word** 2026-12-30: «erst bei auswahl mit dem picker soll die neue berechnung durchgeführt werden» |
 | Q4 `write` on the area's folder is enough for that computation | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed |
 | Q5 `accept` is read inside an area, with the new value `video` | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed |
-| Q6 a new, not yet saved document: «Nach dem ersten Speichern wählbar» | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed |
+| Q6 a new, not yet saved document: «Nach dem ersten Speichern wählbar» | **corrected 2026-12-30:** only while the server does not know the page; a known page gets its areas in the form after the first save attempt (§10, stage 3) | taken on the plan's recommendation 2026-12-30, corrected as a defect of that recommendation: a page with a required picture could not be created; owner's look owed |
 | Q7 a lasting mark «kept» on migrated stock | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed; it is the technique behind his decision «bilder bleiben wie sie sind» |
 
 **The public address after a move (§3 d)** is known to the owner and accepted, 2026-12-30: «das war schon
@@ -685,14 +685,24 @@ what it means:
 row template of a list included; the save judges each area by itself (`ContentValidator` builds one check per block,
 `ContentDocuments::refusal()` resolves the area with `ContentAreas::find()`). Not seen in a browser. Where it differs:
 
-- **OPEN, a contradiction found while building: Q6 locks a page out of its creation.** A new content says «Nach dem
-  ersten Speichern wählbar» — but the first save of a page with fixed areas validates EVERY area, and a required picture
-  (`media-image`, a list with `min` 1 such as `media-gallery`) refuses it. The picture cannot be chosen before the save, the
-  save is refused without the picture: such a page, and its second language, cannot be created in the backend. A free content
-  is not affected (save it without blocks first), nor is a page whose file a project deploys or imports. Built as Q6 says,
-  nothing built around it. Ways out: (a) a new page whose slug has a blueprint gets its areas as soon as the
-  server knows the slug, which is the form after the first refused save (`ContentAreas` needs no stored content there; one
-  condition in `edit.tpl.php`); (b) the first save does not ask for required pictures. Recommendation (a).
+- **Q6 corrected.** As written it locked a page out of its creation: the first save of a page with fixed areas validates every
+  area, a required picture (`media-image`, `media-gallery`) refuses it, and the picture was only choosable after that save. Now
+  `ContentController::documentScope()` decides, and this is where the slug comes from:
+
+  | Form | Slug | What validates it |
+  |---|---|---|
+  | a stored content, the page editor | the stored document's | it is stored; the page editor also asks the blueprint |
+  | a new content, first opened | none: «Nach dem ersten Speichern wählbar» | a slug in the form's address is not read |
+  | a new content after a refused save | the posted one | `ContentValidator` (its shape, free in this language) AND a blueprint or a stored document in another language |
+  | the same, a slug that names no page yet | none | save it without blocks first |
+
+  The slot key is always the blueprint's. The picker judges page and slot again.
+- **A second language is not choosable «from the start»:** no form opens with a fixed slug; it is typed. Its areas are there after
+  the first save attempt, with the same folder.
+- **A slug changed after the choice:** the save asks the area of the slug it would store and refuses the picture at its field («… liegt
+  nicht im Ordner dieses Feldes. Bitte neu wählen.»; a slug that is no page yet: «… kann hier nicht stehen. …»). Nothing is moved or
+  deleted: the first page's folder and the picture stay, and that page uses them when it is created. An empty folder can be
+  deleted in the Drive.
 - **`partials/mediaField` got `locked`** (a sentence in place of «Auswählen …»); the sentence itself is the block editor's.
 - **The scope is the slug, '' for a new content, null for none:** the newsletter passes nothing and keeps `root`.
 - **`documents/media-field.js` and `content/editor.js` needed no change:** a cloned row carries the area in its link.

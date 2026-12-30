@@ -18,6 +18,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\HttpMethod,
     Z77\Shared\Content\BlockRegistry,
     Z77\Shared\Content\BlockSchemaValidator,
+    Z77\Shared\Content\Blueprint,
     Z77\Shared\Content\ContentExtensions,
     Z77\Shared\Content\ContentPreview,
     Z77\Shared\Content\ContentView,
@@ -452,6 +453,7 @@ class ContentController extends BackendAbstractController
             'rawBlocks'  => $rawBlocks,
             'blockFaults' => $validator->blockFaults(),
             'documents'  => $extensions->documents(),
+            'documentScope' => $this->documentScope($content, $isNew, $blueprint, $validator),
             'groups'     => $groups,
             'group'      => $group,
         ]);
@@ -463,6 +465,27 @@ class ContentController extends BackendAbstractController
         ]);
         $this->loadMediaField($response, $extensions);
         return $response;
+    }
+
+    /**
+     * The page whose areas the form's media fields name (`documentScope` of `partials/blockEditor`), ''
+     * while there is none (CONTENT-AREA-FOLDER-001). A stored document: its slug. A new one: the slug just
+     * posted, once the validator accepts it for this document AND it names a page the server knows — it
+     * has a blueprint, or is stored in another language. Without that a page with a required
+     * picture could never be created: the first save is refused for want of it. The picker judges
+     * page and slot again ({@see \Z77\Module\Dms\Content\ContentAreas}), and the save asks the area of
+     * the slug it stores, so a slug changed after the choice refuses the picture.
+     */
+    private function documentScope(Content $content, bool $isNew, ?Blueprint $blueprint, ContentValidator $validator): string
+    {
+        $slug = $content->getSlug();
+        if (!$isNew) {
+            return $slug;
+        }
+        $known = DI::getRequest()->isPost() && $slug !== '' && !$validator->hasFieldError('slug')
+            && ($blueprint !== null || $this->repo()->findBy(['slug' => $slug]) !== []);
+
+        return $known ? $slug : '';
     }
 
     /**
@@ -612,6 +635,7 @@ class ContentController extends BackendAbstractController
             'slotUrl'    => $slotUrl,
             'slotTarget' => $intoSet ? $preview : '',
             'documents'  => $extensions->documents(),
+            'documentScope' => $slug,
         ]);
 
         if ($request->getMode() === RequestMode::Fetch) {

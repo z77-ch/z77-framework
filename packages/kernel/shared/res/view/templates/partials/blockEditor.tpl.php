@@ -64,7 +64,7 @@
  * @var string|null               $documentScope  the store's name for what is edited here (the content
  *                                editor: the page slug). With it every `document` field gets its AREA,
  *                                this name and in fixed mode the card's slot key, and the store knows
- *                                the place. '' = there is no name yet (a new page): the fields say so and
+ *                                the place. '' = the host knows no name yet (a new page): the fields say so and
  *                                open nothing. Default null = no areas, the picker opens at the store's root
  */
 
