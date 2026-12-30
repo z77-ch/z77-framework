@@ -11,7 +11,7 @@
  * @var int|null $selectedDoc       current selected document (context for the ⋮ action hub)
  * @var array{ids: list<int>, url: string, pane: string}|null $recompute  the documents of the folder
  *      that wait for «Neu rechnen» (stage 5): the bar above the list, drive.js runs the loop;
- *      null when none waits or `dmsConfig['showImageRecomputeBar']` is off
+ *      null when none waits or `dmsConfig['recomputeWaitingImages']` is off
  */
 $listBase = $base . '/drive/list';
 $paneBase = $base . '/drive/pane';

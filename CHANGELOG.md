@@ -16,9 +16,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
-- **module-dms — the bar with «Neu rechnen» in the Drive can be switched off.** `dmsConfig['showImageRecomputeBar']`, default `true`; `false`
-  for a project whose templates still read the old variant names. The marks at the rows stay; a move, a folder's profile change and
-  `dms-rebuild-variants.php` recompute as before. No migration.
+- **module-dms — a project can keep the Drive from recomputing waiting pictures.** `dmsConfig['recomputeWaitingImages']`, default `true`;
+  `false` for a project whose templates still read the old variant names: no bar with «Neu rechnen», no recomputation after a folder move
+  or a change of a folder's «Bildprofil». The marks at the rows stay; a move of documents and `dms-rebuild-variants.php` recompute as before.
+  No migration.
 - **module-dms — image types: pictures in the format, crop and quality of their slot.** A profile in `imageProfilesConfig.inc.php`
   that names `format` (`jpg` / `webp` / `png`) is an image type: its sizes share one aspect and are cut to it, with an optional
   `quality` per lossy format, `sharpen` as a step (`none` / `light` / `medium` / `strong`) and a `label` for the screen; the
