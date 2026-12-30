@@ -201,6 +201,11 @@ before deviating.
 - **No walls of text.** One point at a time, then stop. He asks when he wants more — waiting
   for that question is the default, not a courtesy. A finished analysis is delivered as its
   first step, not as the whole document pasted into the chat.
+- **When he does not understand a question twice, check the assumption behind it** (owner
+  2026-12-30) — do not rephrase the question. Say which assumption the question rests on, look
+  at the code or at his real case, and only then ask again or drop the question. (On 2026-12-29
+  «I do not understand the question» was each time a wrong assumption of the assistant, not an
+  unclear answer.)
 
 ### When updating topics
 
