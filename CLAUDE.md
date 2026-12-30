@@ -158,6 +158,13 @@ before deviating.
   `vendor/` tests the other tree); the main session merges and runs the runner on the merged
   tree. A new harness is registered in `tests/groups.php` and follows the harness contract.
 
+- **A base rule is checked against a real project case before it is fixed** (owner 2026-12-30).
+  Before a rule that other rules and code build on goes into an ADR, a plan or code, work one
+  real project case through it in the owner's own words (folders, files, clicks) and let him
+  confirm the result step by step. (On 2026-12-29 «one folder = one type» and then «the field
+  decides the type» were both fixed and built on without that check; the owner's project list
+  with tiles showed that neither fits.)
+
 - **A board is checked against the rules before the owner sees it** (owner 2026-12-09). Before
   a board on the developer canvas is shown, an agent goes through it item by item against
   [`backend-screen.md`](docs/01-handbook/backend-screen.md) (its checklist) and against an
