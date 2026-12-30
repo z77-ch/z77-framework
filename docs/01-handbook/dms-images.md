@@ -457,7 +457,8 @@ list would refuse the next PDF. Move one use at a time:
 
 ### Taking over the pictures of an existing site (`ContentAreas::adopt()`)
 
-The media fields of a content page have a fixed folder: `<content partition>/<page slug>/<slot key>`. The pictures of
+The media fields of a content page have a fixed folder: `<content partition>/<page slug>/<slot key>`. The framework makes
+it with the first file somebody stores there; opening the form or the picker makes nothing. The pictures of
 an existing site lie somewhere else. A one-off script of the project moves them there **as they are**:
 
 ```php

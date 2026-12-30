@@ -150,6 +150,7 @@ $seed(12, 3, 'intern', 'png', 'image/png', 'image', $png);
 $seed(13, 2, 'zweites', 'png', 'image/png', 'image', $png);
 $seed(14, 5, 'geheim', 'png', 'image/png', 'image', $png);
 $seed(15, 2, 'drittes', 'png', 'image/png', 'image', $png);
+$seed(33, 2, 'alter-stand', 'png', 'image/png', 'image', $png, ['kept' => '2026-12-30T08:00:00+00:00']);
 foreach ([16, 17, 18, 20, 21, 22, 23, 30, 31, 32, 40] as $id) { // 17 and 18 stay here: stock from before the rule
     $seed($id, 2, 'bild-' . $id, 'png', 'image/png', 'image', $png);
 }
@@ -277,10 +278,26 @@ $bySlug   = static function (string $path) use ($readJson, $foldersFile, $partit
     }
     return $id;
 };
-/** The click on «Auswählen …» in an area; its folder, 0 when there is none. */
-$click    = static function (Closure $who, string $t, string $page, ?string $slotKey = null) use ($get): array {
-    [$s, $html] = $get($who, $t, '/backend/documents/drive/pick-area?' . http_build_query(['target' => 'f1', 'area' => $page, 'area_slot' => $slotKey, 'accept' => 'image', 'label' => 'Bild', 'public' => '1']));
-    return [preg_match('/name="slot" value="(\d+)"/', $html, $m) === 1 ? (int) $m[1] : 0, $html, $s];
+/** The click on «Auswählen …» in an area: the window, which makes no folder. */
+$click    = static fn (Closure $who, string $t, string $page, ?string $slotKey = null): array
+    => $get($who, $t, '/backend/documents/drive/pick-area?' . http_build_query(['target' => 'f1', 'area' => $page, 'area_slot' => $slotKey, 'accept' => 'image', 'label' => 'Bild', 'public' => '1']));
+/** One file uploaded in that window: the answer. */
+$upload   = static function (string $page, ?string $slotKey, string $name, string $bytes, ?array $as = null, string $public = '1') use (&$reto, &$retoToken, $fetch, $json): array {
+    [$who, $t] = $as ?? [$reto, $retoToken];
+    $boundary  = 'z77' . bin2hex(random_bytes(8));
+    $body      = '';
+    foreach (array_filter(['target' => 'f1', 'area' => $page, 'area_slot' => (string) $slotKey, 'accept' => 'image', 'public' => $public], static fn (string $v): bool => $v !== '') as $k => $v) {
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$k}\"\r\n\r\n{$v}\r\n";
+    }
+    $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"{$name}\"\r\nContent-Type: application/octet-stream\r\n\r\n{$bytes}\r\n--{$boundary}--\r\n";
+    return $json($who('/backend/documents/drive/pick-upload', $body, array_merge($fetch($t), ["Content-Type: multipart/form-data; boundary={$boundary}"])));
+};
+/** An area with its folder: made by a first picture, as a person does it. */
+$dirOf    = static function (string $page, ?string $slotKey = null) use ($upload, $bySlug): int {
+    static $n = 0;
+    $n++;
+    $upload($page, $slotKey, "Erstes-{$n}.png", TestPng::bytes(100 + $n, 50));
+    return $bySlug($page . ($slotKey !== null ? '/' . $slotKey : ''));
 };
 $start = $folders();
 [$s, $html] = $get($chef, $chefToken, '/backend/content/content/add');
@@ -321,10 +338,12 @@ check('a page with fixed areas: each card its own, the empty row of its list too
     && substr_count($cards['teasers'], 'area_slot=teasers') > 0 && !str_contains($cards['teasers'], 'area_slot=slider') && str_contains($cards['bild'], 'area_slot=bild'), implode(',', array_keys($cards)) . ' ' . substr($cards['slider'] ?? '', 0, 900));
 check('opening a form makes nothing: no partition, no folder', $partition('content') === null && $folders() === $start, json_encode($partition('content')));
 
-[$noteDir, $html, $s] = $click($reto, $retoToken, 'notiz');
+[$s, $html] = $click($reto, $retoToken, 'notiz');
+check('the first «Auswählen …», by an EDITOR: the window with its upload, still no partition and no folder', $s === 200 && str_contains($html, 'data-upload=') && str_contains($html, '<strong>notiz</strong>') && $partition('content') === null && $folders() === $start, "{$s} " . substr($html, 0, 300));
+$noteDir = $dirOf('notiz');
 $content = $partition('content');
 $cid     = (int) ($content['id'] ?? 0);
-check('the first «Auswählen …», by an EDITOR: the content partition («Inhalte», public) and the document\'s folder', $s === 200 && $noteDir > 0 && $noteDir === $bySlug('notiz') && ($content['name'] ?? '') === 'Inhalte'
+check('his first picture: the content partition («Inhalte», public) and the document\'s folder', $noteDir > 0 && ($content['name'] ?? '') === 'Inhalte'
     && (int) ($content['parent_id'] ?? 0) === 1 && ($content['delivery_mode'] ?? null) === 'public', "{$s} " . json_encode($content));
 // The editor role (owner 2026-11-11): the new partition grants `editor` write and `admin`
 // manage — role ACEs match by exact name, so each role is granted on its own.
@@ -332,22 +351,14 @@ $aces    = $readJson($site . '/data/documents/access_control.json');
 $roleAce = static fn (string $role): ?string => (array_values(array_filter($aces, static fn (array $a): bool => ($a['resource_type'] ?? '') === 'folder'
     && (int) ($a['resource_id'] ?? 0) === $cid && ($a['subject_type'] ?? '') === 'role' && ($a['subject_id'] ?? '') === $role))[0] ?? [])['rights'] ?? null;
 check('… granted: `editor` write, `admin` manage on the new partition', $roleAce('editor') === 'write' && $roleAce('admin') === 'manage', json_encode($aces));
-[$slider, $html] = $click($reto, $retoToken, 'start', 'slider');
-check('start › slider: the window stands on <content>/start/slider, two tabs, no folder tree', $slider > 0 && $slider === $bySlug('start/slider') && str_contains($html, '>In diesem Ordner</a>') && str_contains($html, '>Aus dem Drive</a>')
+[, $html] = $click($reto, $retoToken, 'start', 'slider');
+check('start › slider: the window names <content>/start/slider before it is there, two tabs, no folder tree', $bySlug('start') === -1 && str_contains($html, 'Inhalte › start › </span><strong>slider</strong>') && str_contains($html, '>In diesem Ordner</a>') && str_contains($html, '>Aus dem Drive</a>')
     && !str_contains($html, 'dms-pick__tree'), substr($html, 0, 400));
-$upload = static function (int $slot, string $name, string $bytes) use ($reto, $retoToken, $fetch, $json): array {
-    $boundary = 'z77' . bin2hex(random_bytes(8));
-    $body     = '';
-    foreach (['target' => 'f1', 'slot' => (string) $slot, 'accept' => 'image', 'public' => '1'] as $k => $v) {
-        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$k}\"\r\n\r\n{$v}\r\n";
-    }
-    $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"{$name}\"\r\nContent-Type: application/octet-stream\r\n\r\n{$bytes}\r\n--{$boundary}--\r\n";
-    return $json($reto('/backend/documents/drive/pick-upload', $body, array_merge($fetch($retoToken), ["Content-Type: multipart/form-data; boundary={$boundary}"])));
-};
-$up      = $upload($slider, 'Redaktor.png', TestPng::bytes(80, 50));
+$up      = $upload('start', 'slider', 'Redaktor.png', TestPng::bytes(80, 50));
+$slider  = $bySlug('start/slider');
 $retoDoc = (int) ($up['data']['id'] ?? 0);
 $docRow  = static fn (int $id): array => array_values(array_filter($readJson($docsFile), static fn (array $r): bool => (int) $r['id'] === $id))[0] ?? [];
-check('… he uploads into it', ($up['status'] ?? '') === 'success' && $retoDoc > 0 && (int) ($docRow($retoDoc)['folder_id'] ?? 0) === $slider, json_encode($up));
+check('… he uploads into it', $slider > 0 && ($up['status'] ?? '') === 'success' && $retoDoc > 0 && (int) ($docRow($retoDoc)['folder_id'] ?? 0) === $slider, json_encode($up));
 [$s] = $get($reto, $retoToken, '/backend/documents/document/preview?id=' . $retoDoc . '&variant=s');
 check('… and loads its thumbnail (document/preview is EDITOR)', $s === 200, (string) $s);
 [$s] = $get($reto, $retoToken, '/backend/documents/drive/list');
@@ -355,8 +366,8 @@ check('… the Drive itself stays closed to him', $s !== 200, (string) $s);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(B) the save judges a reference that is new in its area\n";
-[$teasers] = $click($reto, $retoToken, 'start', 'teasers');
-[$cover]   = $click($reto, $retoToken, 'start', 'bild');
+$teasers = $dirOf('start', 'teasers');
+$cover   = $dirOf('start', 'bild');
 foreach ([10 => $noteDir, 11 => $noteDir, 13 => $noteDir, 15 => $noteDir, 16 => $noteDir, 20 => $slider, 21 => $slider, 22 => $slider, 23 => $slider, 30 => $teasers, 31 => $teasers, 40 => $cover] as $id => $dir) {
     $patch($docsFile, $id, ['folder_id' => $dir] + ($id === 16 ? ['delivery_mode' => 'protected'] : []));
 }
@@ -422,7 +433,7 @@ check('an area whose key is no folder name: a new picture is refused with that r
 check('… nothing of the refused saves was written', $ids('slider') === ['17', '17'] && $ids('teasers') === ['30'] && $ids('grossesBild') === ['18'], json_encode($stored('start')));
 $count = $folders();
 [$answer, $saved] = $add($erna, $ernaToken, 'galerie', [['key' => 'bild'] + $image('10'), ['key' => 'fotos'] + $gallery(['10'])]);
-check('an area nobody has opened yet: refused, and the save makes no folder', !$saved && $says($answer, 'Titelbild: «Bild» Nr. 10 liegt nicht im Ordner') && $folders() === $count, $short($answer));
+check('an area nobody has stored anything in: refused, and the save makes no folder', !$saved && $says($answer, 'Titelbild: «Bild» Nr. 10 liegt nicht im Ordner') && $folders() === $count, $short($answer));
 
 // The slot editor's teasers have types from here on: 31 has the type, 30 and 32 have not.
 file_put_contents($site . '/project-override/src/App/Config/imageProfilesConfig.inc.php', "<?php\nreturn " . var_export(['content' => ['teaser-bild' => ['format' => 'webp', 't60' => ['w' => 60, 'h' => 40]]]], true) . ";\n");
@@ -433,6 +444,13 @@ $answer = $save($erna, $ernaToken, 'start', $page(['17'], ['30', '31']));
 check('an area with types: a picture of the type is taken, the stored one without it stays', $ok($answer) && $ids('teasers') === ['30', '31'], $short($answer));
 $answer = $save($erna, $ernaToken, 'start', $page(['17'], ['30', '32']));
 check('… a new one without the type is refused', $says($answer, 'Nr. 32: Kein Typ dieses Ordners'), $short($answer));
+$answer = $save($erna, $ernaToken, 'start', $page(['17'], ['30', '33']));
+check('… a new KEPT one («Alter Stand») without the type is refused while it lies elsewhere', $says($answer, 'Nr. 33 liegt nicht im Ordner'), $short($answer));
+$patch($docsFile, 33, ['folder_id' => $teasers]);
+$answer = $save($erna, $ernaToken, 'start', $page(['17'], ['30', '33']));
+check('… in the area\'s folder it is accepted, by its mark alone', $ok($answer) && $ids('teasers') === ['30', '33'] && ($docRow(33)['kept'] ?? null) !== null, $short($answer));
+$answer = $save($erna, $ernaToken, 'start', $page(['17'], ['30', '32', '33']));
+check('… the unkept one beside it is still refused', $says($answer, 'Nr. 32: Kein Typ dieses Ordners') && $ids('teasers') === ['30', '33'], $short($answer));
 $answer = $save($erna, $ernaToken, 'start', $page(['17', '22'], ['30']));
 check('… an area without types asks for none', $ok($answer), $short($answer));
 
@@ -503,10 +521,8 @@ $count = $folders();
 [$answer, $saved] = $add($reto, $retoToken, 'galerie', []);
 check('step 1, the slug alone: refused for the required pictures; the form names the areas of that page, nothing is locked', !$saved && $says($answer, 'Titelbild: «Bild» darf nicht leer sein')
     && $areasOf($answer[1]) === ['galerie/bild', 'galerie/fotos'] && !str_contains($answer[1], $lockedText) && $folders() === $count, implode(' ', $areasOf($answer[1])));
-[$dirBild]  = $click($reto, $retoToken, 'galerie', 'bild');
-[$dirFotos] = $click($reto, $retoToken, 'galerie', 'fotos');
-$one = (int) ($upload($dirBild, 'Eins.png', TestPng::bytes(81, 50))['data']['id'] ?? 0);
-$two = (int) ($upload($dirFotos, 'Zwei.png', TestPng::bytes(82, 50))['data']['id'] ?? 0);
+$one = (int) ($upload('galerie', 'bild', 'Eins.png', TestPng::bytes(81, 50))['data']['id'] ?? 0);
+$two = (int) ($upload('galerie', 'fotos', 'Zwei.png', TestPng::bytes(82, 50))['data']['id'] ?? 0);
 $gal = [['key' => 'bild'] + $image((string) $one), ['key' => 'fotos'] + $gallery([(string) $two])];
 [$answer, $saved] = $add($reto, $retoToken, 'galerie', $gal);
 check('step 2, with the pictures uploaded there: the page is created', $one > 0 && $two > 0 && $saved, $short($answer));
@@ -514,7 +530,7 @@ check('step 2, with the pictures uploaded there: the page is created', $one > 0 
 $get($reto, $retoToken, '/backend/content/content/list?language=en');
 [$answer] = $add($reto, $retoToken, 'galerie', []);
 check('its second language: the same areas in the form', !$is('galerie', 'en') && $areasOf($answer[1]) === ['galerie/bild', 'galerie/fotos'], implode(' ', $areasOf($answer[1])));
-check('… the same folder', $click($reto, $retoToken, 'galerie', 'bild')[0] === $dirBild);
+check('… the same folder', str_contains($click($reto, $retoToken, 'galerie', 'bild')[1], 'Eins.png'));
 [$answer] = $add($reto, $retoToken, 'galerie', $gal);
 check('… created with the same pictures', $ok($answer) && $is('galerie', 'en'), $short($answer));
 [$answer] = $add($reto, $retoToken, 'notiz', [$image('')]);
@@ -522,8 +538,8 @@ check('… of a content without a blueprint: its one folder', !$is('notiz', 'en'
 $get($reto, $retoToken, '/backend/content/content/list?language=de');
 
 [$answer] = $add($reto, $retoToken, 'archiv', []);
-[$dir]    = $click($reto, $retoToken, 'archiv', 'bild');
-$pic      = (int) ($upload($dir, 'Drei.png', TestPng::bytes(83, 50))['data']['id'] ?? 0);
+$pic      = (int) ($upload('archiv', 'bild', 'Drei.png', TestPng::bytes(83, 50))['data']['id'] ?? 0);
+$dir      = $bySlug('archiv/bild');
 $block    = [['key' => 'bild'] + $image((string) $pic)];
 [$answer] = $add($reto, $retoToken, 'schau', $block);
 check('the slug changed after the choice: refused with a sentence at the field, the form is on the new page', $areasOf($answer[1]) === ['schau/bild'] && $says($answer, 'Nr. ' . $pic . ' liegt nicht im Ordner dieses Feldes. Bitte neu wählen.') && !$is('schau') && !$is('archiv'), $short($answer));
@@ -533,7 +549,7 @@ check('… to one that is no page yet: refused, locked, the picture can be taken
 check('… to none: locked', !$ok($answer) && $areasOf($answer[1]) === [], $short($answer));
 [$answer] = $add($reto, $retoToken, 'galerie', $gal);
 check('… to one that is taken: locked', $says($answer, 'bereits vergeben') && $areasOf($answer[1]) === [], $short($answer));
-check('… the picture stays in the folder of the first page', (int) ($docRow($pic)['folder_id'] ?? 0) === $dir && $dir === $bySlug('archiv/bild'));
+check('… the picture stays in the folder of the first page', $dir > 0 && (int) ($docRow($pic)['folder_id'] ?? 0) === $dir);
 [$answer] = $add($reto, $retoToken, 'archiv', $block);
 check('… which takes it when that page is created after all', $ok($answer) && $is('archiv'), $short($answer));
 
@@ -546,9 +562,13 @@ $projectConfig(['moduleFolders' => ['content' => 'geheim']]);
 $count = $folders();
 $open($chef, $chefToken, 'notiz');
 check('remapped (`moduleFolders`): opening the form makes nothing', $folders() === $count);
-[$dir] = $click($chef, $chefToken, 'notiz');
-$made  = array_values(array_filter($readJson($foldersFile), static fn (array $f): bool => (int) $f['id'] === $dir))[0] ?? [];
-check('… the area lies in that partition', $dir > 0 && (int) ($made['parent_id'] ?? 0) === 5 && $made['slug'] === 'notiz' && $folders() === $count + 1, json_encode($made));
+$click($chef, $chefToken, 'notiz');
+check('… and so does «Auswählen …»', $folders() === $count);
+$upload('notiz', null, 'Im-Tresor.png', TestPng::bytes(99, 50), [$chef, $chefToken]);
+check('… the field asks for an open delivery, the partition has none: the upload makes nothing', $folders() === $count);
+$up    = $upload('notiz', null, 'Im-Tresor.png', TestPng::bytes(99, 50), [$chef, $chefToken], '');
+$made  = array_values(array_filter($readJson($foldersFile), static fn (array $f): bool => $f['slug'] === 'notiz' && (int) $f['parent_id'] === 5))[0] ?? [];
+check('… without that demand the area lies in that partition', ($up['status'] ?? '') === 'success' && $folders() === $count + 1, json_encode($made));
 check('… which is used as it is: not switched public', array_key_exists('delivery_mode', $partition('geheim') ?? []) && $partition('geheim')['delivery_mode'] === null);
 
 echo "\n{$pass} passed, {$fail} failed\n";

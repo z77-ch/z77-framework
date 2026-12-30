@@ -251,6 +251,15 @@ check('C. an editor on a new installation: the partition is set up for him, the 
 AreaFakeAuth::$roles = ['member'];
 $reset();
 check('C. somebody without the grant: the folder is not made', ContentAreas::create()->open('start', 'slider') === null && count(array_filter($rows(), static fn (array $f): bool => $f['slug'] === 'start')) === 0);
+$count = count($rows());
+$place = ContentAreas::create()->look('start', 'slider');
+check('C. … nor the partition; looking says he may not', $count === 1 && !$place->mayMake && !$place->mayRead && count($rows()) === 1);
+AreaFakeAuth::$roles = ['editor'];
+$place = ContentAreas::create()->look('start', 'slider');
+check('C. looking makes nothing and says what the editor would get: public, may make', $place->folder === null && $place->nearest === null && $place->mayMake && $place->mayRead && $place->deliveryMode === 'public' && $place->path === ['start', 'slider'] && count($rows()) === 1);
+$reset([[2, 1, 'Inhalte', 'inhalte', ['key' => 'content']], [3, 2, 'start', 'start', ['delivery_mode' => 'sealed']]], [[2, 'editor', 'write']]);
+$place = ContentAreas::create()->look('start', 'slider');
+check('C. … below what is there: the nearest folder and its delivery', $place->nearest?->getId() === 3 && $place->deliveryMode === 'sealed' && $place->mayMake);
 AreaFakeAuth::$roles = ['superUser'];
 
 // ═══════════════════════════════════════════════════════════════════════════════════

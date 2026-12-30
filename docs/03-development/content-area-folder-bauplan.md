@@ -47,8 +47,9 @@ a way to FIND an existing picture and take a copy of it.
 3. **The content form and the page editor hand the picker the fixed target per area:** the picker's
    existing `slot` mode with the tabs «In diesem Ordner» and «Aus dem Drive». No folder tree that moves
    the target. The picker itself should need no new mode.
-4. **The framework creates the folder itself at the first «Auswählen …» in an area,** not when the form
-   is merely opened. It inherits from the content partition (public delivery, editors may write). No
+4. **The framework creates the folder itself, with the first file that goes into an area,** not when the
+   form is merely opened (first written as «at the first «Auswählen …»»; corrected 2026-12-30: that click is
+   a GET, and a GET changes nothing, §10, stage 2). It inherits from the content partition (public delivery, editors may write). No
    project script creates folders.
 5. **An area WITHOUT an entry in `folderTypesConfig`:** the target is still fixed; files are stored as
    in a plain folder without a list (a picture with the standard sizes, a PDF unchanged); what the
@@ -91,8 +92,8 @@ a way to FIND an existing picture and take a copy of it.
 4. **What the folder takes is the folder-key rule, unchanged:** the entry for its path in
    `folderTypesConfig` (`'content' => ['home/slider' => ['slider-bild']]`, or a placeholder entry such
    as `'*/slider'`). No entry = a plain folder; then the field's `accept` decides.
-5. **The folder is made by the framework, late:** at the first «Auswählen …» in the area, by a person
-   who may write there. It carries no settings of its own; delivery and rights are the partition's.
+5. **The folder is made by the framework, late:** with the first file (upload, «Übernehmen» of «Aus dem
+   Drive», the first piece of a film), by a person who may write there. It carries no settings of its own; delivery and rights are the partition's.
 6. **The picker is the `slot` picker:** «In diesem Ordner» (choose, upload) and «Aus dem Drive» (a
    copy into the area's folder). There is no tree.
 7. **The save judges by area:** an id that the stored block of THIS area did not hold before must lie
@@ -115,8 +116,8 @@ image, video, poster). Config: `'content' => ['home/slider' => ['slider-bild'], 
 | The developer deploys the blueprint and the config | Nothing in the Drive | — |
 | An editor opens Webseiten › Inhalte › «home» | The form renders. No folder is created. Each image field's «Auswählen …» names the area `home/slider` or `home/teasers`, no folder id | stage 3 |
 | «+ Eintrag» in the slider | `editor.js` clones the row template (`module-backend/res/assets/js/content/editor.js:171-178`). The clone's field carries the same area; `media-field.js` gives it a fresh DOM id at its click (`:44-65`) | unchanged |
-| «Auswählen …» in the new row | The server checks: `home` has a blueprint, `slider` is a slot of it, both are folder names, the person may write in the partition. It creates `home` and `home/slider` if missing and opens the slot window on it | stages 1, 2 |
-| A file is dropped | Stored in `inhalte/home/slider` as `slider-bild`; the one fresh file is chosen at once (as built) | unchanged |
+| «Auswählen …» in the new row | The server checks: `home` has a blueprint, `slider` is a slot of it, both are folder names, the person may write in the partition. It opens the slot window on the area and creates nothing | stages 1, 2 |
+| A file is dropped | `home` and `home/slider` are created if missing. Stored in `inhalte/home/slider` as `slider-bild`; the one fresh file is chosen at once (as built) | unchanged |
 | «Aus dem Drive» | The readable Drive's pictures that fit `slider-bild`; «Übernehmen» stores a copy in `home/slider`, «Bild anpassen» opens | unchanged |
 | A row is moved up | No request. At the save the set of ids of the area is the same: nothing is asked | stage 3 |
 | «Speichern» | The new row's id is new for the area: it must lie in `home/slider`, be a picture, have a type of the list and be delivered publicly | stage 3 |
@@ -285,7 +286,7 @@ final class ContentAreas
     /** The folder of an area; the page's folder and the area's are created when missing. */
     public function folder(string $slug, string $slot): Folder;      // throws AreaRefused
 
-    /** Find-only: null while nobody has opened the picker there. What a save and a render ask. */
+    /** Find-only: null while nobody has stored anything there. What a save and a render ask. */
     public function find(string $slug, string $slot): ?Folder;
 
     /** Why a folder may not be renamed or moved: it is a page's or an area's folder; else null. */
@@ -317,7 +318,8 @@ Who calls it:
 
 | Caller | Call |
 |---|---|
-| the picker's way in (stage 2) | `folder()` — after the right check of §3 i |
+| the picker's window (every GET) | `look()` — makes nothing (corrected 2026-12-30, §10) |
+| the picker's POSTs that store something | `open()` — `folder()` after the right check of §3 i |
 | the save check (`ContentDocuments::refusal()`) | `find()` — a save creates nothing |
 | the rename / move guard | `claims()` |
 | a project's importer or migration | `folder()` / `adopt()` — the same path, built in the same place |
@@ -411,7 +413,7 @@ Not guarded, on purpose: a developer who renames a slot key in the blueprint. Se
 | `content/editor.js` (row clone `:171-178`, row move `:221-231`) | **unaffected** | a clone carries the area in its link; nothing is read from it |
 | `documents/media-field.js` | **one condition** | `sendValue()` sends the field's `value` only for a link with `slot` (`:74`): also for one with `area`. Minify (`npm run build:js`), `js-min-markers` |
 | `module-dms/…/partials/mediaField.tpl.php:61-63` | **changes** | new input `area`: the link goes to the picker's way in for an area (below), carrying `accept`, `public`, `label`, `value` |
-| `Ui\MediaPickerTrait` / `Ui\MediaSlotTrait` | **changes** | (1) a way in, `pickAreaAction` (GET, EDITOR): validates the area, checks `write`, calls `ContentAreas::folder()`, then renders the slot window of that folder — every later request of the window carries `slot=<id>` as today (`pickKeep()`, `:533-545`); (2) the slot window for a folder WITHOUT a list (`pickSlotFolder()` `:108-121`, `pickSlotVm()` `:201-227`, `pickSourceGrid()` `:236-270`); (3) `accept` read in the slot mode (`pickState()` `:497-520`), as a filter on the list; (4) the choice of a picture that does not follow the list (a.) |
+| `Ui\MediaPickerTrait` / `Ui\MediaSlotTrait` | **changes** | (1) a way in, `pickAreaAction` (GET, EDITOR): validates the area and renders the slot window, creating nothing — every later request of the window carries the area's two names (`pickKeep()`) and is judged by them again; corrected 2026-12-30, §10, stage 2; (2) the slot window for a folder WITHOUT a list (`pickSlotFolder()` `:108-121`, `pickSlotVm()` `:201-227`, `pickSourceGrid()` `:236-270`); (3) `accept` read in the slot mode (`pickState()` `:497-520`), as a filter on the list; (4) the choice of a picture that does not follow the list (a.) |
 | `Ui\MediaField` | **changes** | `ACCEPT` gains `video`; `refusal()` with a slot: `accept` on top of the list, no type condition without a list, a kept picture not accepted (as built: accepted, §10, stage 4); `typeRefusal()` |
 | `Ui\MediaSources`, `UploadService::copyFrom()` / `isCopySource()` | **changes** | a folder without a list: every live, active, readable, unsealed still picture is a source (when the field accepts pictures); the copy runs the same pipeline as a plain upload |
 | `Content\ContentDocuments` | **changes** | `refusal()` resolves `$field['area']` with `ContentAreas::find()` and asks `MediaField::refusal()` with that slot; without an area as today. `pickerRoot()` stays for unscoped hosts |
@@ -467,8 +469,8 @@ belongs to 3; of `MediaPickerTrait` stage 4 takes `pickChoose()` and `pickItems(
 merged). 5 last.
 
 **What stage 2 must not do:** change the picker without a slot (the newsletter and every project form
-with `root` keep it), or let the request name a folder for an area — the way in takes `area`, and the
-folder id appears only in what the server itself rendered.
+with `root` keep it), or let the request name a folder for an area — the way in takes `area`, and no
+folder id is carried by the window (corrected 2026-12-30).
 
 ---
 
@@ -508,8 +510,8 @@ folder id appears only in what the server itself rendered.
 | What | Where to click | What to expect |
 |---|---|---|
 | The form creates nothing | Webseiten › Inhalte › «home» open, close; then the Drive, partition «Inhalte» | No folder `home` appeared |
-| The fixed target | «home» › Slider › «+ Eintrag» › «Auswählen …» | The window «… auswählen» with the tabs «In diesem Ordner» and «Aus dem Drive». No folder tree. The Drive now shows `Inhalte › home › slider` |
-| Upload | Drop one JPEG in that window | It is stored in `home/slider`, the window closes, the row shows it |
+| The fixed target | «home» › Slider › «+ Eintrag» › «Auswählen …» | The window «… auswählen» with the tabs «In diesem Ordner» and «Aus dem Drive». No folder tree. The Drive still shows no folder `home` |
+| Upload | Drop one JPEG in that window | It is stored in `home/slider`, the window closes, the row shows it. The Drive now shows `Inhalte › home › slider` |
 | A copy from the Drive | «Aus dem Drive», a picture, «Übernehmen» | «Bild anpassen» opens; after «Übernehmen» the row shows the picture; the original lies unchanged where it was, a copy in `home/slider` |
 | Reorder | Move a row up, «Speichern» | Saved, no message |
 | Another area | Teasers › a row › the picture's «Auswählen …» | The window of `home/teasers`; only pictures. The video's «Auswählen …»: the same folder, only films |
@@ -642,8 +644,9 @@ The answers of §8 recorded. Nothing drawn.
 
 - **`$slot` is optional** in `folder()` and `find()`: null is the one folder of a content document without a
   blueprint (Q1). A page with a blueprint must name its slot, a page without one must not.
-- **`open()` was added** for the person's click: an existing folder is handed out, a missing one is made only
-  with `write` in the partition (§3 i). `folder()` stays the ungated system path for scripts.
+- **`open()` was added** for a person: an existing folder is handed out, a missing one is made only with `write`
+  in the partition (§3 i). Without it not even the partition is made. **`look()`** (corrected 2026-12-30) says
+  where an area stands or will stand, and what the person may do there, and makes nothing (`AreaPlace`). `folder()` stays the ungated system path for scripts.
 - **`partition()`** holds the set-up of a fresh partition (public, editors `write`, admins `manage`);
   `ContentDocuments::pickerRoot()` uses it too, so there is one place.
 - **Two clicks at once:** the loser's empty folder is removed again, not left beside the winner.
@@ -663,9 +666,22 @@ what it means:
 
 - **The area travels as two parameters**, `area` (page) and `area_slot`, not as one joined string: a content
   slug may hold a `/`.
-- **The way in is a GET that makes a folder**, as §3 k says. That contradicts the rule of `security.md` «MUST NOT
-  change anything on a GET»; it is named there as an exception (SEC-GET-001): idempotent, only declared areas,
-  only for a person who may write.
+- **The way in makes nothing — corrected 2026-12-30.** §3 k and the first version let the GET `drive/pick-area` create the
+  folder, with an exception in `security.md`. Decided the same day: the rule «MUST NOT change anything on a GET» holds, there
+  is no exception. The folder comes with the first file:
+
+  | Request (POST, CSRF token) | When it makes the folder |
+  |---|---|
+  | `pick-upload` | after rights, delivery and `accept` have passed |
+  | `pick-copy` («Übernehmen» of «Aus dem Drive») | after the picture is known to fit and to be readable |
+  | `pick-chunk-begin` (a film) | after the area is known to take films |
+
+  Each finds the area by `area` / `area_slot` (`MediaSlotTrait::pickArea()` → `ContentAreas::look()`, then `open()`). The window
+  carries these two names in every link and form and never a folder id; a `slot` or `folder_id` sent beside them is not
+  read. The other actions (choice, the tabs, search, the later film requests) find the folder the same way and make none.
+- **A folder to come shows what it will be:** its path, the delivery it inherits, its types
+  (`FolderRules::ofMissing()`: the registry goes by the slug path, only the way in by folder id was in the way).
+- **A file the save path refuses after these checks** (a picture no type of the list takes) leaves the empty folder behind.
 - **`video` also works in the picker WITHOUT a slot.** A `root` field with `accept: video` was treated as a
   picture field before; the map is one, so it offers films now. Everything else there is unchanged.
 - **A `slot` field sends no `accept`**, as before; only an `area` field does.

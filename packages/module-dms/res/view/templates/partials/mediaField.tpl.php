@@ -16,7 +16,7 @@
  *       'slot'  => $tileFolder->getId(),  // resolved by the controller, never taken from a request
  *
  * A field of a content area (CONTENT-AREA-FOLDER-001) names the page and its slot; the picker finds
- * the folder by them and makes it when it is missing, `accept` tells the fields of one area apart:
+ * the folder by them, the first file makes a missing one, `accept` tells the fields of one area apart:
  *
  *       'area'  => ['slug' => 'home', 'slot' => 'slider'],  // `slot` null: a content without a blueprint
  *

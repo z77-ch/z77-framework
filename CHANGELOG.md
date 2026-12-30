@@ -22,7 +22,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   health line `dms.content-areas` names such slots. The folder of a declared page or area can no longer be renamed or moved in the
   Drive, also by a super user. New `ModuleDrive::folderAt()` / `findAt()`: folders by slug path. No migration.
 - **module-dms — the media picker opens on a content area.** `partials/mediaField` takes `area` (`slug`, `slot`): «Auswählen …» goes to
-  the new `drive/pick-area` (EDITOR), which makes the area's folder at the first click of a person who may write there. `accept` knows
+  the new `drive/pick-area` (EDITOR). Opening it makes nothing: the area's folder comes with the first file of a person who may
+  write there (upload, a copy from the Drive, a film). `accept` knows
   `video` beside `image`, and narrows the choice inside a fixed folder too. A project with its own role list for the Drive adds
   `pickAreaAction`.
 - **module-dms — pictures of an existing site are taken over as they are.** `ContentAreas::adopt($id, $slug, $slot)`, for a project's

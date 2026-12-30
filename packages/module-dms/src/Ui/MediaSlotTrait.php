@@ -13,6 +13,7 @@ use Z77\Core\DI,
     Z77\Shared\Listing\Column,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Listing\Parsers,
+    Z77\Module\Dms\Content\AreaPlace,
     Z77\Module\Dms\Content\AreaRefused,
     Z77\Module\Dms\Content\ContentAreas,
     Z77\Module\Dms\Entities\Document,
@@ -23,6 +24,7 @@ use Z77\Core\DI,
     Z77\Module\Dms\Services\ImageAdjustRefused,
     Z77\Module\Dms\Services\ImageAdjustService,
     Z77\Module\Dms\Services\UploadService,
+    Z77\Module\Dms\Types\FolderRule,
     Z77\Module\Dms\Types\FolderRules,
     Z77\Module\Dms\Types\FolderTypeList
 ;
@@ -65,12 +67,11 @@ trait MediaSlotTrait
     /**
      * The way in for a content area (CONTENT-AREA-FOLDER-001): `area` = the page slug, `area_slot` = the
      * slot key (none for a content document without a blueprint), beside the field's `target`, `accept`,
-     * `public`, `label`, `value`. Both names are judged against what is declared; the folder follows from
-     * them alone ({@see ContentAreas}), the request names none. From here on the window carries that
-     * folder's id like any slot.
+     * `public`, `label`, `value`. The window carries both names, never a folder id: every later request
+     * judges them again against what is declared and finds the folder by them ({@see pickArea()}).
      *
-     * A GET that may make the area's folder, for a person who may write there: idempotent, empty, only
-     * for a declared area (SEC-GET-001 names the exception).
+     * Makes nothing. The folder comes with the first file: the upload, «Übernehmen» of «Aus dem Drive» or
+     * the first piece of a film ({@see pickMakeFolder()}).
      */
     #[HttpMethod('GET')]
     protected function pickAreaAction(): HtmlResponse|FetchResponse|RedirectResponse
@@ -78,27 +79,61 @@ trait MediaSlotTrait
         $request = DI::getRequest();
         $fetch   = $request->getMode() === RequestMode::Fetch;
         $origin  = WindowOrigin::of($request);
-        $state   = $this->pickState(0);
+        $state   = $this->pickState(true);
         if ($state === null) {
             return $this->pickRefuse($fetch, 'Unbekannte Auswahl (accept).', null);
         }
-        $name    = static fn (string $key): string => is_string($value = $request->getGetParameter($key)) ? $value : '';
-        $refusal = null;
+
+        return $this->pickSlotWindow($state, $fetch, $origin, $this->pickKeep($state, $origin));
+    }
+
+    /**
+     * The area a request names: the two names as it sent them, and where it stands or why it is none.
+     * Makes nothing.
+     *
+     * @return array{slug: string, slot: string, place: AreaPlace|string}
+     */
+    private function pickArea(mixed $slug, mixed $slot): array
+    {
+        $slug = is_string($slug) ? $slug : '';
+        $slot = is_string($slot) ? $slot : '';
         try {
-            $areas  = ContentAreas::create();
-            $folder = $areas->open($name('area'), $name('area_slot') !== '' ? $name('area_slot') : null);
-            if ($folder !== null) {
-                $state['slot'] = (int) $folder->getId();
-            } else {
-                $refusal = $this->readableFolder((int) $areas->partition()->root()->getId()) === null
-                    ? 'Ablageort nicht gefunden.'
-                    : 'Für diesen Bereich gibt es noch keine Dateien. Du darfst hier nichts hochladen.';
-            }
+            $place = ContentAreas::create()->look($slug, $slot !== '' ? $slot : null);
         } catch (AreaRefused $e) {
-            $refusal = $e->getMessage();
+            $place = $e->getMessage();
         }
 
-        return $this->pickSlotWindow($state, $fetch, $origin, $this->pickKeep($state, $origin), $refusal);
+        return ['slug' => $slug, 'slot' => $slot, 'place' => $place];
+    }
+
+    /**
+     * The folder a file goes into, made now when it is a content area's that has none yet; `$state` then
+     * stands on it. Called by a POST only, after every check that can refuse the request.
+     *
+     * @param array<string, mixed> $state
+     * @return Folder|string why there is none
+     */
+    private function pickMakeFolder(array &$state, Folder|AreaPlace $folder): Folder|string
+    {
+        if ($folder instanceof AreaPlace) {
+            $area = $state['area'];
+            try {
+                $folder = ContentAreas::create()->open($area['slug'], $area['slot'] !== '' ? $area['slot'] : null);
+            } catch (AreaRefused $e) {
+                return $e->getMessage();
+            }
+            if ($folder === null) {
+                return self::pickNoFolderYet();
+            }
+            $state['slot'] = (int) $folder->getId();
+        }
+
+        return $folder;
+    }
+
+    private static function pickNoFolderYet(): string
+    {
+        return 'Für diesen Bereich gibt es noch keine Dateien. Du darfst hier nichts hochladen.';
     }
 
     /** «Übernehmen» of the enlargement: the picture's original as a new element of the slot. */
@@ -124,6 +159,16 @@ trait MediaSlotTrait
         }
 
         $source = $this->readableDoc((int) $request->getPostParameter('doc'));
+        if ($folder instanceof AreaPlace && ($source === null || !$this->pickTakes($source, $this->pickSlotRule($folder)->list))) {
+            // No folder for a picture that will not come; the sentences of {@see UploadService::copyFrom()}.
+            return $this->pickRefuse($fetch, $source === null
+                ? 'Dieses Bild gibt es hier nicht (mehr). Bitte neu wählen.'
+                : 'Dieses Bild passt nicht in diesen Ordner oder lässt sich nicht übernehmen.', $back);
+        }
+        $folder = $this->pickMakeFolder($state, $folder);
+        if (is_string($folder)) {
+            return $this->pickRefuse($fetch, $folder, $back);
+        }
         $user   = DI::getAuthService()->getCurrentUser();
         try {
             $copy = UploadService::create()->copyFrom(
@@ -204,20 +249,43 @@ trait MediaSlotTrait
         };
     }
 
+    /** Whether a picture can be taken over into a folder of this list: what `copyFrom()` will ask of it. */
+    private function pickTakes(Document $source, ?FolderTypeList $list): bool
+    {
+        $docs = $this->docService();
+
+        return UploadService::isCopySource($source, $list) && $docs->isActiveChain($source) && $docs->effectiveDeliveryMode($source) !== 'sealed';
+    }
+
     /**
      * The folder of the slot, or why there is none: unknown and unreadable read alike. One without a list
-     * is a plain folder: it takes what the field's `accept` lets through.
+     * is a plain folder: it takes what the field's `accept` lets through. A content area nobody has stored
+     * anything in answers with its place, for a person who may make the folder.
      *
      * @param array<string, mixed> $state
      */
-    private function pickSlotFolder(array $state): Folder|string
+    private function pickSlotFolder(array $state): Folder|AreaPlace|string
     {
+        $place = $state['area']['place'] ?? null;
+        if (is_string($place)) {
+            return $place;
+        }
+        if ($place !== null && $place->folder === null && $state['slot'] === 0) {
+            return match (true) {
+                !$place->mayRead => 'Ablageort nicht gefunden.',
+                !$place->mayMake => self::pickNoFolderYet(),
+                default          => $place,
+            };
+        }
+
         return $this->readableFolder((int) $state['slot']) ?? 'Ablageort nicht gefunden.';
     }
 
-    private function pickSlotList(Folder $folder): ?FolderTypeList
+    private function pickSlotRule(Folder|AreaPlace $folder): FolderRule
     {
-        return FolderRules::create()->of((int) $folder->getId())->list;
+        return $folder instanceof AreaPlace
+            ? FolderRules::create()->ofMissing($folder->partition, $folder->path, $folder->nearest?->getId())
+            : FolderRules::create()->of((int) $folder->getId());
     }
 
     /**
@@ -242,14 +310,17 @@ trait MediaSlotTrait
      *
      * @param array<string, mixed>  $state
      * @param array<string, string> $keep
-     * @param string|null           $refusal why there is no folder to show, when the caller knows already
      */
-    private function pickSlotWindow(array $state, bool $window, string $origin, array $keep, ?string $refusal = null): HtmlResponse
+    private function pickSlotWindow(array $state, bool $window, string $origin, array $keep): HtmlResponse
     {
-        $folder  = $refusal ?? $this->pickSlotFolder($state);
+        $folder  = $this->pickSlotFolder($state);
         $refusal = is_string($folder) ? $folder : null;
         $drive   = $refusal === null && DI::getRequest()->getGetParameter('view') === self::PICK_VIEW_DRIVE;
-        $label   = $state['label'] !== '' ? $state['label'] : ($refusal === null ? $folder->getName() : '');
+        $label   = $state['label'] !== '' ? $state['label'] : match (true) {
+            $refusal !== null            => '',
+            $folder instanceof AreaPlace => $folder->path[count($folder->path) - 1],
+            default                      => $folder->getName(),
+        };
 
         $vm = [
             'target'     => $state['target'],
@@ -266,7 +337,7 @@ trait MediaSlotTrait
         ];
         if ($refusal === null) {
             $vm += $drive
-                ? ['sources' => $vm['uploadNote'] === null ? $this->pickSourceGrid($state, $this->pickSlotList($folder), $keep) : null]
+                ? ['sources' => $vm['uploadNote'] === null ? $this->pickSourceGrid($state, $this->pickSlotRule($folder)->list, $keep) : null]
                 : $this->pickSlotVm($state, $folder, $keep, $vm['uploadNote'] === null);
             $this->help->attach('Documents/DriveController/pick.help', MediaField::NS, [], 'Hilfe: Bild oder Video auswählen');
         }
@@ -293,10 +364,13 @@ trait MediaSlotTrait
      * @param array<string, string> $keep
      * @return array<string, mixed>
      */
-    private function pickSlotVm(array $state, Folder $folder, array $keep, bool $upload): array
+    private function pickSlotVm(array $state, Folder|AreaPlace $folder, array $keep, bool $upload): array
     {
-        $names  = array_map(static fn (Folder $f): string => $f->getName(), $this->pickSlotChain($folder));
-        $types  = $this->folderTypeLines(FolderRules::create()->of((int) $folder->getId()));
+        $coming = $folder instanceof AreaPlace;
+        $there  = $coming ? $folder->nearest : $folder;
+        $names  = array_map(static fn (Folder $f): string => $f->getName(), $there !== null ? $this->pickSlotChain($there) : []);
+        $names  = $coming ? [...$names, ...$folder->missing] : $names;
+        $types  = $this->folderTypeLines($this->pickSlotRule($folder));
         if (!MediaField::accepts($state['accept'], 'image')) {
             $types = ['image' => [], 'hint' => null] + $types;
         }
@@ -304,14 +378,13 @@ trait MediaSlotTrait
             $types['video'] = [];
         }
         $videos = $upload && $types['video'] !== [];
-        $video  = $videos ? $this->pickFieldVideo($state, $folder) : null;
+        $video  = $videos && !$coming ? $this->pickFieldVideo($state, $folder) : null;
 
         return [
             'folder'       => [
-                'id'   => (int) $folder->getId(),
-                'name' => $folder->getName(),
+                'name' => $coming ? (string) end($names) : $folder->getName(),
                 'up'   => array_slice($names, 0, -1),
-                'mode' => $this->docService()->effectiveFolderDeliveryMode($folder),
+                'mode' => $coming ? $folder->deliveryMode : $this->docService()->effectiveFolderDeliveryMode($folder),
             ],
             'imageLine'    => $types['image'],
             'videoLine'    => $types['video'],

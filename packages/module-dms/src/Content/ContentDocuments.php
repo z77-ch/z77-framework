@@ -37,7 +37,7 @@ final class ContentDocuments implements DocumentReferences
             return MediaField::refusal($id, $field);
         }
         try {
-            // Find-only: a save makes no folder. Where nobody has opened the picker nothing can lie (0).
+            // Find-only: a save makes no folder. Where nobody has stored anything nothing can lie (0).
             $folder = ($this->areas ??= ContentAreas::create())->find((string) ($area['slug'] ?? ''), $area['slot'] ?? null);
         } catch (AreaRefused $e) {
             return 'Nr. ' . $id . ' kann hier nicht stehen. ' . $e->getMessage();

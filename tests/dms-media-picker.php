@@ -55,8 +55,8 @@
  *       slot, the Drive's actions, another person's upload, a file that is no film — store nothing.
  *
  *   (M) the picker of a content area (CONTENT-AREA-FOLDER-001 stage 2): `pick-area` takes a page and a slot,
- *       judged against the blueprint before the folder is made — once, only for a person who may write,
- *       never the folder a request names; a folder without a list is plain storage (upload, choice, copy
+ *       judged against the blueprint by every action, never the folder a request names; no GET makes the
+ *       folder, the first upload, copy or film does, only for a person who may write; a folder without a list is plain storage (upload, choice, copy
  *       from the Drive); `accept` inside a slot, `video` too, on tiles, upload, choice, films and copy.
  *
  *   (N) kept stock in that picker (stage 4): the note on the tile, the click that computes and ends the
@@ -180,12 +180,12 @@ file_put_contents($site . '/project-override/src/App/Config/videoTypesConfig.inc
 file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export([
     'andere'   => ['kacheln' => ['kachel']],
     'elemente' => ['*/kachel' => ['tile-hoch', 'tile-quer', 'tile-video'], '*/jpg' => ['nur-jpg']],
-    'content'  => ['start/teaser' => ['breit', 'film']],
+    'content'  => ['start/teaser' => ['breit', 'film'], 'start/clip' => ['film']],
 ], true) . ";\n");
 // The content page of section M, and one without a blueprint.
 file_put_contents($site . '/project-override/src/App/Config/dmsConfig.inc.php', "<?php\nreturn ['contentBlueprints' => " . var_export(['start' => array_map(
     static fn (string $key): array => ['key' => $key, 'type' => 'media-gallery', 'label' => ucfirst($key)],
-    ['galerie', 'teaser', 'kopf', 'grossesBild'],
+    ['galerie', 'teaser', 'clip', 'kopf', 'grossesBild'],
 )], true) . '] + require ' . var_export($repo . '/packages/module-dms/src/App/Config/dmsConfig.inc.php', true) . ";\n");
 mkdir($site . '/data/content', 0777, true);
 file_put_contents($site . '/data/content/notiz.de.json', json_encode(['slug' => 'notiz', 'language' => 'de', 'title' => 'Notiz', 'active' => true, 'blocks' => []]));
@@ -982,7 +982,9 @@ $bySlug   = static function (string $slug) use ($storeFolders): int {
     }
     return $id;
 };
-$slotOf = static fn (string $html): int => (int) (preg_match('/name="slot" value="(\d+)"/', $html, $m) === 1 ? $m[1] : 0);
+/** The window stands on an area: it carries page and slot, never a folder id. */
+$onArea = static fn (string $html, string $page, string $slotKey = ''): bool => str_contains($html, 'name="area" value="' . $page . '"') && ($slotKey === '' ? !str_contains($html, 'name="area_slot"') : str_contains($html, 'name="area_slot" value="' . $slotKey . '"'))
+    && !str_contains($html, 'name="slot"') && preg_match('/[?&;]slot=/', $html) === 0;
 $words  = static fn (string $html): string => (string) preg_replace('/\s+/', ' ', strip_tags($html));
 $plain  = ['target' => 'pic', 'area' => 'start', 'area_slot' => 'galerie', 'label' => 'Bild', 'public' => '1'];
 
@@ -1005,25 +1007,108 @@ foreach ([
 check('… an unknown `accept`', str_contains($html, 'Unbekannte Auswahl') && !str_contains($html, 'data-window='), substr($html, 0, 300));
 check('… no folder made by any of them, not even the partition', count($storeFolders()) === $before);
 
+// Looking makes nothing (security.md: a GET changes no state), and the window is there all the same.
+$gone = static fn (): bool => count($storeFolders()) === $before && $bySlug('inhalte') === -1;
 [$s, $html] = $area($eddi, $eddiToken, $plain + ['slot' => '21', 'folder' => '3', 'root' => 'web']);
-$gallery = $bySlug('inhalte/start/galerie');
-check('the first click of an editor: partition, page and area are there, the window stands on the area', $s === 200 && $gallery > 0 && $slotOf($html) === $gallery && count($storeFolders()) === $before + 3, "{$s} " . substr($words($html), 0, 300));
+check('«Auswählen …» on a new installation: the window stands, no folder is made, not even the partition', $s === 200 && $onArea($html, 'start', 'galerie') && $gone(), "{$s} " . count($storeFolders()) . ' ' . substr($words($html), 0, 300));
 check('… a folder the request names changes nothing', !str_contains($html, 'value="21"') && !str_contains($html, 'name="root"') && !str_contains($html, 'name="folder"'));
-check('… the picker\'s window: name, both tabs, no tree, where one is', str_contains($html, 'data-window="dms-pick"') && str_contains($html, 'data-window-entity="media-field:pic"') && str_contains($html, 'data-window-title="Bild auswählen"')
-    && str_contains($html, '>In diesem Ordner</a>') && str_contains($html, '>Aus dem Drive</a>') && !str_contains($html, 'dms-pick__tree') && str_contains($html, '<strong>galerie</strong>') && str_contains($html, '>öffentlich<'), substr($html, 0, 600));
-[, $again2] = $area($eddi, $eddiToken, $plain + ['value' => '10']);
-check('… again: the same folder', $slotOf($again2) === $gallery && count($storeFolders()) === $before + 3 && str_contains($again2, 'name="value" value="10"'));
+check('… the picker\'s window: name, both tabs, no tree, the place it will have', str_contains($html, 'data-window="dms-pick"') && str_contains($html, 'data-window-entity="media-field:pic"') && str_contains($html, 'data-window-title="Bild auswählen"')
+    && str_contains($html, '>In diesem Ordner</a>') && str_contains($html, '>Aus dem Drive</a>') && !str_contains($html, 'dms-pick__tree') && str_contains($html, 'Inhalte › start › </span><strong>galerie</strong>') && str_contains($html, '>öffentlich<'), substr($html, 0, 600));
+check('… the upload zone, an empty folder', str_contains($html, 'data-upload=') && str_contains($html, 'In diesem Ordner liegt noch keine Datei.') && !str_contains($html, 'type-hint'), substr($words($html), 0, 400));
 [$s, $html] = $eddi('/backend/documents/drive/pick-area?' . http_build_query($plain), null, ['Sec-Fetch-Mode: navigate']);
-check('… without the script: a page with the same picker', $s === 200 && str_contains($html, 'data-dms-pick=') && str_contains($html, '<html'), "{$s} " . substr($html, 0, 200));
+check('… without the script: a page with the same picker', $s === 200 && str_contains($html, 'data-dms-pick=') && str_contains($html, '<html') && $gone(), "{$s} " . substr($html, 0, 200));
 [, $html] = $area($eddi, $eddiToken, ['area' => 'notiz', 'area_slot' => ''] + $plain);
-check('a content document without a blueprint: its one folder', $slotOf($html) === $bySlug('inhalte/notiz') && $slotOf($html) > 0, substr($words($html), 0, 300));
+check('… a content document without a blueprint: its one folder', $onArea($html, 'notiz') && str_contains($html, 'Inhalte › </span><strong>notiz</strong>') && $gone(), substr($words($html), 0, 300));
+[, $html] = $area($eddi, $eddiToken, ['area_slot' => 'teaser'] + $plain);
+check('… the types of an area are known before its folder', str_contains($words($html), 'Bildtyp: Breit · 300 × 200 · WebP') && str_contains($words($html), 'Videotyp: Film · 550 × 800 · MP4') && str_contains($html, 'dms-chunk') && $gone(), substr($words($html), 0, 400));
+$atTeaser = ['target' => 'pic', 'area' => 'start', 'area_slot' => 'teaser', 'public' => '1'];
+$html = $pick($erna, $token, $atTeaser + ['view' => 'drive'])[1];
+check('… «Aus dem Drive» by the list of the area to come', str_contains($html, 'zoom-200"') && !str_contains($html, 'zoom-210"') && $onArea($html, 'start', 'teaser') && $gone(), substr($words($html), 0, 400));
+$html = $pick($erna, $token, $atTeaser + ['view' => 'drive', 'f_name' => 'scheune', 'page' => '1'])[1];
+check('… its search', str_contains($html, 'zoom-200"') && !str_contains($html, 'zoom-203"') && $gone());
+$html = $pick($eddi, $eddiToken, $atTeaser + ['f_name' => 'x'])[1];
+check('… the folder\'s own search and refresh', $onArea($html, 'start', 'teaser') && $gone(), substr($words($html), 0, 300));
+
+// Every action judges page and slot itself, and a refused request makes nothing.
+$filmTo = static fn (array $q, array $fields, string $action): array => $json($eddi('/backend/documents/drive/' . $action . '?' . http_build_query($q), $fields, $fetchHeaders($eddiToken)));
+foreach ([
+    ['an unknown page', ['area' => 'nirgends'], '«nirgends»'],
+    ['a slot the page does not have', ['area_slot' => 'hero'], '«hero»'],
+    ['a way up', ['area_slot' => '../teaser'], 'kann kein Ordner sein'],
+    ['no slot', ['area_slot' => ''], 'es fehlt'],
+] as [$label, $q, $word]) {
+    // `slot` and `folder_id` name a folder the person may write in: they must not help.
+    $q += ['slot' => '21'] + $atTeaser;
+    [, $html] = $pick($eddi, $eddiToken, $q);
+    check("forged area, {$label}: the window", str_contains($html, $word) && !str_contains($html, '<form'), substr($html, 0, 300));
+    $docsBefore = count($storeDocs());
+    $answers = [
+        'upload'       => $json($multipart($eddi, $eddiToken, $q + ['folder_id' => '21'], 'a.png', TestPng::bytes(320, 210))),
+        'copy'         => $json($eddi('/backend/documents/drive/pick-copy', $q + ['doc' => '212'], $fetchHeaders($eddiToken))),
+        'chunk-begin'  => $filmTo($q, ['name' => 'x.mp4', 'size' => '1000'], 'pick-chunk-begin'),
+        'chunk-append' => $filmTo($q, ['upload_id' => str_repeat('a', 32), 'offset' => '0'], 'pick-chunk-append'),
+        'chunk-status' => $json($eddi('/backend/documents/drive/pick-chunk-status?' . http_build_query($q + ['upload_id' => str_repeat('a', 32)]), null, $fetchHeaders($eddiToken))),
+        'chunk-stage'  => $filmTo($q, ['upload_id' => str_repeat('a', 32)], 'pick-chunk-stage'),
+        'chunk-abort'  => $filmTo($q, ['upload_id' => str_repeat('a', 32)], 'pick-chunk-abort'),
+        'video'        => $json($videoWindow($eddi, $eddiToken, $q)),
+        'video-frame'  => $filmTo($q, ['upload_id' => str_repeat('a', 32)], 'pick-video-frame'),
+        'video-apply'  => $filmTo($q, [], 'pick-video-apply'),
+        'video-discard' => $filmTo($q, [], 'pick-video-discard'),
+    ];
+    $open = array_keys(array_filter($answers, static fn (array $env): bool => ($env['ok'] ?? false) === true || ($env['status'] ?? '') === 'success' || !str_contains((string) json_encode($env, JSON_UNESCAPED_UNICODE), $word)));
+    check('… every action refuses it with that sentence', $open === [], implode(' ', $open) . ' ' . json_encode($answers, JSON_UNESCAPED_UNICODE));
+    $env = $json($choose($eddi, $eddiToken, $q + ['doc' => '212']));
+    check('… the choice too; nothing made, nothing stored', ($env['status'] ?? '') !== 'success' && !in_array('set-value', $actions($env), true) && $gone() && count($storeDocs()) === $docsBefore, json_encode($env, JSON_UNESCAPED_UNICODE));
+}
+$env = $json($multipart($eddi, $eddiToken, ['accept' => 'image'] + $atTeaser, 'a.pdf', $pdf));
+check('a file the field does not take makes no folder', ($env['status'] ?? '') === 'error' && $gone(), json_encode($env, JSON_UNESCAPED_UNICODE));
+foreach ([[202, 'one she may not read', 'gibt es hier nicht'], [210, 'one that does not fit', 'passt nicht']] as [$id, $label, $word]) {
+    $env = $json($erna('/backend/documents/drive/pick-copy', $atTeaser + ['doc' => (string) $id], $fetchHeaders($token)));
+    check("… nor «Übernehmen» of {$label}", $says($env, $word) && $gone(), json_encode($env, JSON_UNESCAPED_UNICODE));
+}
+[$s] = $eddi('/backend/documents/drive/pick-copy', $atTeaser + ['doc' => '212'], ['Sec-Fetch-Mode: cors', 'X-Requested-With: XMLHttpRequest']);
+check('… nor a request without the token', $gone(), (string) $s);
+[$s] = $eddi('/backend/documents/drive/pick-copy?' . http_build_query($atTeaser + ['doc' => '212']), null, $fetchHeaders($eddiToken));
+check('… nor a GET on it', $gone(), (string) $s);
+$env = $filmTo(['area_slot' => 'clip'] + $atTeaser, ['name' => 'x.png', 'size' => '10'], 'pick-chunk-begin');
+check('… nor a picture sent in pieces', ($env['ok'] ?? false) !== true && $gone(), json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $filmTo($atTeaser, ['upload_id' => str_repeat('a', 32), 'offset' => '0'], 'pick-chunk-append');
+check('… nor a piece of a film that never began', ($env['ok'] ?? false) !== true && $gone(), json_encode($env, JSON_UNESCAPED_UNICODE));
+
+// The first file makes it.
+$atGallery = ['area_slot' => 'galerie'] + $atTeaser;
+$env     = $json($multipart($eddi, $eddiToken, $atGallery + ['folder_id' => '21'], 'erstes.png', TestPng::bytes(91, 61)));
+$gallery = $bySlug('inhalte/start/galerie');
+$first   = (int) ($env['data']['id'] ?? 0);
+check('the first upload of an editor makes partition, page and area, and lies there', ($env['status'] ?? '') === 'success' && $gallery > 0 && count($storeFolders()) === $before + 3 && (int) ($rowOf($first)['folder_id'] ?? 0) === $gallery, json_encode($env, JSON_UNESCAPED_UNICODE));
+$grid = (string) (array_values(array_filter($env['commands'] ?? [], static fn (array $c): bool => ($c['action'] ?? '') === 'replace-html'))[0]['html'] ?? '');
+check('… the answer\'s grid shows it and goes on by the area', $item($grid, $first) !== '' && $onArea($grid, 'start', 'galerie') && str_contains($grid, 'area=start') && in_array('dms-pick-fresh', $actions($env), true), substr($grid, 0, 600));
+$env = $json($multipart($eddi, $eddiToken, $atGallery, 'erstes.png', TestPng::bytes(91, 61)));
+check('… the same picture again: the one that is there, no second folder', ($env['status'] ?? '') === 'duplicate' && (int) ($env['data']['id'] ?? 0) === $first && count($storeFolders()) === $before + 3, json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $json($choose($eddi, $eddiToken, $atGallery + ['doc' => (string) $first]));
+check('… the choice by the area fills the field', in_array('set-value', $actions($env), true), json_encode($env));
+$env = $json($choose($eddi, $eddiToken, $atGallery + ['doc' => '212']));
+check('… not with a picture of another folder', !in_array('set-value', $actions($env), true), json_encode($env));
+[, $html] = $area($eddi, $eddiToken, $plain + ['value' => (string) $first]);
+check('the window again, on the folder that is there now', $onArea($html, 'start', 'galerie') && str_contains($item($html, $first), 'aria-current') && str_contains($html, '<strong>galerie</strong>') && count($storeFolders()) === $before + 3, substr($words($html), 0, 300));
+$env = $json($erna('/backend/documents/drive/pick-copy', $atTeaser + ['doc' => '200'], $fetchHeaders($token)));
+$cp  = (int) ($env['data']['id'] ?? 0);
+check('«Übernehmen» makes the area\'s folder and puts the copy there', $cp > 0 && (int) ($rowOf($cp)['folder_id'] ?? 0) === $bySlug('inhalte/start/teaser') && ($rowOf($cp)['profile'] ?? '') === 'breit' && count($storeFolders()) === $before + 4 && in_array('dms-adjust', $actions($env), true), json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $json($choose($erna, $token, $atTeaser + ['doc' => (string) $cp]));
+check('… the choice after «Bild anpassen» fills the field', in_array('set-value', $actions($env), true), json_encode($env, JSON_UNESCAPED_UNICODE));
+$atClip = ['area_slot' => 'clip', 'accept' => 'video'] + $atTeaser;
+$env    = $film($eddi, $eddiToken, $atClip, 'erster.mp4', TestMp4::bytes(550, 800, 'erster'));
+check('the first film: its first piece makes the folder', ($env['ok'] ?? false) === true && $bySlug('inhalte/start/clip') > 0 && count($storeFolders()) === $before + 5 && $says($env, 'area_slot=clip') && !$says($env, '&slot='), json_encode($env, JSON_UNESCAPED_UNICODE));
+[, $h] = $videoWindow($eddi, $eddiToken, $atClip + ['uploads' => $env['uploadId']]);
+$env   = $videoApply($eddi, $eddiToken, $atClip, $h, ['type' => 'film', 'name' => 'Erster', 'assign' => ['klein' => $env['uploadId']]]);
+check('… «Video zuordnen» stores it there', ($env['status'] ?? '') === 'success' && (int) ($rowOf((int) ($env['data']['id'] ?? 0))['folder_id'] ?? 0) === $bySlug('inhalte/start/clip'), json_encode($env, JSON_UNESCAPED_UNICODE));
 
 // A folder without types: plain storage.
 $p  = ['target' => 'pic', 'slot' => (string) $gallery, 'public' => '1'];
 $up = static fn (array $q, string $name, string $bytes): array => $json($multipart($eddi, $eddiToken, $q + $p, $name, $bytes));
 [, $html] = $pick($eddi, $eddiToken, $p);
-check('no list: the upload is there, no type line, no switch, no film transport, the plain sentence', str_contains($html, 'data-upload=') && !str_contains($html, 'type-hint') && !str_contains($html, 'adjust_each') && !str_contains($html, 'dms-chunk')
-    && str_contains($html, 'In diesem Ordner liegt noch keine Datei.') && str_contains($html, 'Dateien hierher ziehen'), substr($words($html), 0, 400));
+check('no list: the upload is there, no type line, no switch, no film transport', str_contains($html, 'data-upload=') && !str_contains($html, 'type-hint') && !str_contains($html, 'adjust_each') && !str_contains($html, 'dms-chunk')
+    && str_contains($html, 'Dateien hierher ziehen'), substr($words($html), 0, 400));
 $env = $up([], 'foto.png', TestPng::bytes(90, 60));
 $pid = (int) ($env['data']['id'] ?? 0);
 check('… a picture is stored with the standard sizes and may be chosen at once', ($env['status'] ?? '') === 'success' && (int) ($rowOf($pid)['folder_id'] ?? 0) === $gallery && in_array('dms-pick-fresh', $actions($env), true) && !in_array('dms-adjust', $actions($env), true), json_encode($env));
@@ -1104,9 +1189,26 @@ $give = static function (?string $right) use ($acl, $aces, $root, $site): void {
 $give('read');
 $before = count($storeFolders());
 [, $html] = $area($eddi, $eddiToken, ['area_slot' => 'kopf'] + $plain);
+$atKopf = ['area_slot' => 'kopf'] + $atTeaser;
+$tries  = [
+    $json($multipart($eddi, $eddiToken, $atKopf, 'nein.png', TestPng::bytes(92, 61))),
+    $json($eddi('/backend/documents/drive/pick-copy', $atKopf + ['doc' => '212'], $fetchHeaders($eddiToken))),
+    $filmTo($atKopf, ['name' => 'x.mp4', 'size' => '1000'], 'pick-chunk-begin'),
+];
+check('without `write`: upload, copy and film refused with the reason, no folder made', array_filter($tries, static fn (array $env): bool => !$says($env, 'Du darfst hier nichts hochladen')) === [] && count($storeFolders()) === $before, json_encode($tries, JSON_UNESCAPED_UNICODE));
+[, $h] = $pick($eddi, $eddiToken, $atKopf + ['view' => 'drive']);
+check('… «Aus dem Drive» shows the same sentence and offers nothing', str_contains($h, 'Du darfst hier nichts hochladen.') && !str_contains($h, 'data-dms-pick-tile'), substr($words($h), 0, 300));
 check('without `write`, no folder yet: the sentence, none is made', str_contains($html, 'Für diesen Bereich gibt es noch keine Dateien. Du darfst hier nichts hochladen.') && !str_contains($html, '<form') && count($storeFolders()) === $before, substr($words($html), 0, 300));
 [, $html] = $area($eddi, $eddiToken, $plain);
 check('… the folder is there: its files choosable, no upload, the reason', $item($html, $pid) !== '' && !str_contains($item($html, $pid), 'disabled') && !str_contains($html, 'data-upload=') && str_contains($html, 'In diesen Ordner darfst du nichts hochladen.'));
+$give('write');
+$folderRows = (string) file_get_contents($site . '/data/documents/folders.json');
+file_put_contents($site . '/data/documents/folders.json', json_encode(array_map(static fn (array $f): array => (int) $f['id'] === $root ? ['delivery_mode' => 'protected'] + $f : $f, $storeFolders()), JSON_PRETTY_PRINT));
+removeTree($site . '/var/cache');
+[, $html] = $area($eddi, $eddiToken, ['area_slot' => 'kopf'] + $plain);
+$env      = $json($multipart($eddi, $eddiToken, $atKopf, 'nein.png', TestPng::bytes(92, 61)));
+check('a partition that does not deliver openly: the window says so, the upload makes no folder', str_contains($html, 'liefert nicht öffentlich aus') && str_contains($html, '>geschützt<') && !str_contains($html, 'data-upload=') && $says($env, 'liefert nicht öffentlich aus') && count($storeFolders()) === $before, json_encode($env, JSON_UNESCAPED_UNICODE) . substr($words($html), 0, 300));
+file_put_contents($site . '/data/documents/folders.json', $folderRows);
 $give(null);
 [, $html] = $area($eddi, $eddiToken, $plain);
 [, $h]    = $area($eddi, $eddiToken, ['area_slot' => 'kopf'] + $plain);
