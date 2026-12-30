@@ -13,7 +13,11 @@
  *   (D) four processes at once end in one folder;
  *   (E) the guard: nobody renames or moves the folder of a page or an area, everything else is free;
  *   (F) a remapped partition: the page claims a folder people made there; nothing is switched;
- *   (G) the health check for names that cannot be a folder.
+ *   (G) the health check for names that cannot be a folder;
+ *   (H) kept stock: `adopt()` moves a stored document into the folder of its area as it is (record, sizes
+ *       and tokens untouched, a free slug, the mark), refuses what it must and is idempotent; no path
+ *       recomputes a kept picture unasked (move, «Neu rechnen», the rebuild CLI with every switch); the
+ *       choice computes it with `write` on the folder, a replaced file ends the mark.
  *
  * Run: php tests/run.php content-area-folder
  */
@@ -26,6 +30,9 @@ if (!is_file($repo . '/vendor/autoload.php')) {
 require $repo . '/vendor/autoload.php';
 require_once $repo . '/packages/kernel/core/src/autoload/prod/php/Helper.php';
 require __DIR__ . '/support/real-flow-site.php';
+require_once __DIR__ . '/support/TestJpeg.php';
+require_once __DIR__ . '/support/TestPng.php';
+require_once __DIR__ . '/support/TestMp4.php';
 
 use Z77\Core\DI;
 use Z77\Module\Dms\Content\AreaRefused;
@@ -36,6 +43,10 @@ use Z77\Module\Dms\ProjectHealth\ContentAreasCheck;
 use Z77\Module\Dms\Services\DocumentService;
 use Z77\Module\Dms\Services\FolderChangeRefused;
 use Z77\Module\Dms\Services\FolderService;
+use Z77\Module\Dms\Images\ImageMarks;
+use Z77\Module\Dms\Images\MediaSrcset;
+use Z77\Module\Dms\Services\SaveRequest;
+use Z77\Module\Dms\Services\SaveService;
 use Z77\Shared\Auth\AuthUser;
 
 $pass = 0;
@@ -294,6 +305,170 @@ removeTree($site . '/var/cache');
 boot();
 check('G. closed: only blocks without a document field have such names', !$check->isOpen(), $check->label());
 check('G. registered in the package', in_array(ContentAreasCheck::class, (require $repo . '/packages/module-dms/src/App/Config/dmsConfig.inc.php')['projectChecks'], true) && $check->target() === ['backend', 'documents', 'drive', 'list']);
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "H. Kept stock\n";
+$kachel = ['format' => 'webp', 't300' => ['w' => 300, 'h' => 200], 't600' => ['w' => 600, 'h' => 400]];
+file_put_contents($site . '/project-override/src/App/Config/imageProfilesConfig.inc.php', "<?php\nreturn " . var_export([
+    'front'   => ['kachel' => $kachel, 'nurda' => $kachel, 'alt' => ['w400' => ['w' => 400]]],
+    'content' => ['kachel' => $kachel, 'breit' => ['format' => 'webp', 'b400' => ['w' => 400, 'h' => 200]]],
+], true) . ";\n");
+file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export([
+    'front'   => ['kachel' => ['kachel'], 'nurda' => ['nurda']],
+    'content' => ['start/slider' => ['breit']],
+], true) . ";\n");
+$project([]);
+removeTree($site . '/var/cache');
+$reset([
+    [2, 1, 'Front', 'front', ['key' => 'front', 'delivery_mode' => 'public']], [3, 2, 'Bilder', 'bilder', ['profile' => 'alt']], [4, 2, 'Kachel', 'kachel'], [5, 2, 'Nurda', 'nurda'],
+    [6, 1, 'Tresor', 'tresor', ['delivery_mode' => 'sealed']], [7, 2, 'Archiv', 'archiv'],
+]);
+$docsFile = $site . '/data/documents/documents.json';
+$row      = static fn (int $id): array => array_column(json_decode((string) file_get_contents($docsFile), true), null, 'id')[$id] ?? [];
+$blobs    = static function (int $id) use ($site): array {
+    $out = [];
+    foreach (glob("{$site}/data/blobs/0/{$id}/*") ?: [] as $file) {
+        $out[basename($file)] = hash_file('sha256', $file);
+    }
+    return $out;
+};
+$store = static fn (string $name, int $folder, string $bytes, string $mime = 'image/jpeg', array $extra = []): int
+    => (int) DocumentService::create()->saveGenerated($bytes, new SaveRequest(...['originalName' => $name, 'mimeType' => $mime, 'folderId' => $folder] + $extra))->getId();
+$query = static fn (?string $url): string => (string) strstr((string) $url, '?');
+$srcset = static fn (int $id): array => array_map(static fn (array $c): array => [$c['w'], $c['h'], $query($c['url'])], (new MediaSrcset(DocumentService::create()))->candidates(DocumentService::create()->get($id)) ?? []);
+$photo  = TestJpeg::quadrants(900, 600);
+
+$legacy = $store('foto.jpg', 3, $photo);
+$typed  = $store('typ.jpg', 4, $photo);
+$was    = [$legacy => [$row($legacy), $blobs($legacy), $srcset($legacy)], $typed => [$row($typed), $blobs($typed), $srcset($typed)]];
+$copy   = $site . '/public/media/front/bilder/foto.w400.jpg';
+@mkdir(dirname($copy), 0777, true);
+copy("{$site}/data/blobs/0/{$legacy}/w400.jpg", $copy);
+AreaFakeAuth::$roles = []; // a project's script: nobody with a right
+$got = ContentAreas::create()->adopt($legacy, 'start', 'slider');
+ContentAreas::create()->adopt($typed, 'start', 'teaser-2');
+$sliderId = (int) $got->getFolderId();
+check('H. adopt(): the document lies in the folder of its area, made on the way, no right asked', $path($sliderId) === 'inhalte/start/slider' && $path((int) $row($typed)['folder_id']) === 'inhalte/start/teaser-2');
+$moved = array_flip(['folder_id', 'sort_key', 'updated_at', 'kept']);
+foreach ($was as $id => [$before, $files, $sizes]) {
+    check("H. … as it was: record, blobs, the page's sizes and tokens ({$before['original_name']})", array_diff_key($row($id), $moved) == array_diff_key($before, $moved) && $blobs($id) === $files && $srcset($id) === $sizes && $sizes !== [], json_encode([$row($id), $sizes, $srcset($id)]));
+    check('H. … and marked', ($row($id)['kept'] ?? null) !== null && DocumentService::create()->imageMarks(DocumentService::create()->get($id)) === [ImageMarks::KEPT => 'Alter Stand']);
+}
+check('H. the address follows the folder, the old static copy is gone', str_starts_with((string) DocumentService::create()->publicUrl(DocumentService::create()->get($legacy), 'w400'), '/media/inhalte/start/slider/foto.w400.jpg?v=') && !is_file($copy));
+$json = (string) file_get_contents($docsFile);
+ContentAreas::create()->adopt($legacy, 'start', 'slider');
+check('H. once more: nothing written', file_get_contents($docsFile) === $json);
+
+$png = $store('foto.png', 3, TestPng::bytes(60, 40), 'image/png');
+ContentAreas::create()->adopt($png, 'start', 'slider');
+check('H. a taken name counts up, whatever the extension', $row($png)['slug'] === 'foto-2' && $row($legacy)['slug'] === 'foto');
+$twin = $store('typ.png', 3, TestPng::bytes(60, 40), 'image/png');
+ContentAreas::create()->adopt($twin, 'start', 'teaser-2');
+check('H. … also in a folder without types: typed sizes would share the address', $row($twin)['slug'] === 'typ-2');
+ob_start();
+imagegif(imagecreate(64, 64) ?: throw new \RuntimeException('no GD'));
+$gif = $store('tanz.gif', 3, (string) ob_get_clean(), 'image/gif');
+ContentAreas::create()->adopt($gif, 'start', 'slider');
+check('H. what the list of the target would refuse is taken over too', (int) $row($gif)['folder_id'] === $sliderId);
+$pdf = $store('liste.pdf', 3, "%PDF-1.4\n%x", 'application/pdf');
+ContentAreas::create()->adopt($pdf, 'impressum');
+check('H. any file, and the folder of a document without a blueprint', $path((int) $row($pdf)['folder_id']) === 'inhalte/impressum');
+
+$trash = $store('weg.jpg', 3, $photo);
+AreaFakeAuth::$roles = ['superUser'];
+DocumentService::create()->delete($trash);
+AreaFakeAuth::$roles = [];
+$sealed   = $store('geheim.jpg', 6, $photo);
+$retained = $store('beleg.jpg', 3, $photo, 'image/jpeg', ['retentionUntil' => '2099-12-31']);
+$foreign  = $store('fremd.jpg', 5, $photo);
+$free     = $store('frei.jpg', 3, $photo);
+$state    = [(string) file_get_contents($docsFile), count($rows())];
+foreach ([
+    'an unknown document'                          => [99999, 'projekte', 'kopf', 'gibt es nicht'],
+    'one in the trash'                             => [$trash, 'projekte', 'kopf', 'gibt es nicht'],
+    'one from a vault'                             => [$sealed, 'projekte', 'kopf', 'versiegelt'],
+    'one under retention'                          => [$retained, 'projekte', 'kopf', '2099-12-31'],
+    'a type the content partition does not define' => [$foreign, 'projekte', 'kopf', "'content'"],
+    'one that serves another area'                 => [$legacy, 'start', 'teaser-2', 'inhalte/start/slider'],
+    '… also a free document\'s folder'              => [$pdf, 'projekte', 'kopf', 'inhalte/impressum'],
+    'an area nobody declared'                      => [$free, 'start', 'hero', 'keinen Bereich'],
+] as $what => [$id, $slug, $slot, $says]) {
+    $why = $refused(fn () => ContentAreas::create()->adopt($id, $slug, $slot));
+    check("H. refused with a sentence: {$what}", str_contains($why, $says) && !str_contains($why, 'Exception'), $why);
+}
+check('H. … nothing was written, no folder made', [(string) file_get_contents($docsFile), count($rows())] === $state);
+
+// The documented way for a picture two areas use: the script stores a second one, computed fresh.
+$drive  = ContentAreas::create()->partition();
+$second = (int) $drive->saveGenerated((string) $drive->read($legacy), new SaveRequest(originalName: 'foto.jpg', mimeType: 'image/jpeg', folderId: (int) ContentAreas::create()->folder('projekte', 'kopf')->getId()))->getId();
+check('H. a second area: a copy of its own, not kept', $path((int) $row($second)['folder_id']) === 'inhalte/projekte/kopf' && ($row($second)['kept'] ?? null) === null && ($row($legacy)['kept'] ?? null) !== null);
+
+// Already in the folder, never adopted: marked only when it does not follow the folder.
+$fits  = $store('passt.jpg', $sliderId, $photo);
+$stale = $store('alt.jpg', 3, $photo);
+AreaFakeAuth::$roles = ['superUser'];
+DocumentService::create()->move($stale, $sliderId, recompute: false);
+AreaFakeAuth::$roles = [];
+ContentAreas::create()->adopt($fits, 'start', 'slider');
+ContentAreas::create()->adopt($stale, 'start', 'slider');
+check('H. one that lay there: marked when it has another state, untouched when it follows the folder', ($row($stale)['kept'] ?? null) !== null && ($row($fits)['kept'] ?? null) === null);
+
+// Every path that recomputes.
+AreaFakeAuth::$roles = ['superUser'];
+$svc   = DocumentService::create();
+$still = static fn (): array => [$row($legacy)['variants'], $row($legacy)['profile'], $row($legacy)['kept'] ?? null, $blobs($legacy)];
+$state = $still();
+check('H. it does not wait for «Neu rechnen», alone or in its folder', !$svc->waitsForImages($svc->get($legacy)) && $svc->waitingForImagesIn(1) === [], json_encode($svc->waitingForImagesIn(1)));
+$re = $svc->recomputeImage($legacy);
+check('H. the request of «Neu rechnen»: `kept`, nothing done', $re['status'] === SaveService::REBUILD_KEPT && $still() === $state, json_encode($re));
+$svc->move($legacy, 4);
+check('H. a move by a person into a folder with another type: moved, not recomputed', (int) $row($legacy)['folder_id'] === 4 && $still() === $state);
+$svc->move($legacy, $sliderId);
+check('H. … and back', (int) $row($legacy)['folder_id'] === $sliderId && $still() === $state);
+$cli = static function (string ...$args) use ($site, $repo): array {
+    $proc = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', $repo . '/packages/module-dms/bin/dms-rebuild-variants.php', ...$args], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $site);
+    $out  = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+    return [proc_close($proc), $out];
+};
+foreach ([['--apply'], ['--apply', '--reencode'], ['--apply', '--reencode', '--id=' . $legacy], ['--id=' . $legacy]] as $args) {
+    [$code, $out] = $cli(...$args);
+    check('H. the rebuild ' . implode(' ', $args) . ': the row says `kept`, nothing done', $code === 0 && preg_match('/^\s*' . $legacy . '\s+kept\s/m', $out) === 1 && $still() === $state, $out);
+}
+boot();
+
+// The choice.
+$aces = static fn (string $right): int|false => file_put_contents($site . '/data/documents/access_control.json', json_encode([['id' => 1, 'resource_type' => 'folder', 'resource_id' => $sliderId, 'subject_type' => 'role', 'subject_id' => 'editor', 'rights' => $right]]));
+$compute = static function (int $id, int $folder): string {
+    try {
+        DocumentService::create()->computeKept($id, $folder);
+        return '';
+    } catch (\Throwable $e) {
+        return $e::class . ': ' . $e->getMessage();
+    }
+};
+AreaFakeAuth::$roles = ['editor'];
+$aces('read');
+boot();
+check('H. computeKept() without `write` on the folder: not found, nothing done', str_contains($compute($legacy, $sliderId), 'NotFoundException') && $still() === $state);
+$aces('write');
+boot();
+check('H. … for a document of another folder: not found', str_contains($compute($typed, $sliderId), 'NotFoundException') && ($row($typed)['kept'] ?? null) !== null);
+$why = $compute($gif, $sliderId);
+check('H. … a GIF: refused with what the folder takes, the mark stays', str_contains($why, 'Dieser Ordner nimmt: ') && ($row($gif)['kept'] ?? null) !== null, $why);
+check('H. … with `write`, without `manage`: the type of the folder, as an upload', $compute($legacy, $sliderId) === '' && $row($legacy)['profile'] === 'breit' && isset($row($legacy)['variants']['b400']) && !isset($row($legacy)['variants']['w400'])
+    && ($row($legacy)['image']['cropAuto'] ?? null) === true && ($row($legacy)['kept'] ?? null) === null, json_encode($row($legacy)));
+$json = (string) file_get_contents($docsFile);
+check('H. … a second click computes nothing', $compute($legacy, $sliderId) === '' && file_get_contents($docsFile) === $json);
+ContentAreas::create()->adopt($legacy, 'start', 'slider');
+check('H. the script runs again: a chosen picture is not marked again', file_get_contents($docsFile) === $json);
+
+AreaFakeAuth::$roles = ['superUser'];
+$orig = $store('gross.jpg', 3, $photo, 'image/jpeg', ['showOriginal' => true]);
+ContentAreas::create()->adopt($orig, 'start', 'slider');
+check('H. «Originalbild unverändert ausliefern» from before: gone with the choice, as at an upload there', $compute($orig, $sliderId) === '' && isset($row($orig)['variants']['b400']) && $row($orig)['show_original'] === false, json_encode($row($orig)));
+
+SaveService::create()->replace(DocumentService::create()->get($typed), TestJpeg::quadrants(300, 300), new SaveRequest(originalName: 'typ.jpg', mimeType: 'image/jpeg', folderId: (int) $row($typed)['folder_id']));
+check('H. a replaced file ends the mark, in a folder without types with its old record', ($row($typed)['kept'] ?? null) === null && ($row($typed)['image'] ?? null) === [] && ($row($typed)['profile'] ?? null) === null && !isset($row($typed)['variants']['t300']), json_encode($row($typed)));
 
 $log = is_file($base . '/php.log') ? (string) file_get_contents($base . '/php.log') : '';
 check('G. no PHP warning on the way', $log === '', substr($log, 0, 400));

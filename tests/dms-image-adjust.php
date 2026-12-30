@@ -32,7 +32,9 @@
  *   (I) the Drive recomputes waiting pictures by itself or not (`dmsConfig['recomputeWaitingImages']`,
  *       DMS-RECOMPUTE-BAR-001): on by default and for a project file without the key. Off: no bar
  *       with «Neu rechnen», no loop after a folder move or a profile change, the marks stay; a move
- *       of documents recomputes either way. The bar carries the fragment's own classes.
+ *       of documents recomputes either way. The bar carries the fragment's own classes;
+ *   (J) kept stock (CONTENT-AREA-FOLDER-001 stage 4): a kept picture is in no bar and no loop, its row says
+ *       «Alter Stand»; «Bild anpassen» needs `manage` as ever, and «Übernehmen» ends the mark.
  *
  * A temp installation (file persistence, no database, no HTTP server); the person is a fake
  * AuthService that the test switches.
@@ -647,6 +649,60 @@ $re = $post($off, 'bulkMoveAction', [], ['ids' => "{$h1},{$h2}", 'folder_id' => 
 check('I. off: a move of several documents still starts its loop', $re['ids'] === [$h1, $h2], json_encode($re));
 $re = $post($off, 'bulkMoveAction', [], ['ids' => (string) $h1, 'folder_id' => 4]);
 check('I. off: a move of one document still recomputes in the request', $re['status'] === 'success' && $re['ids'] === null && isset($stored($h1)['variants']['b400']), json_encode($re));
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "J. Kept stock in the Drive\n";
+$keep = static function (int ...$ids): void {
+    foreach ($ids as $id) {
+        $doc = DocumentService::create()->get($id);
+        $doc->setKept('2026-12-30T08:00:00+00:00');
+        DI::getUnifiedEntityManager()->persist($doc);
+        DI::getUnifiedEntityManager()->flush();
+    }
+};
+check('J. before: it waits', in_array($sid2, $listPane(null)['vm']['recompute']['ids'] ?? [], true));
+$keep($sid2);
+$pane = $listPane(null);
+$file = array_column($pane['vm']['files'], null, 'id')[$sid2] ?? [];
+check('J. a kept picture: not in the bar, «Alter Stand» at its row and nothing else', !in_array($sid2, $pane['vm']['recompute']['ids'] ?? [], true) && ($file['marks'] ?? null) === ['Alter Stand'] && str_contains($pane['html'], '<span>Alter Stand</span>'), json_encode($file));
+$vm = $driveWith(null)->call('buildViewModel', 3, $sid2);
+check('J. … its details name the mark, not the sizes of a type it does not have', ($vm['preview']['marks'] ?? null) === ['Alter Stand'] && $vm['preview']['imageType'] === null && $vm['preview']['imageOutput'] === null && $vm['preview']['adjustUrl'] !== null, json_encode($vm['preview'] ?? null));
+
+$driveWith(null);
+$keep($b1, $b2);
+$before = $variants();
+$re = $profile(null, 'klein');
+check('J. another profile on the folder: no loop', $re['status'] === 'success' && $re['ids'] === null, json_encode($re));
+$re = $moveTo(null, 6);
+check('J. a folder move: no loop', $re['status'] === 'success' && $re['ids'] === null, json_encode($re));
+
+$driveWith(null);
+$keep($h2);
+DocumentService::create()->move($h1, 5);
+$kept = $stored($h2)['variants'];
+$re   = $post(null, 'bulkMoveAction', [], ['ids' => "{$h1},{$h2}", 'folder_id' => 4]);
+check('J. a move of several: the loop takes the other one only', $re['ids'] === [$h1] && $stored($h2)['folder_id'] === 4 && $stored($h2)['variants'] == $kept, json_encode($re));
+$re = $post(null, 'bulkMoveAction', [], ['ids' => (string) $h2, 'folder_id' => 5]);
+check('J. a move of one: moved, not recomputed', $re['ids'] === null && $stored($h2)['folder_id'] === 5 && $stored($h2)['variants'] == $kept);
+$drive = $driveWith(null);
+ImageAdjustFakeRequest::$json = ['id' => $h2];
+$answer = $drive->call('recomputeImageAction');
+$data   = (new ReflectionProperty($answer, 'data'))->getValue($answer);
+check('J. a request for it all the same: `kept`, nothing done', ($data['status'] ?? null) === SaveService::REBUILD_KEPT && $stored($h2)['variants'] == $kept && $variants() == $before, json_encode($data));
+
+$driveWith(null);
+DocumentService::create()->move($h2, 3);
+ImageAdjustFakeAuth::$id = 12;
+$driveWith(null);
+$why = thrown(static fn () => ImageAdjustService::create()->apply($h2, null, '', '', '', '', 12));
+ImageAdjustFakeAuth::$id = 9;
+$driveWith(null);
+check('J. «Bild anpassen» without `manage`: not found, still kept', $why === NotFoundException::class && ($stored($h2)['kept'] ?? null) !== null, $why);
+$state = ImageAdjustService::create()->state($h2);
+check('J. … opening the dialog changes nothing', $state['type']->name === 'kachel' && ($stored($h2)['kept'] ?? null) !== null && $stored($h2)['variants'] == $kept);
+$crop = $state['crop'];
+ImageAdjustService::create()->apply($h2, $crop, '', '', '', $state['seenAt'], 9);
+check('J. «Übernehmen»: computed to the type of the folder, the mark gone', ($stored($h2)['kept'] ?? null) === null && $stored($h2)['profile'] === 'kachel' && isset($stored($h2)['variants']['t300']), json_encode($stored($h2)));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

@@ -20,6 +20,7 @@ use Z77\Core\DI,
     Z77\Module\Dms\Entities\Document,
     Z77\Module\Dms\Entities\Folder,
     Z77\Module\Dms\Services\Authz,
+    Z77\Module\Dms\Services\ImageAdjustService,
     Z77\Module\Dms\Services\UploadService,
     Z77\Module\Dms\Types\FolderTypeList
 ;
@@ -223,6 +224,16 @@ trait MediaPickerTrait
         } elseif ($state['public'] && ($why = MediaField::publicRefusal($doc, $this->docService())) !== null) {
             return $this->pickRefuse($fetch, $why . '. Hier sind nur öffentlich ausgelieferte Dokumente wählbar.', $back);
         }
+        if ($state['slot'] !== null && $doc->isKept()) {
+            $doc = $this->pickKept($doc, $state['slot']);
+            if (is_string($doc)) {
+                return $this->pickRefuse($fetch, $doc, $back);
+            }
+            // Computed just now: «Bild anpassen» first, as for a copy; its «Übernehmen» sends this choice again.
+            if (!$doc->isKept() && $fetch && $state['target'] !== '' && ImageAdjustService::create()->offers($doc)) {
+                return $this->pickAdjustFirst($doc, $state['target'], true);
+            }
+        }
         if (!$fetch) {
             // Without the script the form behind cannot be filled from here: the number is shown.
             $this->messageService->pushFlashAfterRedirect('success', '«' . $doc->getDisplayName() . '» hat die Nummer ' . $id . '.');
@@ -414,7 +425,7 @@ trait MediaPickerTrait
     /**
      * The tiles of one page; with `public` the documents not delivered openly are disabled with
      * the reason. `$slot`: the picker of one folder; has it a `$list`, a document without one of its types is
-     * disabled too.
+     * disabled too, and a kept picture ({@see Document::isKept()}) says in `note` that the click computes it.
      *
      * @param list<Document> $page
      * @return list<array<string, mixed>>
@@ -427,6 +438,8 @@ trait MediaPickerTrait
         foreach ($page as $doc) {
             $reason  = MediaField::typeRefusal($doc, $list);
             $reason ??= $public ? MediaField::publicRefusal($doc, $docs) : null;
+            $kept     = $list !== null && $doc->isKept() && MediaField::accepts('image', $doc->getKind());
+            $reason ??= $kept ? $this->pickKeptRefusal($doc) : null;
             $items[] = [
                 'id'        => (int) $doc->getId(),
                 'name'      => $doc->getDisplayName(),
@@ -435,6 +448,7 @@ trait MediaPickerTrait
                 'dims'      => ($doc->getWidth() && $doc->getHeight()) ? $doc->getWidth() . ($slot ? ' × ' : '×') . $doc->getHeight() : null,
                 'choosable' => $reason === null,
                 'reason'    => $reason,
+                'note'      => $kept && $reason === null ? 'Alter Stand: wird beim Wählen neu berechnet' : null,
             ];
         }
 

@@ -140,7 +140,7 @@ final class MediaField
      *
      * @param array{slot?: int|null, accept?: string, public?: bool} $spec as the field was rendered:
      *        `slot` the element's folder — the document lies in it and has one of its types, when it
-     *        has a list of them; `accept` ('image', 'video' or '') the kind, with and without a slot;
+     *        has a list of them (or is a picture taken over into it, {@see typeRefusal()}); `accept` ('image', 'video' or '') the kind, with and without a slot;
      *        `public` (default true) = `/media` delivers it
      */
     public static function refusal(int $id, array $spec = []): ?string
@@ -170,10 +170,15 @@ final class MediaField
         return null;
     }
 
-    /** Why a document is no element of a folder with this list, or null: it has none of its types. A folder without a list asks for none. */
+    /**
+     * Why a document is no element of a folder with this list, or null: it has none of its types. A folder
+     * without a list asks for none. A picture a take-over stored there passes without one: told by the
+     * server's own mark on the document ({@see Document::isKept()}), never by its sizes or its profile. A
+     * film passes only with a type of the list: no choice can compute one.
+     */
     public static function typeRefusal(Document $doc, ?FolderTypeList $list): ?string
     {
-        return $list === null || $list->has((string) $doc->getProfile()) ? null : 'Kein Typ dieses Ordners';
+        return $list === null || $list->has((string) $doc->getProfile()) || ($doc->isKept() && self::accepts('image', $doc->getKind())) ? null : 'Kein Typ dieses Ordners';
     }
 
     /**

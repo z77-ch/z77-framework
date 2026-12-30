@@ -59,6 +59,9 @@
  *       never the folder a request names; a folder without a list is plain storage (upload, choice, copy
  *       from the Drive); `accept` inside a slot, `video` too, on tiles, upload, choice, films and copy.
  *
+ *   (N) kept stock in that picker (stage 4): the note on the tile, the click that computes and ends the
+ *       mark, with `write` alone, «Bild anpassen» only with `manage`; what cannot be computed stays kept.
+ *
  * Run: php tests/dms-media-picker.php
  */
 
@@ -1113,6 +1116,64 @@ removeTree($site . '/var/cache');
 $areaDocs = ['pic' => $pid, 'pdf' => $fid, 'film' => $mid, 'slot' => $gallery];
 
 // ═══════════════════════════════════════════════════════════════════════════════════
+echo "(N) kept stock in the picker of a content area\n";
+$teaser = $bySlug('inhalte/start/teaser'); // types: breit (WebP 3:2), film
+$kept   = ['kept' => '2026-12-30T08:00:00+00:00', 'transparent' => false];
+$rows   = $storeDocs();
+$source(900, $teaser, 'alt-eins', 340, 210, $kept);
+$source(901, $teaser, 'alt-zwei', 341, 210, $kept);
+$source(902, $teaser, 'falsch', 342, 210);                 // wrong type, not kept
+$seed(903, $teaser, 'tanz', 'gif', 'image/gif', 'image', "GIF89a\x40\x06\x40\x06\x00\x00\x00;", $kept + ['width' => 1600, 'height' => 1600]);
+$seed(904, $teaser, 'altfilm', 'mp4', 'video/mp4', 'video', TestMp4::bytes(550, 800, 'alt'), $kept);
+$source(905, $gallery, 'alt-frei', 343, 210, $kept);
+$source(906, $teaser, 'alt-drei', 344, 210, $kept);
+file_put_contents($site . '/data/documents/documents.json', json_encode($rows, JSON_PRETTY_PRINT));
+removeTree($site . '/var/cache');
+$t    = ['target' => 'pic', 'slot' => (string) $teaser, 'public' => '1'];
+$note = 'Alter Stand: wird beim Wählen neu berechnet';
+$isKept = static fn (int $id): bool => ($rowOf($id)['kept'] ?? null) !== null;
+
+[, $html] = $pick($eddi, $eddiToken, $t);
+check('a kept picture is a choice and says what the click does', ($b = $item($html, 900)) !== '' && !str_contains($b, 'disabled') && str_contains($b, $note), $b);
+check('… one that only has the wrong type is none', str_contains($b = $item($html, 902), 'disabled') && str_contains($b, 'Kein Typ dieses Ordners') && !str_contains($b, 'Alter Stand'), $b);
+check('… a kept GIF and a kept film without a type of the list are none', str_contains($item($html, 903), 'disabled') && str_contains($item($html, 904), 'disabled'), $item($html, 903) . $item($html, 904));
+check('… looking computes nothing', $isKept(900) && $rowOf(900)['variants'] === ['s' => ['w' => 60, 'h' => 40, 'bytes' => strlen($png), 'ext' => 'png']]);
+
+$env = $json($choose($eddi, $eddiToken, $t + ['doc' => '900']));
+check('the click of an editor with `write` alone: computed and chosen at once', $actions($env) === ['close-modal', 'set-value', 'replace-html', 'focus'] && !$isKept(900) && $rowOf(900)['profile'] === 'breit' && isset($rowOf(900)['variants']['t300']), json_encode([$env, $rowOf(900)]));
+$env = $json($choose($erna, $token, $t + ['doc' => '901']));
+check('… of one who may adjust: computed, «Bild anpassen» opens over the picker, not chosen yet', in_array('dms-pick-fresh', $actions($env), true) && in_array('dms-adjust', $actions($env), true) && in_array('refresh-region', $actions($env), true) && !in_array('set-value', $actions($env), true)
+    && !$isKept(901) && $rowOf(901)['profile'] === 'breit' && ($rowOf(901)['image']['cropAuto'] ?? null) === true, json_encode($env));
+$env = $json($choose($erna, $token, $t + ['doc' => '901']));
+check('… the choice that follows its «Übernehmen» fills the field', in_array('set-value', $actions($env), true), json_encode($env));
+foreach ([902 => 'the wrong type', 903 => 'the kept GIF', 904 => 'the kept film'] as $id => $label) {
+    $state = $rowOf($id);
+    $env   = $json($choose($erna, $token, $t + ['doc' => (string) $id]));
+    check("… refused, nothing written: {$label}", !in_array('set-value', $actions($env), true) && $rowOf($id) === $state, json_encode($env, JSON_UNESCAPED_UNICODE));
+}
+[, $html] = $pick($eddi, $eddiToken, ['slot' => (string) $gallery] + $t);
+check('a folder without a list: no note', ($b = $item($html, 905)) !== '' && !str_contains($b, 'disabled') && !str_contains($b, 'Alter Stand'), $b);
+$state = $rowOf(905);
+$env   = $json($choose($erna, $token, ['slot' => (string) $gallery] + $t + ['doc' => '905']));
+check('… the click just chooses: nothing computed, still kept', in_array('set-value', $actions($env), true) && $rowOf(905) === $state, json_encode($env));
+
+$state = $rowOf(906);
+$files = array_map('hash_file', array_fill(0, 2, 'sha256'), glob($site . '/data/blobs/0/906/*') ?: []);
+$env   = $copy($erna, $token, 906, ['target' => 'pic', 'slot' => '21', 'public' => '1']);
+$cid   = (int) ($env['data']['id'] ?? 0);
+check('«Aus dem Drive» of another picker: the copy is a new document, computed there, not kept', $cid > 0 && $cid !== 906 && (int) $rowOf($cid)['folder_id'] === 21 && $rowOf($cid)['profile'] === 'tile-quer' && !$isKept($cid), json_encode($env));
+check('… the kept original is untouched', $rowOf(906) === $state && array_map('hash_file', array_fill(0, 2, 'sha256'), glob($site . '/data/blobs/0/906/*') ?: []) === $files);
+
+$give('read');
+[, $html] = $pick($eddi, $eddiToken, $t);
+check('without `write` a kept picture is no choice, with the reason', str_contains($b = $item($html, 906), 'disabled') && str_contains($b, 'Schreibrecht'), $b);
+$env = $json($choose($eddi, $eddiToken, $t + ['doc' => '906']));
+check('… and a click sent all the same computes nothing', !in_array('set-value', $actions($env), true) && $rowOf(906) === $state, json_encode($env, JSON_UNESCAPED_UNICODE));
+file_put_contents($acl, $aces);
+removeTree($site . '/var/cache');
+$keptDocs = ['slot' => $teaser, 'kept' => 906, 'wrong' => 902, 'film' => 904];
+
+// ═══════════════════════════════════════════════════════════════════════════════════
 echo "(E) the field partial\n";
 /** The session as AuthService gives it. */
 final class PickerFakeAuth
@@ -1173,6 +1234,10 @@ check('… a folder without a list: every file of it; `accept` decides', MediaFi
     && str_contains((string) MediaField::refusal(200, ['slot' => $areaDocs['slot']]), 'nicht im Ordner'));
 check('… `accept` on top of a list', MediaField::refusal(212, ['slot' => 21, 'accept' => 'image']) === null && str_contains((string) MediaField::refusal(212, ['slot' => 21, 'accept' => 'video']), 'kein Video')
     && MediaField::refusal(212, ['slot' => 21, 'accept' => 'bogus']) !== null);
+
+$inTeaser = static fn (string $which, string $accept = ''): ?string => MediaField::refusal($keptDocs[$which], ['slot' => $keptDocs['slot'], 'accept' => $accept]);
+check('… a kept picture passes without a type of the list, one with the wrong type and a kept film do not', $inTeaser('kept', 'image') === null && str_contains((string) $inTeaser('wrong'), 'Kein Typ') && str_contains((string) $inTeaser('film'), 'Kein Typ'), json_encode([$inTeaser('kept'), $inTeaser('wrong'), $inTeaser('film')], JSON_UNESCAPED_UNICODE));
+check('… only in the folder it was taken over into', str_contains((string) MediaField::refusal($keptDocs['kept'], ['slot' => 21]), 'nicht im Ordner'));
 
 /** The picker's judgement of a picture that was there, asked for any id: over HTTP `write` on the folder always includes `read` on what lies in it. */
 final class PickerDuplicateHost

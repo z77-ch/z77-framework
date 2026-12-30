@@ -4,10 +4,15 @@ namespace Z77\Module\Dms\Content;
 
 use Z77\Core\Config\AuthRole;
 use Z77\Core\DI;
+use Z77\Module\Dms\Entities\Document;
 use Z77\Module\Dms\Entities\Folder;
+use Z77\Module\Dms\Images\ImageProfile;
+use Z77\Module\Dms\Images\ImageProfileRegistry;
 use Z77\Module\Dms\Services\Authz;
 use Z77\Module\Dms\Services\DocumentService;
 use Z77\Module\Dms\Services\ModuleDrive;
+use Z77\Module\Dms\Videos\VideoType;
+use Z77\Module\Dms\Videos\VideoTypeRegistry;
 use Z77\Shared\Content\Blueprint;
 use Z77\Shared\Content\ContentExtensions;
 use Z77\Shared\Entities\Content;
@@ -90,6 +95,106 @@ final class ContentAreas
         }
 
         return $drive->folderAt(...$path);
+    }
+
+    /**
+     * Take a stored document over into the folder of an area AS IT IS — for the script with which a project
+     * takes over an existing site (owner 2026-12-30: «bilder bleiben wie sie sind, es hat ja nur mit dem
+     * pfad zu tun»). The document is moved, nothing is computed: it keeps its profile or type, its variants
+     * and its image record, whatever the folder's list says, and carries the mark of kept stock
+     * ({@see Document::isKept()}) until a person chooses or adjusts it or replaces its file.
+     *
+     * Its public address changes with the folder, and with a slug that is taken there (`foto` → `foto-2`);
+     * the tokens stay. The trusted system path like {@see folder()}: no person's right is asked, the missing
+     * folders are made. Idempotent: a document that lies there already is not written again, and one that a
+     * person has chosen since is not marked again.
+     *
+     * Refused, with nothing written: an area nobody declared; a document that does not exist or lies in the
+     * trash; a sealed one (a vault is opened by a person) and one under retention (a record, no website
+     * picture); one that lies in the folder of another area (one document serves one area, the second gets a
+     * copy); a picture or display video whose type the content partition does not define with the same sizes —
+     * templates look the type up in the partition the document lies in, the page would change.
+     *
+     * @throws AreaRefused
+     */
+    public function adopt(int $documentId, string $slug, ?string $slot = null): Document
+    {
+        $path = $this->path($slug, $slot);
+        $doc  = $this->documents->get($documentId);
+        if ($doc === null) {
+            throw new AreaRefused("Das Dokument Nr. {$documentId} gibt es nicht (oder es liegt im Papierkorb).");
+        }
+        $what = "Das Dokument Nr. {$documentId} «{$doc->getDisplayName()}»";
+        if ($doc->getFolderId() !== $this->find($slug, $slot)?->getId()) {
+            if ($this->documents->effectiveDeliveryMode($doc) === 'sealed') {
+                throw new AreaRefused("{$what} ist versiegelt.");
+            }
+            if ($doc->isRetained()) {
+                throw new AreaRefused("{$what} steht unter Aufbewahrung bis {$doc->getRetentionUntil()}.");
+            }
+            if (($area = $this->areaOf((int) $doc->getFolderId())) !== null) {
+                throw new AreaRefused("{$what} gehört schon zum Bereich «{$area}». Ein zweiter Bereich braucht eine eigene Kopie.");
+            }
+            if (($missing = $this->missingType($doc)) !== null) {
+                throw new AreaRefused("{$what} ist als «{$doc->getProfile()}» gerechnet. {$missing}");
+            }
+        }
+        $this->documents->keepIn($doc, (int) $this->partition()->folderAt(...$path)->getId());
+
+        return $doc;
+    }
+
+    /** The slug path of the area whose folder this is (partition first), or null: it is no area's. */
+    private function areaOf(int $folderId): ?string
+    {
+        $partition = $this->documents->findModule(ContentDocuments::MODULE_KEY)?->root();
+        $folders   = DI::getUnifiedEntityManager()->getRepository(Folder::class);
+        $folder    = $folders->find($folderId);
+        if ($partition === null || !$folder instanceof Folder) {
+            return null;
+        }
+        $page = $folder->getParentId() === $partition->getId() ? null : $folders->find((int) $folder->getParentId());
+        if ($page !== null && $page->getParentId() !== $partition->getId()) {
+            return null;
+        }
+        $names = $page === null ? [$folder->getSlug()] : [$page->getSlug(), $folder->getSlug()];
+        try {
+            $this->path($names[0], $names[1] ?? null);
+        } catch (AreaRefused) {
+            return null;
+        }
+
+        return implode('/', [$partition->getSlug(), ...$names]);
+    }
+
+    /**
+     * What the content partition's config lacks for the document to be shown there as it is shown now, or null.
+     * {@see \Z77\Module\Dms\Images\MediaSrcset} and {@see \Z77\Module\Dms\Videos\MediaVideo} read the sizes
+     * from the type of that name in the partition the document LIES in.
+     */
+    private function missingType(Document $doc): ?string
+    {
+        $name = $doc->getProfile();
+        if ($name === null || ($doc->getImage() === [] && !$doc->isDisplayVideo())) {
+            return null; // legacy sizes: read from the document alone
+        }
+        $from  = (string) $this->documents->partitionIdentOf((int) $doc->getFolderId());
+        $root  = $this->documents->findModule(ContentDocuments::MODULE_KEY)?->root();
+        $to    = $root?->getKey() ?? $this->documents->moduleTargetKey(ContentDocuments::MODULE_KEY);
+        $types = $doc->isDisplayVideo() ? VideoTypeRegistry::fromConfig() : ImageProfileRegistry::fromConfig();
+        $sizes = static function (string $ident) use ($types, $name): mixed {
+            $type = $types->get($ident, $name);
+
+            return match (true) {
+                $type instanceof VideoType                              => [$type->fit, $type->sizes],
+                $type instanceof ImageProfile && $type->isImageType() => array_fill_keys($type->variantNames(), true),
+                default                                                 => null,
+            };
+        };
+
+        return $sizes($from) == $sizes($to) ? null
+            : ($doc->isDisplayVideo() ? 'videoTypesConfig' : 'imageProfilesConfig')
+                . ".inc.php braucht diesen Typ mit denselben Grössen auch unter '{$to}', sonst zeigt die Seite es anders.";
     }
 
     /**
