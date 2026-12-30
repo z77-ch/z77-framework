@@ -321,18 +321,20 @@ if ($tileId !== null && $tileId !== $project->getTileId()) {
 ```
 
 It checks that the document exists and the person may read it, that it lies in this folder, has one
-of its types and is delivered publicly (`'public' => false` in field AND check for an internal form).
+of its types (when it has a list) and is delivered publicly (`'public' => false` in field AND check for an internal form).
 
-The folder must deliver publicly (mode `public`, inherited) and have an entry in `folderTypesConfig`;
-without one the picker refuses to open and names the path. Without `slot` the field works as
-before: `root` and `accept` limit the choice.
+The folder must deliver publicly (mode `public`, inherited). An entry in `folderTypesConfig` gives it
+types; without one it is plain storage: every allowed file is taken as it is, a picture gets the standard
+sizes, «Aus dem Drive» offers every still picture. **A missing type line in the window is the sign of a path
+that does not match the config** — the picker no longer refuses to open. Without `slot` the field works as
+before: `root` and `accept` (`image`, `video` or empty) limit the choice.
 
 ### What the picker offers
 
 | Tab | Shows | A choice |
 |---|---|---|
 | «In diesem Ordner» | the upload zone and what lies in the element's folder | one click puts it into the field; a single fresh upload is chosen at once, and so is a picture that was already there |
-| «Aus dem Drive» | pictures from every folder the person may read, only those large enough for a type of this folder | «Übernehmen» stores a COPY in the element's folder and opens «Bild anpassen» for its own crop |
+| «Aus dem Drive» | pictures from every folder the person may read, only those large enough for a type of this folder (all of them when it has no types) | «Übernehmen» stores a COPY in the element's folder and opens «Bild anpassen» for its own crop |
 
 - The original stays where and how it is; the copy brings its alt text and caption. The same picture
   taken twice into one folder is one entry.

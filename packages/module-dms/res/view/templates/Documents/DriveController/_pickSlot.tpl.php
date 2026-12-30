@@ -1,13 +1,13 @@
 <?php
 /**
  * The media picker of ONE folder (`Ui\MediaSlotTrait`, DMS-FOLDER-KEY-001, board «Picker auf einen
- * Ordner» 2026-12-29) — opened by a media field with a `slot`. A window like the picker without one
+ * Ordner» 2026-12-29) — opened by a media field with a `slot` or an `area`. A window like the picker without one
  * ({@see _pick.tpl.php}: same mask, same choice form, same grid), without a tree: the folder is the
  * field's, the head only says where one is.
  *
  * Two tabs, links that load this window again: «In diesem Ordner» (the upload into the folder and its
  * elements, a click chooses) and «Aus dem Drive» ({@see _pickSource.tpl.php}). A folder without a
- * configured type shows that sentence and nothing else.
+ * configured type has no type lines, a slot that cannot open shows the sentence and nothing else.
  *
  * `data-dms-pick` + `data-dms-pick-take`: `media-pick.js` sends the choice form for an element that
  * has just come into the folder — the same request as the click on its tile.

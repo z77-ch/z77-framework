@@ -36,7 +36,7 @@ use Z77\Core\DI,
  * `dms-pick-fresh {video}` with the staged file, `dms-adjusted {video}` with the answer, `media-pick.js`
  * puts them together and submits the picker's own choice form.
  *
- * URL (host-relative), all with the picker's state in the query (`slot`, `target`, `public`, `value`):
+ * URL (host-relative), all with the picker's state in the query (`slot`, `target`, `accept`, `public`, `value`):
  * `drive/pick-chunk-begin|append|status|stage|abort` · `drive/pick-video` · `pick-video-frame|apply|discard`.
  */
 trait MediaVideoTrait
@@ -191,8 +191,18 @@ trait MediaVideoTrait
         if ($why !== null) {
             return $why;
         }
-        if ($this->pickSlotList($folder)->videoTypes === []) {
-            return $this->pickSlotList($folder)->refusal();
+        if (!MediaField::accepts($state['accept'], 'video')) {
+            return 'Dieses Feld nimmt nur Bilder.';
+        }
+        // A folder without a list has no display videos: a film goes there as a plain file, by `pick-upload`.
+        $list = $this->pickSlotList($folder);
+        if ($list === null) {
+            $path = implode('/', array_map(static fn (Folder $f): string => $f->getSlug(), $this->pickSlotChain($folder)));
+
+            return ($path !== '' ? "Für «{$path}»" : 'Für diesen Ordner') . ' ist kein Typ konfiguriert.';
+        }
+        if ($list->videoTypes === []) {
+            return $list->refusal();
         }
         $doc = $this->pickFieldVideo($state, $folder);
 

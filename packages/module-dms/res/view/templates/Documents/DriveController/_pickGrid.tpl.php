@@ -28,12 +28,13 @@
  * @var string     $accept
  * @var int|null   $fresh   id of a document this upload just added (marked)
  * @var bool       $slot    the picker of ONE folder ({@see _pickSlot.tpl.php}): its elements are pictures and videos
+ * @var bool       $typed   that folder has a list of types; without one it is plain storage
  * @var int|null   $current id the field holds now (a slot's picker marks it)
  */
 $slot     = !empty($slot);
-$noun     = $slot ? 'Eintrag' : ($accept === 'image' ? 'Bild' : 'Dokument');
-$unit     = $slot ? 'Einträge' : ($accept === 'image' ? 'Bilder' : 'Dokumente');
-$none     = $slot ? 'kein Bild und kein Video' : 'kein ' . $noun;
+$kind     = ['image' => ['Bild', 'Bilder'], 'video' => ['Video', 'Videos']][$accept] ?? null;
+[$noun, $unit] = $slot ? ['Eintrag', 'Einträge'] : ($kind ?? ['Dokument', 'Dokumente']);
+$none     = $slot && $kind === null ? (!empty($typed) ? 'kein Bild und kein Video' : 'keine Datei') : 'kein ' . ($kind[0] ?? $noun);
 $searched = $list->isActive();
 ?>
 <div class="dms-pick__list" data-fetch-region="<?= e($domId) ?>-list" data-fetch-region-src="<?= e($src ?? $pickUrl) ?>" data-dms-pick-grid>

@@ -455,7 +455,7 @@ are the last recorded runs.
 |---|---|---|---|---|---|
 | **0** (done 2026-12-30: the answers; no board, §8) | The answers of §8; a delta on the accepted board «Picker with a slot» (the tile note «Alter Stand», the window of a folder without a list, the three sentences of §3 i), agent-checked against `backend-screen.md` | docs, canvas | — | — | — |
 | **1** (done 2026-12-30, §10) | **The area and its folder.** `Content\ContentAreas` (`folder()`, `find()`, `claims()`), `AreaRefused`, `ModuleDrive::folderAt()`, the guard in `assertFolderMayChange()`, the health check | new `module-dms/src/Content/ContentAreas.php`, `AreaRefused.php`; `Services/ModuleDrive.php` (one method), `Services/DocumentService.php` (`assertFolderMayChange()` only), `ProjectHealth/` | Q1 | new `content-area-folder` (register in `dms` and `content`; offline, seconds): names, blueprint checks, by slug not by name, created once, the guard on rename / move, a clash under a remapped partition. `project-health` (11 s) | — |
-| **2** | **The picker.** The way in `pickAreaAction`; the slot window without a list; `accept` in the slot mode with `video`; `partials/mediaField` with `area`; `media-field.js` | `Ui/MediaField.php`, `Ui/MediaPickerTrait.php`, `Ui/MediaSlotTrait.php`, `Ui/MediaSources.php`, `Services/UploadService.php` (`copyFrom()`, `isCopySource()`), `_pickSlot` / `_pickSource` / `_pickGrid` templates, `partials/mediaField.tpl.php`, `documents/media-field.js` (+ min), `module-backend` `backendConfig.inc.php` | 1; Q5 | `dms-media-picker` (22 s, new sections), `backend-access` (< 1 s, the role line), `upload-component` (< 1 s), `js-min-markers` (< 1 s), `content-area-folder` | the window opened from a cloned row; the value handed over at the click; the tabs; an upload by drag; «Aus dem Drive» → «Bild anpassen» over the picker |
+| **2** (done 2026-12-30, §10) | **The picker.** The way in `pickAreaAction`; the slot window without a list; `accept` in the slot mode with `video`; `partials/mediaField` with `area`; `media-field.js` | `Ui/MediaField.php`, `Ui/MediaPickerTrait.php`, `Ui/MediaSlotTrait.php`, `Ui/MediaSources.php`, `Services/UploadService.php` (`copyFrom()`, `isCopySource()`), `_pickSlot` / `_pickSource` / `_pickGrid` templates, `partials/mediaField.tpl.php`, `documents/media-field.js` (+ min), `module-backend` `backendConfig.inc.php` | 1; Q5 | `dms-media-picker` (22 s, new sections), `backend-access` (< 1 s, the role line), `upload-component` (< 1 s), `js-min-markers` (< 1 s), `content-area-folder` | the window opened from a cloned row; the value handed over at the click; the tabs; an upload by drag; «Aus dem Drive» → «Bild anpassen» over the picker |
 | **3** | **The editor and the save.** `documentScope` in the block editor; the save by area | `kernel/shared` `partials/blockEditor.tpl.php`, `Content/BlockSchemaValidator.php`, `Content/DocumentReferences.php` (doc), `Validators/ContentValidator.php`; `module-backend` `ContentController.php`, `edit.tpl.php`; `module-dms` `Content/ContentDocuments.php` | 1, 2; Q1, Q6 | `content-media-editor` (4 s), `content-editor-template`, `content-page-editor`, `content-blueprints`, `content-media-blocks` (each < 1 s), `module-newsletter` (80 s: the other user of the partial and of the validator) | the content form in the popup and the page editor in its frame: «+ Eintrag», «Auswählen …», the field filled, a refused save shown at the field |
 | **4** | **Kept stock.** `Document::$kept`; `ContentAreas::adopt()`; the readers of §3 a; the choice that computes | `Entities/Document.php`, `Content/ContentAreas.php` (`adopt()`), `Services/DocumentService.php` (`needsImageRecompute()`, `waitsForImages()`, a slot-gated recompute), `Services/SaveService.php` (`rebuildVariants()`), `Services/VariantRebuild.php`, `Images/ImageMarks.php`, `Videos/VideoMarks.php`, `bin/dms-rebuild-variants.php`; in `Ui/MediaPickerTrait.php` only `pickChoose()` and `pickItems()` | 2; Q3, Q4, Q7 | `dms-image-adjust` (4 s), `dms-image-types` (6 s), `dms-media-picker` (22 s), `dms-media-invalidate` (4 s), `dms-activity` (9 s), `content-area-folder` (adopt: address, slug, variants byte-identical, the mark, refused targets) | a kept picture clicked in the picker: the note, the new crop, «Bild anpassen» |
 | **5** | **Docs.** `dms-images.md` (a section «The pictures of a content page», the migration, the upgrade notes of §6), the rules of `content.md` and `documents.md`, an ADR-044 addendum (the area and its folder, PROPOSED) and a line in the ADR-016 addendum 2026-12-29 (the slot without a list, `accept` in a slot), `CHANGELOG.md`; the health check's list of stored ids outside their area | docs | 2, 3, 4 | groups `content` (7 harnesses, seconds) and `dms` (29 harnesses, minutes side by side) once; `npm run docs:check` | the list of §7 on a real installation |
@@ -653,3 +653,28 @@ The answers of §8 recorded. Nothing drawn.
   WITHOUT a blueprint can still be renamed or moved; the next «Auswählen …» would then make a new one.
   Open, for the owner.
 - `adopt()` is not there yet (stage 4).
+
+### Stage 2 — 2026-12-30
+
+`pickAreaAction`, the slot window without a list, `accept` in the slot mode with `video`, `partials/mediaField`
+with `area`, `media-field.js`, section (M) of `dms-media-picker`. Not seen in a browser. Where it differs, and
+what it means:
+
+- **The area travels as two parameters**, `area` (page) and `area_slot`, not as one joined string: a content
+  slug may hold a `/`.
+- **The way in is a GET that makes a folder**, as §3 k says. That contradicts the rule of `security.md` «MUST NOT
+  change anything on a GET»; it is named there as an exception (SEC-GET-001): idempotent, only declared areas,
+  only for a person who may write.
+- **`video` also works in the picker WITHOUT a slot.** A `root` field with `accept: video` was treated as a
+  picture field before; the map is one, so it offers films now. Everything else there is unchanged.
+- **A `slot` field sends no `accept`**, as before; only an `area` field does.
+- **A folder without a list no longer refuses to open, for project forms with `slot` too** — a path that has
+  drifted from `folderTypesConfig` shows only by the missing type line.
+- **A film in a folder without a list is a plain file**: sent in one request, up to the server's upload limit,
+  no «Video zuordnen». The endpoints for films in pieces still answer «… ist kein Typ konfiguriert.»
+- **A film field keeps the tab «Aus dem Drive», empty** (only pictures are copied). Hiding it would change what
+  the window shows; for the owner.
+- **A copy into a folder without a list is chosen at once**, without «Bild anpassen» (no type, nothing to adjust).
+- **Stale assertions changed** in `dms-media-picker`: `accept=video` is known now (two; the unknown one is
+  `audio`), `accept=bogus` beside a slot is refused instead of ignored, and the three that expected a
+  folder without a list to refuse the window, the copy and the upload.

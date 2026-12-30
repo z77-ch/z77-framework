@@ -240,6 +240,7 @@ return [
             'DriveController' => [
                 'actions' => [
                     'pickAction'          => AuthRole::EDITOR,
+                    'pickAreaAction'      => AuthRole::EDITOR,
                     'pickUploadAction'    => AuthRole::EDITOR,
                     'pickCopyAction'      => AuthRole::EDITOR,
                     'adjustAction'        => AuthRole::EDITOR,

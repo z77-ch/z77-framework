@@ -111,7 +111,7 @@ $expect = [
     ['content', 'meta-data',  'list',            AuthRole::ADMIN],
     // Films: editors through the picker's own actions, the Drive's stay ADMIN (DMS-FOLDER-KEY-001 stage 4).
     ...array_map(static fn (string $action): array => ['documents', 'drive', $action, AuthRole::EDITOR], [
-        'pick', 'pick-upload', 'pick-copy', 'pick-chunk-begin', 'pick-chunk-append', 'pick-chunk-status', 'pick-chunk-stage', 'pick-chunk-abort',
+        'pick', 'pick-area', 'pick-upload', 'pick-copy', 'pick-chunk-begin', 'pick-chunk-append', 'pick-chunk-status', 'pick-chunk-stage', 'pick-chunk-abort',
         'pick-video', 'pick-video-frame', 'pick-video-apply', 'pick-video-discard',
     ]),
     ...array_map(static fn (string $action): array => ['documents', 'drive', $action, AuthRole::ADMIN], [

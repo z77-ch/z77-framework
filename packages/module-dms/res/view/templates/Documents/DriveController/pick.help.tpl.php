@@ -6,7 +6,7 @@
  */
 ?>
 <h3>Bild oder Video auswählen</h3>
-<p>Das Feld gehört zu einem festen Ordner im Drive. Dieser Ordner bestimmt, welche Bild- und Videotypen möglich sind. Du musst weder einen Ordner noch einen Typ wählen.</p>
+<p>Das Feld gehört zu einem festen Ordner im Drive. Dieser Ordner bestimmt, welche Bild- und Videotypen möglich sind. Du musst weder einen Ordner noch einen Typ wählen. Steht im Fenster keine Zeile «Bildtyp» oder «Videotyp», ist der Ordner an keinen Typ gebunden: Eine Datei wird gespeichert, wie sie ist, ein Bild in den üblichen Grössen.</p>
 
 <h3>In diesem Ordner</h3>
 <p>Zeigt, was schon im Ordner liegt. <strong>Ein Klick auf ein Bild oder ein Video wählt es</strong>, das Fenster schliesst sich. Was jetzt im Feld steht, ist umrandet.</p>

@@ -22,6 +22,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   health line `dms.content-areas` names such slots. The folder of a declared page or area can no longer be renamed or moved in the
   Drive, also by a super user. New `ModuleDrive::folderAt()` / `findAt()`: folders by slug path. No migration; the content form
   does not use the folders yet.
+- **module-dms — the media picker opens on a content area.** `partials/mediaField` takes `area` (`slug`, `slot`): «Auswählen …» goes to
+  the new `drive/pick-area` (EDITOR), which makes the area's folder at the first click of a person who may write there. `accept` knows
+  `video` beside `image`, and narrows the choice inside a fixed folder too. A project with its own role list for the Drive adds
+  `pickAreaAction`.
 - **module-dms — a project can keep the Drive from recomputing waiting pictures.** `dmsConfig['recomputeWaitingImages']`, default `true`;
   `false` for a project whose templates still read the old variant names: no bar with «Neu rechnen», no recomputation after a folder move
   or a change of a folder's «Bildprofil». The marks at the rows stay; a move of documents and `dms-rebuild-variants.php` recompute as before.
@@ -263,6 +267,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-dms — a media field with a `slot` opens on a folder without configured types.** It is plain storage: upload, choice and «Aus
+  dem Drive» work, `MediaField::refusal()` asks for no type there. Before, the picker showed «… ist kein Typ konfiguriert.» A folder with
+  types is unchanged. A project that relied on the refusal to notice a path missing in `folderTypesConfig` sees it now by the missing type line.
 - **module-dms — a folder with a list of types refuses what is not in it, for importers too.** A module or importer that writes files
   through `saveGenerated()` or `VideoTypeService::store()` into a folder listed in `folderTypesConfig.inc.php` gets the same refusal as a
   person: a PDF or a video beside pictures, a video that fits no size, also new bytes under the name of such a file already there.
