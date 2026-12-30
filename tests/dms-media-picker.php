@@ -524,7 +524,8 @@ $apply = static function (Closure $who, string $t, string $html, int $id, ?strin
     return $json($who('/backend/documents/drive/adjust-apply', (string) json_encode($body), array_merge($fetchHeaders($t), ['Content-Type: application/json'])));
 };
 $env = $apply($erna, $token, $html, $kid, 'dms-pick-fld2-list');
-check('«Übernehmen» from the picker: the grid reloads, only the dialog closes — no Drive panes', array_column($env['commands'] ?? [], 'action') === ['refresh-region', 'close-modal', 'dms-adjusted']
+check('«Übernehmen» from the picker: the grid reloads, only the dialog of this picture closes — no Drive panes', array_column($env['commands'] ?? [], 'action') === ['refresh-region', 'dms-adjust-close', 'dms-adjusted']
+    && ($env['commands'][1]['id'] ?? null) === $kid
     && ($env['commands'][0]['name'] ?? '') === 'dms-pick-fld2-list', json_encode($env));
 [, $html] = $adjustDialog($erna, $token, 'ids=' . $kid2);
 $env = $apply($erna, $token, $html, $kid2, null);
@@ -634,7 +635,7 @@ check('… the dialog says that a protected original becomes public', str_contai
 [, $h] = $adjustDialog($erna, $token, 'ids=' . $cid);
 check('… only there, not in the Drive', !str_contains($h, 'Das Original ist geschützt'));
 $env = $apply($erna, $token, $html, $cid, 'dms-pick-tile-list', ['crop_x' => '4', 'crop_y' => '4', 'crop_w' => '300', 'crop_h' => '200']);
-check('… applied: the picker hears which picture', $actions($env) === ['refresh-region', 'close-modal', 'dms-adjusted'] && ($env['commands'][2]['region'] ?? '') === 'dms-pick-tile-list' && (int) ($env['commands'][2]['id'] ?? 0) === $cid, json_encode($env));
+check('… applied: the picker hears which picture', $actions($env) === ['refresh-region', 'dms-adjust-close', 'dms-adjusted'] && ($env['commands'][1]['id'] ?? null) === $cid && ($env['commands'][2]['region'] ?? '') === 'dms-pick-tile-list' && (int) ($env['commands'][2]['id'] ?? 0) === $cid, json_encode($env));
 $env = $copy($erna, $token, 203);
 check('the same original again: the same element', (int) ($env['data']['id'] ?? 0) === $cid && count($storeDocs()) === $count + 1, json_encode($env));
 $env = $copy($erna, $token, 200);
@@ -738,7 +739,7 @@ $env = $videoApply($eddi, $eddiToken, $vSlot, $html, ['folder' => 3, 'name' => '
 $vid = (int) ($env['data']['id'] ?? 0);
 check('«Übernehmen»: one video in the slot, whatever folder the body names, owned by the editor', ($env['status'] ?? '') === 'success' && count($storeDocs()) === $count + 1 && (int) ($rowOf($vid)['folder_id'] ?? 0) === 21
     && (int) ($rowOf($vid)['owner_id'] ?? 0) === 6 && ($rowOf($vid)['profile'] ?? '') === 'tile-video' && isset($rowOf($vid)['variants']['poster-klein']), json_encode($env, JSON_UNESCAPED_UNICODE));
-check('… the grid follows, the window closes, the picker hears the id', $actions($env) === ['refresh-region', 'close-modal', 'dms-adjusted'] && $env['commands'][2] == ['action' => 'dms-adjusted', 'region' => 'dms-pick-tile-list', 'id' => $vid, 'video' => true], json_encode($env['commands'] ?? []));
+check('… the grid follows, the picker hears the id; the window closes itself, nothing names «the popup in front»', $actions($env) === ['refresh-region', 'dms-adjusted'] && $env['commands'][1] == ['action' => 'dms-adjusted', 'region' => 'dms-pick-tile-list', 'id' => $vid, 'video' => true], json_encode($env['commands'] ?? []));
 $env = $json($choose($eddi, $eddiToken, $slot + ['doc' => (string) $vid]));
 check('… and the choice fills the field', $actions($env) === ['close-modal', 'set-value', 'replace-html', 'focus'] && ($env['commands'][1]['value'] ?? '') === (string) $vid, json_encode($env));
 
@@ -764,7 +765,7 @@ check('«Übernehmen»: the same document has both sizes', ($env['status'] ?? ''
     && ($rowOf($vid)['video']['leading'] ?? '') === 'klein' && ($rowOf($vid)['width'] ?? 0) === 550 && isset($rowOf($vid)['variants']['gross'], $rowOf($vid)['variants']['poster-klein']) && array_keys((array) ($rowOf($vid)['video']['names'] ?? [])) == ['klein', 'gross'] && $actions($env) === [] && $waiting() === 0, json_encode([$env, $rowOf($vid)['variants'] ?? null], JSON_UNESCAPED_UNICODE));
 preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $ec);
 $env = $send($eddi, $eddiToken, 'pick-video-frame', $held, ['doc' => (string) $vid, 'entity_csrf' => $ec[1] ?? '', 'size' => 'klein', 'second' => '2', 'seen_at' => (string) ($env['data']['seenAt'] ?? ''), 'last' => '1'], ['frame' => $jpeg(550, 800)]);
-check('… the last poster closes the window and chooses the video again', ($env['status'] ?? '') === 'success' && $actions($env) === ['refresh-region', 'close-modal', 'dms-adjusted'], json_encode($env, JSON_UNESCAPED_UNICODE));
+check('… the last poster chooses the video again; the window closes itself', ($env['status'] ?? '') === 'success' && $actions($env) === ['refresh-region', 'dms-adjusted'], json_encode($env, JSON_UNESCAPED_UNICODE));
 
 // Forged requests: nothing past the picker's limits.
 $docsBefore = json_encode($storeDocs());

@@ -48,7 +48,7 @@ $renderer = new class ($repo) extends TemplateRenderer {
 };
 
 $in     = (array) json_decode((string) stream_get_contents(STDIN), true);
-$region = (string) ($in['region'] ?? '');
+$region = ($in['region'] ?? '') !== '' ? (string) $in['region'] : null; // null = the Drive's own dialog
 $chunks = static fn (string $target, bool $inWindow): array => [
     'base' => DRIVE, 'chunkBytes' => 1048576, 'max' => 104857600, 'prefix' => 'pick-', 'only' => '.mp4', 'always' => true, 'finish' => 'chunk-stage',
     'query' => 'target=' . $target . '&slot=21' . ($inWindow ? '&in_window=1' : ''),
@@ -71,7 +71,7 @@ if ($in['tpl'] === 'field') {
     $pos = (int) $in['pos'];
     $doc = new Document(['displayName' => 'Bild ' . $ids[$pos], 'width' => 2200, 'height' => 3200, 'sizeBytes' => 900000]);
     (new ReflectionProperty(Document::class, 'id'))->setValue($doc, $ids[$pos]); // the persistence layer's to set
-    $url = DRIVE . '/adjust?ids=' . implode(',', $ids) . '&region=' . $region . '&pos=';
+    $url = DRIVE . '/adjust?ids=' . implode(',', $ids) . ($region !== null ? '&region=' . $region : '') . '&pos=';
     echo $renderer->partial('Documents/DriveController/_adjust', ['adjust' => [
         'doc' => $doc, 'type' => null, 'aspect' => 1100 / 1600, 'target' => ['w' => 1100, 'h' => 1600], 'inShape' => true, 'transparent' => false,
         'crop' => ['x' => 0, 'y' => 0, 'w' => 2200, 'h' => 3200], 'choice' => ['format' => null, 'quality' => null, 'sharpen' => null],

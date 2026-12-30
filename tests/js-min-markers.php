@@ -136,6 +136,7 @@ const MARKERS = [
     ],
     'packages/module-dms/res/assets/js/documents/image-adjust.js' => [
         'dms-adjust',               // the upload run's queue for «Bild anpassen» — Drive and media picker (2026-12-28)
+        'dms-adjust-close',         // … «Übernehmen» over a picker closes the dialog of its picture only (POPUP-STACK-001, 2026-12-30)
         '.collect',                 // … shared with «Video zuordnen», one window at a time (2026-12-29)
         'popup.root',               // … which waits for the dialog in front, not the first popup (POPUP-STACK-001, 2026-12-30)
     ],

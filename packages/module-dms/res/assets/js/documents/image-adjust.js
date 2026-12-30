@@ -464,5 +464,13 @@
             var id = parseInt(cmd && cmd.id, 10);
             if (id > 0 && typeof cmd.url === 'string') _Z77.dms.collect(cmd.url, 'ids', id);
         });
+
+        /* «Übernehmen» over a picker is through: the dialog of THAT picture closes. When the person has closed
+         * it meanwhile, the popup in front is the form below or the dialog of another picture: it stays. */
+        _Z77.core.fetch.registerCommand('dms-adjust-close', function (cmd) {
+            var front = _Z77.core.popup.root();
+            var field = front && front.open ? front.querySelector('[data-z77-popup-body] [data-dms-adjust] input[name="id"]') : null;
+            if (field && field.value === String(cmd && cmd.id)) _Z77.core.popup.close(true);
+        });
     }
 }());

@@ -140,10 +140,11 @@ trait ImageAdjustTrait
             return $this->paneRefresh($doc->getFolderId(), $id);
         }
 
-        // Only the dialog closes (a popup over the picker window): the picker stays for the choice.
+        // Only the dialog of THIS picture closes, the picker stays for the choice. Not `close-modal`: the
+        // person may have closed the dialog meanwhile, and the popup in front is then the form below.
         return $this->fetch()
             ->addCommand('refresh-region', ['name' => $region])
-            ->addCommand('close-modal')
+            ->addCommand('dms-adjust-close', ['id' => $id])
             ->addCommand('dms-adjusted', ['region' => $region, 'id' => $id]);
     }
 

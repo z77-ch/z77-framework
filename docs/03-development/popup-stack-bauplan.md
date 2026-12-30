@@ -1,7 +1,7 @@
 # Bauplan — a popup above a window above a popup (the popup stack)
 
 **Status:** `[PLAN]` — 2026-12-30. **Decided by the owner 2026-12-30 (§8, Q1–Q9). Stage 0 written, stage 1
-(the kernel) and stage 2 (the DMS scripts) built 2026-12-30, stages 3–5 open; stage 2 left one question to the owner (§6 stage 2, «Open»).** The defect was found by reading the code; it is
+(the kernel) and stage 2 (the DMS scripts) built 2026-12-30, stages 3–5 open; one case beside the plan is open for the owner (§6 stage 2, «Open»).** The defect was found by reading the code; it is
 reproduced in a browser since stage 1 (section 17 of `tests/core-js-windows-browser.mjs`: 26 checks red
 against the code before, green after; the owner: that is enough, no hand reproduction first, Q8). Recorded in
 [`fetch.md`](../topics/fetch.md#known-issues) → POPUP-STACK-001 and UPLOAD-RUN-001, with pointers in
@@ -353,11 +353,10 @@ closes (a second upload, a second media field, pictures and films in one run). F
   PHP changes (do not use `--changed`, it would pick the long finance harnesses, TEST-RUN-001).
 - Not covered without a real backend: the DMS flow itself (stage 2's hand check).
 
-### Stage 2 — the DMS stops assuming one popup — built 2026-12-30, one question open
+### Stage 2 — the DMS stops assuming one popup — built 2026-12-30
 
 **Built** as planned below: `_Z77.dms.collect` waits for `popup.root()`, the header comment says what is true, refused
-rows are carried only from the popup the video window replaces. `media-pick.js` needed no change. No PHP
-answer was changed.
+rows are carried only from the popup the video window replaces. `media-pick.js` needed no change.
 
 **Deviations from the plan:**
 
@@ -374,12 +373,17 @@ answer was changed.
 **Checked, nothing to change:** `drive.js`, `chunk-upload.js`, `chunk-download.js`, `upload-poster.js`, `media-field.js` and the templates look for no
 popup. The six `[data-z77-popup-body]` in PHP (`DriveControllerTrait` 3, `ImageAdjustTrait` 1, `VideoAssignTrait` 2) are resolved by the kernel to the dialog in front.
 
-**Open — for the owner, not built:** A person who closes the dialog in front (Esc, ×) while its «Übernehmen» still runs loses the form below: the late answer's `close-modal` closes the topmost popup, which is then the form, without the unsaved-changes question (seen in Chrome with a delayed answer, for the picture and for the video;
-the picture's «Übernehmen» computes for seconds, so the time is there). It contradicts «No PHP change
-expected», and an answer is not changed before it is reported. Two ways: **(a)** the DMS answers that name a picker's region send a
-DMS command that closes only the dialog holding `[data-dms-adjust]` / `[data-dms-video]`, instead of `close-modal`: three
-places in PHP, one command in the scripts, the DMS harnesses' expectations follow; **(b)** the kernel gives a
-popup's request a context, as a window's has (§9 leaves that out): every module gains, shared code changes.
+**A dialog closed while its «Übernehmen» runs (owner 2026-12-30: way (a), the DMS only, no request context):** the late
+answer's `close-modal` closed the popup in front, by then the content form, without a question. Changed in the three PHP places:
+the picture's answer over a picker names its dialog (`dms-adjust-close {id}`); the two video answers name no closing, because
+`video-assign.js` sends «Übernehmen» itself and closes its own window on the answer (`shut()`); a new video has no id yet that a
+command could name. The Drive's answers keep `close-modal`. Section 18: picture and film with a delayed answer, 4 checks red
+before, green after; over a page and in the Drive unchanged (green before and after).
+
+**Open — for the owner, not built:** a dialog that arrives after the picker was closed too (the picker closed while its upload
+runs; or dialog and picker closed while «Übernehmen» computes and a next picture follows). No window covers the form any more,
+so by R1 the answer replaces the form, without the unsaved-changes question (seen in Chrome 2026-12-30 with delayed answers).
+A way: `_Z77.dms.collect` and the next picture show their dialog only while the picker that wanted it still stands.
 
 **The plan as written:**
 

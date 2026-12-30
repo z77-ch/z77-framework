@@ -468,7 +468,9 @@
                     if (!env) return;
                     if (env.status === 'conflict') { askOverwrite(env.data && env.data.message ? env.data.message : ''); return; }
                     if (env.status === 'stale') { reload(); return; }
-                    if (env.status === 'success' && frames.length) return sendStored(env.data.seenAt, frames);
+                    if (env.status !== 'success') return;
+                    if (frames.length) return sendStored(env.data.seenAt, frames);
+                    shut(); // in the Drive the answer has closed it already
                 });
             });
             if (run) run.finally(function () { saving = false; });

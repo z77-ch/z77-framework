@@ -279,8 +279,7 @@ trait MediaVideoTrait
             ],
             transport: $this->pickVideoTransport($state, true),
             behind: fn (Document $doc): FetchResponse => $this->fetch()
-                ->addCommand('refresh-region', ['name' => $region])
-                ->addCommand('close-modal')
+                ->addCommand('refresh-region', ['name' => $region]) // the window closes itself, see videoBehind()
                 ->addCommand('dms-adjusted', ['region' => $region, 'id' => (int) $doc->getId(), 'video' => true]),
             videos: VideoTypeService::inSlot((int) $state['slot']),
         );
