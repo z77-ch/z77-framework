@@ -89,6 +89,7 @@ const MARKERS = [
         '([^<]*)<\/script>\s*$',     // only the trailing envelope is dispatched (JS-ENVELOPE-TAIL-001, 2026-12-12)
         'currentScript',            // load-script only below the asset root read from core.js's own tag (JS-LOADSCRIPT-PATH-001, 2026-12-12)
         'data-row-hints',           // the server's hint per row — «verfügbar 18 Fl.» (P7b stage 6, 2026-12-19)
+        'data-z77-popup-level',     // the popup stack: a further dialog above a window over the popup (POPUP-STACK-001, 2026-12-30)
     ],
     'packages/module-frontend/res/assets/js/content-edit.js' => [
         '/backend/content/content/slot', // a marker opens only the slot editor of the own origin (CE-FRAME-ORIGIN-001, 2026-12-12)
@@ -103,6 +104,7 @@ const MARKERS = [
         'data-upload-running',      // the cell shape's queue runs in a window, the button counts (UPLOAD-DIALOG-001, 2026-11-17)
         'openNode',
         '.always',                  // a command that runs although another file was refused (DMS-VIDEO-TYPE-001, 2026-12-29)
+        'popup.find',               // bind-upload binds the popup in front (POPUP-STACK-001, 2026-12-30)
     ],
     'packages/module-member/res/assets/js/shell.js' => [
         'member.js.themeNotSaved',  // its two messages in the reader's language (ADR-056, 2026-11-07)

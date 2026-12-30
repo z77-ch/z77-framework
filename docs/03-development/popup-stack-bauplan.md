@@ -1,14 +1,16 @@
 # Bauplan — a popup above a window above a popup (the popup stack)
 
-**Status:** `[PLAN]` — 2026-12-30. **Decided by the owner 2026-12-30 (§8, Q1–Q8), nothing built,
-nothing run.** Stage 0 (this plan, the ADR-047 addendum, the rule in `fetch.md`) is written. The
-defect was found by reading the code and is **not yet reproduced in a browser**; stage 1 starts with
-that reproduction (a browser harness section that is red against today's code — the owner: that is
-enough, no hand reproduction first, Q8). Recorded in
+**Status:** `[PLAN]` — 2026-12-30. **Decided by the owner 2026-12-30 (§8, Q1–Q9). Stage 0 written, stage 1
+(the kernel) built 2026-12-30, stages 2–5 open.** The defect was found by reading the code; it is
+reproduced in a browser since stage 1 (section 17 of `tests/core-js-windows-browser.mjs`: 26 checks red
+against the code before, green after; the owner: that is enough, no hand reproduction first, Q8). Recorded in
 [`fetch.md`](../topics/fetch.md#known-issues) → POPUP-STACK-001 and UPLOAD-RUN-001, with pointers in
 [`documents.md`](../topics/documents.md#known-issues) and [`content.md`](../topics/content.md#known-issues).
-**Still owed before stage 1 builds:** the walk through the case of §7 with the owner, and his word
-on a third dialog (§8, Q9).
+**The base-rule check is done** (CLAUDE.md: a base rule is checked against a real project case): on
+2026-12-30 the owner confirmed the case of §7 step by step, in six steps, each with «ja, der Ablauf
+stimmt so» or the like — rows 1–2 · rows 3–4 (Esc) · rows 5–7 («Aus dem Drive», several pictures, video) ·
+rows 9–10 (page editor) · row 8 (unchanged elsewhere) · rows 11–15 (upload bar and duplicate).
+**Stage 1 goes to a project only together with stage 2** (§6 stage 1, «What stage 1 alone leaves open»).
 **Touches:** [ADR-047](../02-decisions/adr-047-controller-led-windows.md) (addendum 2026-12-30, §2.3),
 `fetch.md` rules POPUP-CLOSE-001, POPUP-ESC-001, WIN-002, MENU-001.
 **Read in the code for this plan** (main at `c38f1729`): `packages/kernel/shared/res/assets/js/core.js`
@@ -178,7 +180,7 @@ without such a window today's path stays unchanged. The reasons as recommended:
   one and its answer asks for a popup — no such screen was seen. The kernel keeps no counter, because
   a cap would have to write the third answer into the covered dialog or drop it, and both are the
   defect. A level is added only when the top one is covered, so a repeated answer never adds twice.
-  This is the plan's proposal, not yet the owner's word: §8, Q9.
+  Decided by the owner 2026-12-30 (§8, Q9).
 
 ---
 
@@ -223,7 +225,7 @@ without such a window today's path stays unchanged. The reasons as recommended:
 
 ### 4.3 Who opens a window over a popup — not exhaustive
 
-Found by reading, 60 templates carry `data-window-open` without being a window themselves; which of
+**Audited at the start of stage 1 — the result is §4.4.** Before it, found by reading: 60 templates carry `data-window-open` without being a window themselves; which of
 them are rendered INTO the popup was not traced one by one. Certain: `partials/mediaField` (content
 form, slot editor), the `cell` upload's queue window (`upload.js` `openNode`, wherever a `cell` upload
 stands in a popup). Candidates: the contact dialog (`ContactController/_addressCards`, `_sections`),
@@ -234,8 +236,29 @@ this audit** (§6), because one pattern would change its result under R1:
 > same answer. Today the HTML lands in the popup below and the window goes — it looks like «the popup
 > was re-rendered». Under R1 the HTML would open as a level above the old form.
 
-No such answer was seen while reading. If the audit finds one, the builder stops and reports; the
-rule is not bent silently.
+No such answer was seen while reading, and the audit found none (§4.4).
+
+### 4.4 The audit (2026-12-30, stage 1, read at `e7b75a61`)
+
+By reading, not by running. Popup content = every template with a dialog header or `partials/modalActions`
+and no `data-window`; checked for `data-window-open`, the partials that carry one, `windows.open` /
+`openNode` in scripts and the command `open-window`.
+
+| Popup | Window opened over it | What that window answers |
+|---|---|---|
+| Content form (`ContentController/edit`, through `partials/blockEditor` → `partials/mediaField`) | the media picker (`_pick`, `_pickSlot`) | itself again with `data-window`; the choice: commands and `close-modal` (this window); **asks for a popup:** `dms-adjust`, `dms-video` — the case of this plan |
+| Contact dialog (`ContactController/edit` → `_addressCards`) | the address window (`editAddress`, `confirmRemoveAddress`) | itself again with `data-window`; the save: `replaceRow` of the cards below, `close-window` |
+| Contact dialog (`_sections`, a contributing module's `windowUrl`) | today only the newsletter's subscriber window (`edit`, its children `confirm`, `consent`) | itself with `data-window`; commands, `close-window` / `refresh-window` |
+| «Video zuordnen» (`video-assign.js` `askOverwrite()`) | «Video ersetzen» (`openNode`, content of the client) | no request of its own; the script closes it BEFORE «Übernehmen» is sent again, so that answer meets an uncovered dialog |
+| Any popup with an editable help open | «Hilfe ergänzen» (the pencil in the help window) | itself with `data-window`; `close-window` + `help-addition` |
+
+**No hit.** No method adds `close-window` / `close-modal` to an HTML answer: every closing command is on a
+`fetch()` answer, and nothing calls `FetchResponse::setHtml()`. No window in the table answers HTML
+without `data-window`.
+
+**Not popups, though named as candidates in §4.3:** the mandator's edit form is no popup (the logo window
+opens over the page), the customer and the creditor picker fields stand in windows (invoice, order,
+creditor invoice), no `cell` upload stands in a popup.
 
 ---
 
@@ -271,13 +294,43 @@ last run's time when asking.
 - **Done:** the owner answered §8, Q1–Q8 (2026-12-30). ADR-047 «Addendum 2026-12-30» (the rule, the
   never-built consequence; status «decided, not built»). `fetch.md` `## rules`: one rule for the
   stack, one sentence added to the WIN-002 rule; POPUP-STACK-001 and UPLOAD-RUN-001 brought in line.
-- **Still owed, before stage 1 builds:** the case in §7 walked through with the owner step by step
-  (CLAUDE.md: a base rule is checked against a real project case before it is fixed), and his word
-  on a third dialog (§8, Q9).
+- **Done 2026-12-30, before stage 1 was built:** the case in §7 walked through with the owner in six
+  steps, each confirmed (see the status above), and his word on a third dialog (§8, Q9).
 - Files: `docs/02-decisions/adr-047-controller-led-windows.md`, `docs/topics/fetch.md`, this plan.
 - Check: `npm run docs:check`. No harness.
 
-### Stage 1 — the kernel stack (dialog roots)
+### Stage 1 — the kernel stack (dialog roots) — built 2026-12-30
+
+**Built** as planned below: `core.js` «popup channel» (`root()`, `level()`, `find()`, the further dialog
+`[data-z77-popup-level]`), `upload.js` (`bind-upload` through `find()`), section 17 of
+`tests/core-js-windows-browser.mjs`, two markers. The audit is §4.4 (here, not in `fetch.md`). Group `js`: 144/26 in
+the browser harness before the build (all 26 in section 17), all five harnesses green after it.
+
+**Deviations from the plan, all in the kernel:**
+
+- **Focus (R8).** «Nothing is built for it» did not hold: the button that asked for the dialog is locked
+  while its request runs (busy guard) and has lost the focus when `showModal()` runs, so the browser had
+  nothing to give it back to. When the focus is not in the dialog below, the window in front gets it.
+- **`[data-popup-refresh]` (§4.1).** One shared variable was wrong: a further dialog's close would have reloaded
+  the region that waits for the popup BELOW, and that popup's own close would have reloaded nothing. Each
+  dialog keeps its own trigger.
+- **Field errors.** An envelope's `fields` without a window context are marked in the further dialog when one is open;
+  the document's first field of that name can stand in the form below.
+- **Help (§4.2 «works unchanged»).** On a page without a help the search would have found the help of the
+  popup below; a further dialog now skips helps inside other dialogs (Q7).
+- **Esc** leaves an open popover its own Esc, also in a further dialog.
+
+**Seams for the later stages:** `popup.root()` (stage 2: the dialog a script waits for); `_covered()` and
+`_pattern()` in `core.js` (stage 3: a root that is no dialog, the pattern dialog). Until stage 3 the bare page
+behaves as before.
+
+**What stage 1 alone leaves open — do not deploy it without stage 2:** `_Z77.dms.collect` still waits for the
+close of the FIRST `[data-z77-popup]`. From inside a form that is the content form, which now stays open. So after one
+«Bild anpassen» or «Video zuordnen» a further one from the same open form is not asked for until the form
+closes (a second upload, a second media field, pictures and films in one run). Found by reading.
+
+**The plan as written:**
+
 
 1. **Audit** §4.3: every template rendered into the popup that opens a window, and what those
    windows answer. Result as a list in `fetch.md` POPUP-STACK-001. Stop on a hit.
@@ -487,7 +540,7 @@ stage 5. Row 1 is also where the owner judges the doubled dark background (Q5).
 
 ---
 
-## 8. Owner decisions of 2026-12-30 — and one open question
+## 8. Owner decisions of 2026-12-30
 
 | # | Question | Decided 2026-12-30 |
 |---|---|---|
@@ -499,12 +552,7 @@ stage 5. Row 1 is also where the owner judges the doubled dark background (Q5).
 | Q6 | The picker and a picture that is already in the folder (duplicate): only say so, or choose the existing picture for the field? | **Choose it, and with «Bilder einzeln anpassen» on, «Bild anpassen» opens for it.** The owner: «es sollte ja überschrieben werden können» — the crop of the existing picture can be set anew. The assistant had recommended choosing without opening «Bild anpassen» by itself, because adjusting changes a picture that may be used elsewhere; the owner decided otherwise. Built in stage 5 |
 | Q7 | A level without a help of its own shows the PAGE's help, not that of the form below. | **Yes.** It shows the page's help (§4.2) |
 | Q8 | The reproduction: a red browser-harness section, or by hand first? | **The red harness section is enough**; no hand reproduction first (stage 1, step 2) |
-
-**Open:**
-
-| # | Question | Recommendation | Answer with |
-|---|---|---|---|
-| Q9 | Q1 decided the SECOND dialog. If a window ever stands over that second dialog and asks for a popup: does a third open by the same rule, or is two the end? No screen does this today (§3.3) | **The same rule, no counter** — a cap would have to replace the covered content or drop the answer, which is the defect | same rule / two is the end |
+| Q9 | Q1 decided the SECOND dialog. If a window ever stands over that second dialog and asks for a popup: does a third open by the same rule, or is two the end? No screen does this today (§3.3) | **The same rule, no fixed upper limit.** When a window stands over the second dialog, a third opens on top |
 
 ---
 

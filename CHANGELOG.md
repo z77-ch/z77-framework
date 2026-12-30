@@ -409,6 +409,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **kernel — a dialog asked for in a window over a dialog opens on top.** When a window stands over the open popup (a form's media picker) and its
+  answer asks for a popup, core.js opens a further dialog in front instead of replacing the form under the window; the form keeps its unsaved
+  input. Esc, × and `close-modal` close the dialog in front only. Module scripts ask `_Z77.core.popup.root()` for the popup in use. Not yet on the
+  website's page editor. No migration.
 - **module-dms — the bar «… Bilder warten auf neue Fassungen» in the Drive has its spacing, and «Neu rechnen» the look of a tool.** The text
   started at the pane's edge and the button was the green of booking; text and rows now stand on one line, the button is outlined like the
   Drive's other tools. No migration.

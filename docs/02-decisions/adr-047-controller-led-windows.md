@@ -207,10 +207,10 @@ never asks ([`backend-screen.md`](../01-handbook/backend-screen.md) §4).
 
 ## Addendum 2026-12-30 — a popup above a window above a popup: a second dialog on top (owner)
 
-**Decided by the owner 2026-12-30, not built.** Plan and stages:
-[`popup-stack-bauplan.md`](../03-development/popup-stack-bauplan.md); the defect it answers:
-`fetch.md` POPUP-STACK-001. Until stage 1 of the plan is built, the code behaves as that entry
-describes, not as written here.
+**Decided by the owner 2026-12-30; the kernel part built the same day (stage 1).** Plan and stages:
+[`popup-stack-bauplan.md`](../03-development/popup-stack-bauplan.md); the defect it answers and what is
+still open: `fetch.md` POPUP-STACK-001. Not built yet: the DMS scripts that assume one popup (stage 2) and
+the bare page of the website's page editor (stage 3).
 
 *Context.* A popup is the page's shared modal `<dialog>`. Since WIN-002 (2026-11-11) a window opened
 while the popup is open stands in a layer INSIDE that dialog, and the popup's content is inert
@@ -256,15 +256,14 @@ skeleton, windows beside it — and adds the one missing case. The Context line 
    check; a change follows only if it disturbs (owner 2026-12-30).
 7. **Lifetime.** The second dialog is removed from the document when it closes. It never outlives
    the popup below: closing that one closes it too.
-8. **How many.** The decided case is two dialogs: the popup and one above it. The kernel keeps no
-   counter. A third request — a window stands over the second dialog and its answer asks for a
+8. **How many.** There is no fixed upper limit (owner 2026-12-30). The decided case is two dialogs: the
+   popup and one above it; the same rule holds for a third, and the kernel keeps no counter. A third request — a window stands over the second dialog and its answer asks for a
    popup — falls under point 1 again and opens a further dialog on top. Why not a cap at two: the
    kernel would have to do something with the third answer, and both ways out — write it into the
    covered dialog, or drop it — are the defect this addendum removes. A dialog is added only when a
    window covers the topmost one, so an answer that repeats (a re-render, a live listener) never
    adds a second time: after the first, the topmost dialog is not covered. No screen asks for a
-   third dialog today. *The owner was asked about the second dialog; this sentence on a third is the
-   plan's proposal and is put to him before stage 1 builds (plan §8, Q9).*
+   third dialog today.
 
 **Unchanged.** Closing stays explicit — × or Esc, never a backdrop click (part 4, POPUP-CLOSE-001).
 A window or a context menu that must be usable above an open modal dialog still goes INSIDE that

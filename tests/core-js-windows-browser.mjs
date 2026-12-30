@@ -68,6 +68,15 @@
  *      second tile) into a JPG type is NOT sent, «nicht gespeichert» with the reason and the way out; a PNG
  *      whose alpha channel is opaque everywhere and a PDF go; with «Bilder einzeln anpassen» on the
  *      transparent one goes; a target without a hint warns nothing and refuses nothing (as before).
+ *  17  the popup stack (POPUP-STACK-001, ADR-047 addendum 2026-12-30): a dirty form in the popup, a window
+ *      over it, a popup answer asked for in that window — the answer stands in a further dialog in
+ *      front, usable, and the form below keeps its element, its typed value and its dirty state; Esc
+ *      closes one layer per press (also with no click before it) and asks for the topmost form only;
+ *      close-modal closes the topmost only; script init and upload binding land in the topmost body;
+ *      field errors are marked there; a third dialog by the same rule; the dialog is gone from the
+ *      document afterwards and never outlives the one below; its help is the page's, never that of the
+ *      form below; [data-popup-refresh] waits for ITS dialog; without a window over the popup a further
+ *      answer replaces the content in place, as before.
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
  * content is a static answer. What it cannot prove: the server side — tests/dms-media-picker.php.
@@ -233,6 +242,32 @@ function pendRoute(req, res, u) {
     if (u.pathname === '/pendfile') { res.writeHead(204); res.end(); return true; }   // no page follows, as with a download
     return false;
 }
+// 17: the popup stack. The window's button asks for a popup answer the way a controller sends it: HTML
+// without data-window, its commands in the trailing envelope.
+let stackRegionLoads = 0;
+const STACK_UPLOAD = (id) => '<form id="' + id + '" class="z77-upload z77-upload--drop" method="post" enctype="multipart/form-data" action="/upload" data-upload="drop" data-upload-max="5242880" data-upload-conflict="error">'
+    + '<input class="z77-upload__input" id="' + id + '-i" type="file" name="file" required><label class="z77-upload__zone" for="' + id + '-i" data-upload-zone><span class="z77-upload__label">Datei</span></label>'
+    + '<ul class="z77-upload__list" data-upload-list hidden></ul><p class="z77-upload__summary" data-upload-summary hidden><span data-upload-bar></span><span data-upload-count></span></p><button type="submit" data-upload-submit>Hochladen</button></form>';
+const STACK_FORM = '<form id="sform" data-dirty="clean"><div data-z77-field-wrapper><input id="stitle" name="title" value="Muster"></div><button type="submit" data-dirty-submit>Speichern</button>'
+    + '<button type="button" id="sopener" data-window-open="/stackwin.html">Auswählen …</button></form>' + STACK_UPLOAD('supload');
+const STACK_PAGE_HELP = '<template data-help data-help-title="Hilfe: Seite"><p>Die Seite.</p></template>';
+const stackPage = (help) => ['text/html; charset=utf-8', head + '<body><div id="page"><p>Inhalte</p><button type="button" id="spageopener" data-window-open="/win.html">Fenster</button></div><main>' + help
+    + '<button type="button" id="strigger" data-fetch-get="/stackform.html" data-popup-refresh="sreg">Bearbeiten</button>'
+    + '<div data-fetch-region="sreg" data-fetch-region-src="/stackregion.html"><p>Liste</p></div></main>'
+    + POPUP + '<script src="/core.js"></script><script src="/upload.js"></script></body></html>'];
+FILES['/stack.html'] = stackPage(STACK_PAGE_HELP);
+FILES['/stacknohelp.html'] = stackPage('');
+FILES['/stackform.html'] = ['text/html; charset=utf-8', STACK_FORM];
+FILES['/stackregion.html'] = () => { stackRegionLoads++; return ['text/html; charset=utf-8', '<div data-fetch-region="sreg" data-fetch-region-src="/stackregion.html"><p>Liste neu</p></div>']; };
+FILES['/stackwin.html'] = ['text/html; charset=utf-8', '<div data-window="pick" data-window-entity="pick:9" data-window-title="Bild wählen"><input id="sinwin" name="q"><button type="button" id="sask" data-fetch-get="/stackadjust.html">Übernehmen</button></div>'];
+FILES['/stackadjust.html'] = ['text/html; charset=utf-8', '<form id="aform" data-dirty="clean"><div data-z77-field-wrapper><input id="crop" name="title" value="1"></div><button type="submit" data-dirty-submit>Speichern</button>'
+    + '<button type="button" id="aopener" data-window-open="/stackwin2.html">Weiter …</button><button type="button" id="aapply" data-fetch-get="/stackclose">Übernehmen</button></form>' + STACK_UPLOAD('aupload')
+    + '<script type="application/json" data-z77-envelope>' + JSON.stringify({ commands: [
+        { action: 'load-script', src: '/assets/stack/js/stack.js', init: 'stack', scope: '[data-z77-popup-body]' }, { action: 'bind-upload', selector: '[data-z77-popup-body]' }] }) + '</script>'];
+FILES['/stackwin2.html'] = ['text/html; charset=utf-8', '<div data-window="pick2" data-window-entity="pick2:9" data-window-title="Zweites Fenster"><button type="button" id="sask2" data-fetch-get="/stackthird.html">Fragen</button></div>'];
+FILES['/stackthird.html'] = ['text/html; charset=utf-8', '<form><input id="third" name="third"></form>'];
+FILES['/stackclose'] = ['application/json', JSON.stringify({ status: 'success', flashes: [], messages: [], commands: [{ action: 'close-modal' }] })];
+FILES['/assets/stack/js/stack.js'] = ['application/javascript', '_Z77.scriptInit = _Z77.scriptInit || {}; _Z77.scriptInit.stack = function (scope) { window.__scope = scope; };'];
 let uploads = 0;
 const server = createServer((req, res) => {
     if (req.url.startsWith('/pend') && pendRoute(req, res, new URL(req.url, 'http://local'))) return;
@@ -1008,6 +1043,158 @@ try {
             const a = await ev(IMG_ROW('klein.jpg')), b = await ev(IMG_ROW('durchsichtig.png'));
             return a.state === 'done' && a.msg === '' && b.state === 'done' && b.msg === '';
         })() && imgReceived.length === 2, [await ev(IMG_ROW('klein.jpg')), await ev(IMG_ROW('durchsichtig.png')), imgReceived]);
+
+    console.log('17 a popup above a window above a popup: the popup stack (POPUP-STACK-001, ADR-047 addendum 2026-12-30)');
+    const DIALOGS = `document.querySelectorAll('dialog[open]').length`;
+    const ROOTS = `document.querySelectorAll('[data-z77-popup]').length`;
+    const LAST = `Array.prototype.slice.call(document.querySelectorAll('dialog[open]')).pop()`;
+    const FORM_KEPT = `(function(){var f=document.getElementById('sform'), t=document.getElementById('stitle'); return !!f && f===window.__form && t.value.length===7 && t.value.indexOf('x')>=0 && f.getAttribute('data-dirty')==='dirty';})()`;
+    const IN_WINDOW = `(function(){var w=document.querySelector('[data-z77-window]'); return !!w && w.contains(document.activeElement);})()`;
+    const stackOpen = async (url = '/stack.html') => {
+        await send('Page.navigate', { url: BASE + url });
+        await until(`!!(window._Z77 && _Z77.core && _Z77.core.upload !== null && document.getElementById('strigger') && document.readyState === 'complete')`);
+        await ev(`window.__asked = []; window.__answer = false; window.__scope = null; window.confirm = function (m) { window.__asked.push(m); return window.__answer; }; true`);
+    };
+    // The case: a content form with a typed change, the picker over it, «Bild anpassen» asked for in the picker.
+    const stackCase = async () => {
+        await stackOpen();
+        await ev(`_Z77.core.popup.show(${JSON.stringify(STACK_FORM)}, '/x'); window.__form = document.getElementById('sform'); true`);
+        await click('#stitle');
+        await send('Input.insertText', { text: 'x' });
+        await until(`document.getElementById('sform').getAttribute('data-dirty') === 'dirty'`);
+        await click('#sopener');
+        await until(`${WINDOWS} === 1`);
+        await click('#sask');
+        await until(`!!document.getElementById('crop')`);
+        await sleep(100);
+    };
+    const typeCrop = async () => { await click('#crop'); await send('Input.insertText', { text: '2' }); await until(`document.getElementById('aform').getAttribute('data-dirty') === 'dirty'`, 1000); };
+
+    await stackCase();
+    check('the form below stays: the same element, the typed value, still dirty', await ev(FORM_KEPT), await ev(`(document.getElementById('stitle')||{}).value || 'the form is gone'`));
+    check('the new content is in front: a hit test lands in it', await ev(HIT_IN('#crop')));
+    await click('#crop');
+    check('… and usable: a real click focuses its field', await until(`${ACTIVE} === 'crop'`, 800), await ev(ACTIVE));
+    check('two dialogs, the window stands between them', await ev(DIALOGS) === 2 && await ev(WINDOWS) === 1, [await ev(DIALOGS), await ev(WINDOWS)]);
+    check('the further dialog looks like the first: its class, one of each corner control, no copied id, no copied content', await ev(`(function(){
+        var all=document.querySelectorAll('[data-z77-popup]'); if(all.length!==2) return false; var a=all[0], b=all[1];
+        return a.className===b.className && b.id==='' && ['.be-modal__help','.be-modal__fullscreen','.be-modal__close','[data-z77-popup-body]'].every(function(q){return b.querySelectorAll(q).length===1;})
+            && !b.querySelector('[data-z77-windows], #sform, [inert]') && document.querySelectorAll('#z77-popup').length===1;})()`));
+    check('load-script: the init gets the body of the dialog in front', await until(`!!window.__scope && window.__scope.contains(document.getElementById('crop')) && !window.__scope.contains(document.getElementById('sform')) && !!document.getElementById('sform')`, 1500));
+    check('bind-upload: the upload in front is bound, the one below is not touched', await ev(`!!document.getElementById('aupload')._z77Upload && !!document.getElementById('supload') && !document.getElementById('supload')._z77Upload`));
+    await ev(`_Z77.core.fetch.handleEnvelope({ status: 'error', fields: { title: { valid: false, message: 'Pflichtfeld' } } }, '/x')`);
+    check('a field error is marked in the dialog in front, not on the same name below', await ev(`document.getElementById('crop').getAttribute('aria-invalid') === 'true' && !!document.getElementById('stitle') && !document.getElementById('stitle').hasAttribute('aria-invalid')`));
+    await typeCrop();
+    await esc();
+    await sleep(150);
+    check('typed in front: Esc asks once; «Abbrechen» keeps every layer', await ev(ASKED) === 1 && await ev(DIALOGS) === 2 && await ev(WINDOWS) === 1, [await ev(ASKED), await ev(DIALOGS), await ev(WINDOWS)]);
+    await click('dialog[data-z77-popup] ~ dialog[data-z77-popup] .be-modal__close');
+    await sleep(150);
+    check('… × asks once too', await ev(ASKED) === 2 && await ev(DIALOGS) === 2, [await ev(ASKED), await ev(DIALOGS)]);
+    await ev(`window.__answer = true`);
+    await esc();
+    check('«OK»: only the dialog in front goes, the window and the form stay', await until(`${DIALOGS} === 1`, 1000) && await ev(WINDOWS) === 1 && await ev(FORM_KEPT) && await ev(ASKED) === 3,
+        [await ev(DIALOGS), await ev(WINDOWS), await ev(ASKED)]);
+    check('… it is gone from the document', await until(`${ROOTS} === 1`, 1000) && await ev(FORM_KEPT), await ev(ROOTS));
+    check('… the focus is back in the window', await ev(IN_WINDOW), await ev(`document.activeElement && document.activeElement.outerHTML.slice(0, 80)`));
+    await ev(`window.__asked = []; window.__answer = false; true`);
+    await esc();
+    check('second Esc: the window, without a question', await until(`${WINDOWS} === 0`, 1000) && await ev(DIALOGS) === 1 && await ev(ASKED) === 0 && await ev(FORM_KEPT), [await ev(WINDOWS), await ev(DIALOGS), await ev(ASKED)]);
+    await esc();
+    await sleep(150);
+    check('third Esc: the form asks «Ungespeicherte Änderungen verwerfen?»', await ev(ASKED) === 1 && await ev(DIALOGS) === 1 && await ev(FORM_KEPT), [await ev(ASKED), await ev(DIALOGS)]);
+
+    await stackCase();
+    await typeCrop();
+    await click('#aapply');
+    check('close-modal (a save in front) closes the dialog in front only, no question', await until(`${DIALOGS} === 1 && ${ROOTS} === 1`, 1500) && await ev(WINDOWS) === 1 && await ev(ASKED) === 0 && await ev(FORM_KEPT),
+        [await ev(DIALOGS), await ev(WINDOWS), await ev(ASKED)]);
+    await click('#sinwin');
+    check('… the window is live again', await until(`${ACTIVE} === 'sinwin'`, 1000), await ev(ACTIVE));
+    await click('#sask');
+    await until(`!!document.getElementById('crop')`, 1500);
+    check('… and can ask again: a fresh dialog', await until(`${DIALOGS} === 2`, 1000) && await ev(FORM_KEPT), await ev(DIALOGS));
+    await ev(`_Z77.core.popup.show('<form><input id="again" name="again"></form>', '/x')`);
+    check('a further answer with no window over the dialog in front replaces ITS content, no third dialog', await ev(DIALOGS) === 2 && await ev(`!!document.getElementById('again') && !document.getElementById('crop')`) && await ev(FORM_KEPT), await ev(DIALOGS));
+    await ev(`document.querySelector('[data-z77-popup]').close()`);
+    check('closing the first dialog takes everything above it along, nothing stays inert', await until(`${DIALOGS} === 0 && ${WINDOWS} === 0 && ${ROOTS} === 1`, 1000) && await ev(`document.querySelectorAll('[inert]').length`) === 0,
+        [await ev(DIALOGS), await ev(WINDOWS), await ev(ROOTS)]);
+
+    // Chrome groups dialogs that were opened without a click or key between them: one close request
+    // closes them all. So nothing here is clicked before the Esc.
+    await stackOpen();
+    await ev(`_Z77.core.popup.show(${JSON.stringify(STACK_FORM)}, '/x'); window.__form = document.getElementById('sform'); _Z77.core.windows.open('/stackwin.html').then(function () { return _Z77.core.fetch.get('/stackadjust.html'); }).then(function () { return true; })`);
+    await until(`!!document.getElementById('crop')`);
+    await esc();
+    await sleep(200);
+    check('opened without any click before (a long upload): one Esc closes the dialog in front only', await ev(DIALOGS) === 1 && await ev(WINDOWS) === 1 && await ev(`document.getElementById('sform') === window.__form && !document.getElementById('crop')`),
+        [await ev(DIALOGS), await ev(WINDOWS)]);
+    await esc();
+    await sleep(200);
+    check('… the next one the window only', await ev(DIALOGS) === 1 && await ev(WINDOWS) === 0, [await ev(DIALOGS), await ev(WINDOWS)]);
+
+    await stackCase();
+    await click('#aopener');
+    await until(`!!document.getElementById('sask2')`, 1500);
+    await click('#sask2');
+    await until(`!!document.getElementById('third')`, 1500);
+    check('a window over the second dialog asks for a popup: a third one, by the same rule', await ev(DIALOGS) === 3 && await ev(WINDOWS) === 2 && await ev(HIT_IN('#third')) && await ev(`!!document.getElementById('crop')`) && await ev(FORM_KEPT),
+        [await ev(DIALOGS), await ev(WINDOWS)]);
+    const peeled = [];
+    for (let i = 0; i < 4; i++) { await esc(); await sleep(150); peeled.push([await ev(DIALOGS), await ev(WINDOWS)].join('/')); }
+    check('… four Esc take off one layer each (dialogs/windows)', peeled.join(' ') === '2/2 2/1 1/1 1/0' && await ev(ASKED) === 0 && await ev(FORM_KEPT), peeled);
+
+    await stackOpen();
+    await ev(`_Z77.core.popup.show(${JSON.stringify(STACK_FORM + '<template data-help data-help-title="Hilfe: Formular"><p>Das Formular.</p></template>')}, '/x'); window.__form = document.getElementById('sform'); true`);
+    await click('#sopener');
+    await until(`${WINDOWS} === 1`);
+    await click('#sask');
+    await until(`!!document.getElementById('crop')`);
+    await click('#crop');
+    await f1();
+    check('the help of a dialog without its own is the page\'s, not that of the form below, and stands in the dialog in front', await until(`${HELP_TITLE} === 'Hilfe: Seite'`, 1000) && await ev(`document.querySelector('[data-z77-help]').parentNode === ${LAST}`) && await ev(DIALOGS) === 2,
+        [await ev(HELP_TITLE), await ev(DIALOGS)]);
+    await esc();
+    check('… closing that dialog hands the open help to the one below', await until(`${ROOTS} === 1 && ${DIALOGS} === 1 && !!document.querySelector('#z77-popup > [data-z77-help]')`, 1000) && await ev(WINDOWS) === 1, [await ev(ROOTS), await ev(WINDOWS)]);
+    await stackOpen('/stacknohelp.html');
+    await ev(`_Z77.core.popup.show(${JSON.stringify(STACK_FORM + '<template data-help data-help-title="Hilfe: Formular"><p>Das Formular.</p></template>')}, '/x'); true`);
+    await click('#sopener');
+    await until(`${WINDOWS} === 1`);
+    await click('#sask');
+    await until(`!!document.getElementById('crop')`);
+    await sleep(100);
+    check('… a page without help: no «?» in the dialog in front, the one below keeps its own', await ev(`(function(){var q=document.querySelectorAll('[data-popup-help]'); return q.length===2 && !q[0].hidden && q[1].hidden;})()`));
+
+    await stackOpen();
+    stackRegionLoads = 0;
+    await click('#strigger');
+    await until(`!!document.getElementById('sform')`);
+    await click('#sopener');
+    await until(`${WINDOWS} === 1`);
+    await click('#sask');
+    await until(`!!document.getElementById('crop')`);
+    await click('#aapply');
+    await until(`${DIALOGS} === 1 && ${ROOTS} === 1`, 1000);
+    await sleep(200);
+    const early = stackRegionLoads;
+    await esc();
+    await until(`${WINDOWS} === 0`);
+    await esc();
+    await until(`${DIALOGS} === 0`);
+    await sleep(300);
+    check('[data-popup-refresh] of the first dialog waits for the first dialog\'s close', early === 0 && stackRegionLoads === 1, [early, stackRegionLoads]);
+
+    await stackOpen();
+    await ev(`_Z77.core.popup.show(${JSON.stringify(STACK_FORM)}, '/x'); _Z77.core.popup.show('<form><input id="again" name="again"></form>', '/x')`);
+    check('unchanged: with no window over the popup a further answer replaces its content in place', await ev(DIALOGS) === 1 && await ev(ROOTS) === 1 && await ev(`!document.getElementById('sform') && !!document.getElementById('again')`), [await ev(DIALOGS), await ev(ROOTS)]);
+    await esc();
+    await until(`${DIALOGS} === 0`);
+    await click('#spageopener');
+    await until(`${WINDOWS} === 1`);
+    await ev(`_Z77.core.popup.show('<form><input id="again2" name="again"></form>', '/x')`);
+    check('unchanged: a popup over a window of the PAGE is the one shared dialog', await ev(ROOTS) === 1 && await ev(DIALOGS) === 1 && await ev(HIT_IN('#again2')), await ev(ROOTS));
+    await esc();
+    check('… its Esc closes it, the window stays', await until(`${DIALOGS} === 0`, 1000) && await ev(WINDOWS) === 1, [await ev(DIALOGS), await ev(WINDOWS)]);
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));
