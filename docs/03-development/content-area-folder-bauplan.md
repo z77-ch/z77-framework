@@ -1,6 +1,7 @@
 # Bauplan — the folder of a content area (a block's media field has a fixed target)
 
-**Status:** `[PLAN]` — 2026-12-30. Nothing built. Recorded in
+**Status:** building was approved by the owner 2026-12-30; the questions of §8 are answered there (Q2 stays
+open, stage 6 is not built). What is built stands in §10. Recorded in
 [`content.md`](../topics/content.md) → `## known issues` → CONTENT-AREA-FOLDER-001 and
 [`documents.md`](../topics/documents.md) → `## pending`.
 **Extends** (does not overturn): [`folder-key-bauplan.md`](folder-key-bauplan.md) («the folder is the
@@ -452,7 +453,7 @@ are the last recorded runs.
 
 | Stage | Deliverable | Files it owns | Depends on | Harnesses | Not coverable without a browser |
 |---|---|---|---|---|---|
-| **0** | The answers of §8; a delta on the accepted board «Picker with a slot» (the tile note «Alter Stand», the window of a folder without a list, the three sentences of §3 i), agent-checked against `backend-screen.md` | docs, canvas | — | — | — |
+| **0** (done 2026-12-30: the answers; no board, §8) | The answers of §8; a delta on the accepted board «Picker with a slot» (the tile note «Alter Stand», the window of a folder without a list, the three sentences of §3 i), agent-checked against `backend-screen.md` | docs, canvas | — | — | — |
 | **1** | **The area and its folder.** `Content\ContentAreas` (`folder()`, `find()`, `claims()`), `AreaRefused`, `ModuleDrive::folderAt()`, the guard in `assertFolderMayChange()`, the health check | new `module-dms/src/Content/ContentAreas.php`, `AreaRefused.php`; `Services/ModuleDrive.php` (one method), `Services/DocumentService.php` (`assertFolderMayChange()` only), `ProjectHealth/` | Q1 | new `content-area-folder` (register in `dms` and `content`; offline, seconds): names, blueprint checks, by slug not by name, created once, the guard on rename / move, a clash under a remapped partition. `project-health` (11 s) | — |
 | **2** | **The picker.** The way in `pickAreaAction`; the slot window without a list; `accept` in the slot mode with `video`; `partials/mediaField` with `area`; `media-field.js` | `Ui/MediaField.php`, `Ui/MediaPickerTrait.php`, `Ui/MediaSlotTrait.php`, `Ui/MediaSources.php`, `Services/UploadService.php` (`copyFrom()`, `isCopySource()`), `_pickSlot` / `_pickSource` / `_pickGrid` templates, `partials/mediaField.tpl.php`, `documents/media-field.js` (+ min), `module-backend` `backendConfig.inc.php` | 1; Q5 | `dms-media-picker` (22 s, new sections), `backend-access` (< 1 s, the role line), `upload-component` (< 1 s), `js-min-markers` (< 1 s), `content-area-folder` | the window opened from a cloned row; the value handed over at the click; the tabs; an upload by drag; «Aus dem Drive» → «Bild anpassen» over the picker |
 | **3** | **The editor and the save.** `documentScope` in the block editor; the save by area | `kernel/shared` `partials/blockEditor.tpl.php`, `Content/BlockSchemaValidator.php`, `Content/DocumentReferences.php` (doc), `Validators/ContentValidator.php`; `module-backend` `ContentController.php`, `edit.tpl.php`; `module-dms` `Content/ContentDocuments.php` | 1, 2; Q1, Q6 | `content-media-editor` (4 s), `content-editor-template`, `content-page-editor`, `content-blueprints`, `content-media-blocks` (each < 1 s), `module-newsletter` (80 s: the other user of the partial and of the validator) | the content form in the popup and the page editor in its frame: «+ Eintrag», «Auswählen …», the field filled, a refused save shown at the field |
@@ -524,9 +525,29 @@ two clicks at once, the rebuild that skips kept pictures.
 
 ---
 
-## 8. Open questions for the owner
+## 8. Questions and answers
 
-Each is answered with one word.
+The owner approved building on 2026-12-30. He did not answer Q1 and Q4 to Q7 himself: he found them too
+technical. The assistant told him that it takes this plan's recommendations as the technical consequences
+of his decisions, and that he judges the result at the hand check. **These five are not owner decisions.**
+
+| Question | Answer | Whose |
+|---|---|---|
+| Q1 a free content document gets `<content partition>/<slug>` | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed |
+| Q2 a pass-through type for GIF, Lottie, a plain MP4 | **open** | with the owner; stage 6 is not built |
+| Q3 a kept picture is computed to the folder's type at the click in the picker, not at the save | yes, the click | **the owner's own word** 2026-12-30: «erst bei auswahl mit dem picker soll die neue berechnung durchgeführt werden» |
+| Q4 `write` on the area's folder is enough for that computation | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed |
+| Q5 `accept` is read inside an area, with the new value `video` | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed |
+| Q6 a new, not yet saved document: «Nach dem ersten Speichern wählbar» | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed |
+| Q7 a lasting mark «kept» on migrated stock | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed; it is the technique behind his decision «bilder bleiben wie sie sind» |
+
+**The public address after a move (§3 d)** is known to the owner and accepted, 2026-12-30: «das war schon
+immer so wenn ich ein bild verschiebe ist es nicht mehr da». No redirect is asked for.
+
+**No board** is drawn for this plan (stage 0 had asked for a delta): the picker in the slot mode keeps the
+look of the board «PickerSlot» of 2026-12-29. It only leaves out what a folder without a list cannot offer.
+
+The questions as they were put:
 
 **Q1 — A content document without a blueprint: its own folder `<Inhalte>/<slug>`? (before stage 1)**
 `ja` = every picture field of such a document uses that one folder, no tree. `nein` = it keeps the
@@ -604,3 +625,11 @@ the Drive.
 A «used by» check before a picture is deleted (§3 h); redirects for moved `/media` addresses; a
 target of its own for newsletter pictures; a framework migration command (decision 6: none); the area
 of a block inside a future container block; cardinality per area (folder-key plan Q3 B).
+
+---
+
+## 10. As built
+
+### Stage 0 — 2026-12-30
+
+The answers of §8 recorded. Nothing drawn.
