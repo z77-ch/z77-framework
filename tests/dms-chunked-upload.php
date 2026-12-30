@@ -131,7 +131,7 @@ $makeService = static function (UploadTypes $types = new UploadTypes(), int $chu
         static function (UploadedFile $file, int $folderId, bool $overwrite, bool $showOriginal, ?UploadedFile $poster) use (&$stored, &$storeMode, $classify, $root): Document {
             [$kind, $mime] = $classify($file); // throws for a refused type — like the pipeline
             if ($storeMode === 'duplicate') {
-                throw new DuplicateUploadException('identisch');
+                throw new DuplicateUploadException('identisch', 41);
             }
             if ($storeMode === 'conflict' && !$overwrite) {
                 throw new NameConflictException('Name vergeben');
@@ -282,7 +282,16 @@ $storeMode = 'duplicate';
 $id = $svc->begin(7, 'Bericht.txt', 1200);
 $svc->append($id, 0, ...$chunk(substr($doc1, 0, 1000)));
 $svc->append($id, 1, ...$chunk(substr($doc1, 1000)));
-check('duplicate → DuplicateUploadException, upload removed', thrown(fn () => $svc->finish($id)) instanceof DuplicateUploadException && !is_dir($dirOf($id)));
+$twice = thrown(fn () => $svc->finish($id));
+check('duplicate → DuplicateUploadException with the existing document, upload removed', $twice instanceof DuplicateUploadException && $twice->documentId === 41 && !is_dir($dirOf($id)));
+$host = new class {
+    use \Z77\Module\Dms\Ui\ChunkedUploadTrait;
+    protected function json(array $data, int $status = 200): \Z77\Core\Http\Response\JsonResponse { $this->sent = $data; return new \Z77\Core\Http\Response\JsonResponse($data, $status); }
+    public array $sent = [];
+};
+(new ReflectionMethod($host, 'chunkAnswer'))->invoke($host, static fn () => throw $twice);
+$refusal = $host->sent;
+check('… its answer names no id and asks for nothing', $refusal === ['ok' => false, 'status' => 'duplicate', 'error' => 'identisch', 'data' => ['message' => 'identisch']], json_encode($refusal));
 $storeMode = 'ok';
 $id = $svc->begin(7, 'weg.pdf', 10);
 $svc->abort($id);

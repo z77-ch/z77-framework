@@ -1,7 +1,7 @@
 # Bauplan — a popup above a window above a popup (the popup stack)
 
 **Status:** `[PLAN]` — 2026-12-30. **Decided by the owner 2026-12-30 (§8, Q1–Q9). Stage 0 written, stage 1
-(the kernel) and stage 2 (the DMS scripts) built 2026-12-30, stages 3–5 open.** The defect was found by reading the code; it is
+(the kernel), stage 2 (the DMS scripts), stage 4 (the upload's display) and stage 5 (the picture that is already there) built 2026-12-30, stage 3 on its own branch.** The defect was found by reading the code; it is
 reproduced in a browser since stage 1 (section 17 of `tests/core-js-windows-browser.mjs`: 26 checks red
 against the code before, green after; the owner: that is enough, no hand reproduction first, Q8). Recorded in
 [`fetch.md`](../topics/fetch.md#known-issues) → POPUP-STACK-001 and UPLOAD-RUN-001, with pointers in
@@ -486,7 +486,37 @@ All three verified in `upload.js`:
   server can answer a POST, three checks go into `core-js-windows-browser`; else these stay with the
   hand check §7, rows 11–13.
 
-### Stage 5 — the picker chooses a picture that is already there (owner 2026-12-30, Q6)
+### Stage 5 — the picker chooses a picture that is already there (owner 2026-12-30, Q6) — built 2026-12-30
+
+**Built** as planned below, points 1 to 6: `DuplicateUploadException::$documentId`; `storeUpload()` takes the closure `$duplicate`;
+`MediaSlotTrait::pickExisting()` answers with the commands of a fresh upload, `pickExistingRefusal()` judges first; `upload.js` keeps a duplicate's commands.
+
+**Deviations from the plan:**
+
+- **Switch on, but no `manage` on the existing picture** (a colleague's): nothing is chosen and the row says why, «Das vorhandene Bild darfst du
+  nicht anpassen. Ein Klick darauf wählt es, wie es ist.» Point 4 had it chosen without «Bild anpassen»: the picker would close and the person
+  would not learn why the crop could not be set. With the switch off it is chosen. A picture that cannot be adjusted by anyone is chosen at
+  once, as a fresh one is.
+- **A failed check says why** under the row (`data.reason`, text), not only `duplicate {name}`: «Das vorhandene Bild ist hier nicht wählbar: …» with the reason of
+  its tile. No id, no command, the picker stays.
+- **The sentence about other places stands in the dialog**, not only in the help (point 7): «Dieses Bild war schon im Ordner. Was du hier änderst, gilt
+  überall, wo es verwendet wird.» It is a consequence read before the click (`backend-screen.md` §5, warnings), and the help would have to be
+  opened to see it. Only at a picture that was there: `dms-adjust {known: true}` → `&known=<ids>` in the dialog's address, carried through the queue; it is
+  presentation, no gate reads it.
+- **The read check cannot fail today:** rights add up (`AclService`), so `write` on the folder includes `read` on everything in it; an ACL of the
+  document cannot take it away, as point 3 assumed. The check stays; it is tested on the method, not over HTTP.
+
+**Several files in one run:** every duplicate that may be used counts like a fresh upload: one element → chosen, several → nothing. A duplicate that is
+refused does not count, so one fresh picture beside it is chosen, as before.
+
+**Unchanged:** a film (its own window; at the picture upload the plain answer), a picker without a slot, the Drive's upload and its
+`chunk-finish`, «Aus dem Drive».
+
+**Tests:** `dms-media-picker` (J, K, L; 11 checks red before), `upload-run-browser` D (the real scripts and templates against stand-in answers; 8 red before),
+`dms-chunked-upload` (H), `upload-component`. **Not seen on a real installation:** hand check §7, rows 14–15.
+
+**The plan as written:**
+
 
 **The decision.** A picture uploaded in the picker that is already in the folder (a duplicate) is
 chosen into the field; with «Bilder einzeln anpassen» switched on, «Bild anpassen» opens for it

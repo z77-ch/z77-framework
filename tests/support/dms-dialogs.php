@@ -2,12 +2,12 @@
 
 /**
  * The DMS templates of the media picker and its two dialogs, rendered without an installation — for
- * `tests/core-js-windows-browser.mjs` section 18, so the real scripts meet the markup they are written
+ * `tests/core-js-windows-browser.mjs` section 18 and `tests/upload-run-browser.mjs` D, so the real scripts meet the markup they are written
  * for and not a copy of it. Reads one JSON object from stdin, writes the HTML:
  *
  *   {tpl: 'field', id, slot}                        partials/mediaField
  *   {tpl: 'pick', target, origin, video}            _pickSlot, its grid a stand-in with the same hooks
- *   {tpl: 'adjust', ids, pos, region}               _adjust of the picture `ids[pos]`
+ *   {tpl: 'adjust', ids, pos, region, known, notice}  _adjust of the picture `ids[pos]`; the last two may be left out
  *   {tpl: 'video', uploads, doc, url, name}         _video; `doc` = a stored video that plays `url`
  *   {tpl: 'video-parts', uploads, name}             the three parts of _videoPart as a JSON list
  *
@@ -77,7 +77,7 @@ if ($in['tpl'] === 'field') {
         'crop' => ['x' => 0, 'y' => 0, 'w' => 2200, 'h' => 3200], 'choice' => ['format' => null, 'quality' => null, 'sharpen' => null],
         'defaults' => ['format' => 'jpg', 'quality' => ['jpg' => 60, 'webp' => 75], 'sharpen' => 'medium'], 'formats' => ['jpg', 'webp', 'png'], 'qualities' => [60, 75, 90],
         'seenAt' => 's', 'typeLabel' => 'Kachel', 'counter' => count($ids) > 1 ? ($pos + 1) . ' von ' . count($ids) : '', 'file' => 'Bild ' . $ids[$pos], 'idsCsv' => implode(',', $ids),
-        'nextUrl' => $pos + 1 < count($ids) ? $url . ($pos + 1) : null, 'typeOptions' => [], 'typeChosen' => false, 'typeUrl' => $url . $pos . '&type=', 'region' => $region, 'notice' => null,
+        'nextUrl' => $pos + 1 < count($ids) ? $url . ($pos + 1) : null, 'typeOptions' => [], 'typeChosen' => false, 'typeUrl' => $url . $pos . '&type=', 'region' => $region, 'known' => (string) ($in['known'] ?? ''), 'notice' => $in['notice'] ?? null,
         'stageUrl' => '/dms/pic.svg', 'applyUrl' => DRIVE . '/adjust-apply', 'previewUrl' => DRIVE . '/adjust-preview', 'discardUrl' => DRIVE . '/adjust-discard', 'entityCsrf' => 'x',
     ]]);
 } else {

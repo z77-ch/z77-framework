@@ -12,8 +12,12 @@
  *   C  a run is judged by its own rows: after a refused file a later good one keeps its commands, its
  *      count and its flash, the refused row stays; within ONE run a refusal still holds them back.
  *
- * What it cannot prove: that the media picker opens «Bild anpassen» and chooses (its commands are
- * probes here), and any answer of the real endpoints.
+ *   D  the media picker of one folder and a picture that is already there (stage 5), with the real DMS
+ *      scripts and templates (`tests/support/dms-dialogs.php`): chosen at once, or after «Bild anpassen»;
+ *      several files choose nothing; a refused one says why in its row.
+ *
+ * What it cannot prove: any answer of the real endpoints (`tests/dms-media-picker.php` does); in A to C
+ * the commands are probes.
  *
  * Needs Chrome or Edge (or Z77_BROWSER=path) and `php` in the path. Exit 2 when one is missing.
  * Run: node tests/upload-run-browser.mjs
@@ -53,6 +57,57 @@ const FILES = {
     '/single.html': ['text/html; charset=utf-8', page({ multiple: false })],
     '/cell.html':   ['text/html; charset=utf-8', page({ shape: 'cell', label: 'Bild hochladen' })],
 };
+// D: the picker over a page, its answers with the commands of the PHP actions.
+const DMS_BASE = '/backend/documents/drive/';
+const dms = { log: [], fresh: 100 };
+function dmsTpl(input) {
+    const r = spawnSync('php', [join(ROOT, 'tests/support/dms-dialogs.php')], { input: JSON.stringify(input), encoding: 'utf8' });
+    if (r.status !== 0) throw new Error('dms-dialogs.php: ' + r.stdout + r.stderr);
+    return r.stdout;
+}
+for (const name of ['image-adjust', 'media-pick', 'media-field']) FILES['/assets/dms/js/documents/' + name + '.js'] = ['application/javascript', readFileSync(join(ROOT, 'packages/module-dms/res/assets/js/documents/' + name + '.js'))];
+FILES['/dms.css'] = ['text/css', readFileSync(join(ROOT, 'packages/module-dms/res/assets/css/dms.css'))];
+FILES['/dms/pic.svg'] = ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1600"><rect width="1100" height="1600" fill="#777"/></svg>'];
+FILES['/dms/grid'] = ['text/html; charset=utf-8', '<div class="dms-pick__list" data-fetch-region="dms-pick-tile-list" data-fetch-region-src="/dms/grid" data-dms-pick-grid><p>Einträge neu</p></div>'];
+FILES['/dms.html'] = ['text/html; charset=utf-8', '<!DOCTYPE html><html lang="de" class="be"><head><meta charset="utf-8"><meta name="csrf-token" content="x"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/dms.css"></head>'
+    + '<body><div id="flash-messages"></div><div id="messages"></div><main>' + dmsTpl({ tpl: 'field', id: 'tile', slot: 21 }) + '</main>'
+    + '<dialog id="z77-popup" class="be-modal" data-z77-popup><div class="be-modal__inner"><button type="button" class="be-modal__close" data-popup-close aria-label="Schliessen">×</button><div class="z77-popup__body" data-z77-popup-body></div></div></dialog>'
+    + '<script src="/core.js"></script><script src="/upload.js"></script><script src="/assets/dms/js/documents/media-field.js"></script><script src="/probe.js"></script></body></html>'];
+const KNOWN = 'Dieses Bild war schon im Ordner. Was du hier änderst, gilt überall, wo es verwendet wird.';
+const REASON = 'Das vorhandene Bild ist hier nicht wählbar: Kein Typ dieses Ordners.';
+function dmsRoute(req, res) {
+    const u = new URL(req.url, 'http://local');
+    const action = u.pathname.slice(DMS_BASE.length), q = u.searchParams, region = 'dms-pick-tile-list';
+    const json = (body) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ status: 'success', ...body })); };
+    const html = (body, commands) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(body + '<script type="application/json" data-z77-envelope>' + JSON.stringify({ commands }) + '</script>'); };
+    const load = (name, more = {}) => ({ action: 'load-script', src: '/assets/dms/js/documents/' + name + '.js', ...more });
+    const parts = [];
+    req.on('data', (c) => parts.push(c));
+    req.on('end', () => {
+        const raw = Buffer.concat(parts).toString('latin1');
+        const field = (name) => (new RegExp('name="' + name + '"\\r\\n\\r\\n([^\\r]*)').exec(raw) || [])[1] || '';
+        const body = raw[0] === '{' ? JSON.parse(raw) : {};
+        dms.log.push(req.method + ' ' + action + u.search);
+        if (action === 'pick' && req.method === 'GET') html(dmsTpl({ tpl: 'pick', target: 'tile', origin: 'page' }), [load('image-adjust'), load('media-pick'), { action: 'bind-upload', selector: '#dms-pick-tile' }]);
+        else if (action === 'pick') json({ commands: [{ action: 'close-modal' }, { action: 'set-value', target: '#tile [data-media-field-input]', value: field('doc'), origin: 'page' }] });
+        else if (action === 'pick-upload') {
+            const name = (/filename="([^"]*)"/.exec(raw) || [])[1] || '?', adjust = field('adjust_each') === '1';
+            const there = /^doppelt-(\d+)/.exec(name);
+            if (/^verweigert/.test(name)) return json({ status: 'duplicate', data: { name, reason: REASON } });
+            const id = there ? Number(there[1]) : ++dms.fresh;
+            json({ status: there ? 'duplicate' : 'success', data: { id, name }, commands: [{ action: 'dms-pick-fresh', region, id, adjust },
+                ...(adjust ? [{ action: 'dms-adjust', id, url: DMS_BASE + 'adjust?region=' + region, ...(there ? { known: true } : {}) }] : [])] });
+        } else if (action === 'adjust') {
+            const ids = q.get('ids').split(','), pos = Number(q.get('pos') || 0), known = q.get('known') || '';
+            html(dmsTpl({ tpl: 'adjust', ids, pos, region, known, notice: known.split(',').includes(ids[pos]) ? KNOWN : null }), [load('image-adjust', { init: 'dms-image-adjust', scope: '[data-z77-popup-body]' })]);
+        } else if (action === 'adjust-preview') json({ data: { original: { url: '/dms/pic.svg', bytes: 900000, cropped: true }, ours: { url: '/dms/pic.svg', bytes: 90000, w: 1100, h: 1600 } } });
+        else if (action === 'adjust-apply') {
+            const ids = body.ids.split(','), next = ids.indexOf(String(body.id)) + 1;
+            json({ commands: next < ids.length ? [{ action: 'dms-adjust-next', id: body.id, url: DMS_BASE + 'adjust?ids=' + body.ids + '&region=' + region + (body.known ? '&known=' + body.known : '') + '&pos=' + next }]
+                : [{ action: 'refresh-region', name: region }, { action: 'dms-adjust-close', id: Number(body.id) }, { action: 'dms-adjusted', region, id: Number(body.id) }] });
+        } else json({});
+    });
+}
 const ANSWERS = [
     [/^doppelt/, () => ({ status: 'duplicate' })],
     [/^vergeben/, () => ({ status: 'conflict' })],
@@ -61,6 +116,7 @@ const ANSWERS = [
 ];
 let wait = 0;
 const server = createServer((req, res) => {
+    if (req.url.startsWith(DMS_BASE)) { dmsRoute(req, res); return; }
     if (req.url === '/run' && req.method === 'POST') {
         const parts = [];
         req.on('data', (c) => parts.push(c));
@@ -240,6 +296,65 @@ try {
     s = await ended('1 von 1');
     check('one file at a time: the earlier duplicate keeps its own outcome when the next is chosen', same(s.ran, ['gut.png'])
         && await ev(`${ROW('doppelt.png')}.querySelectorAll('.z77-upload-row__status > span')[1].textContent`) === 'identisch, schon vorhanden', s);
+
+    console.log('D. the media picker and a picture that is already in its folder');
+    const VALUE = `document.querySelector('#tile [data-media-field-input]').value`;
+    const PICKER = `!!document.getElementById('dms-pick-tile')`;
+    const DIALOG = `document.querySelector('dialog[open] [data-dms-adjust]')`;
+    const NOTICE = `(function(){var n=${DIALOG} && ${DIALOG}.querySelector('.be-form__hint--warn'); return n && n.getClientRects().length ? n.textContent : '';})()`;
+    const TITLE = `(${DIALOG} ? ${DIALOG}.querySelector('[data-adjust-title]').textContent : '')`;
+    const READY = `!!${DIALOG} && ${DIALOG}.querySelector('[data-adjust-tag="ours"]').textContent !== ''`;
+    const picker = async (each) => {
+        await send('Page.navigate', { url: BASE + '/dms.html' });
+        await until(`!!(window._Z77 && _Z77.upload && _Z77.dmsMediaField && document.readyState === 'complete' && document.getElementById('tile'))`);
+        await click(`document.querySelector('#tile [data-media-field-pick]')`);
+        await until(`!!(document.querySelector('#dms-pick-tile form.is-scripted') && _Z77.dmsMediaPick && _Z77.dms && _Z77.dms.collect)`);
+        if (each) await click(`document.querySelector('#dms-pick-tile .be-switch__track')`);
+    };
+    const seen = async () => ({ value: await ev(VALUE), picker: await ev(PICKER), title: await ev(TITLE), notice: await ev(NOTICE) });
+    await picker(false);
+    await choose(file('gut.png'));
+    check('a fresh picture, for comparison: chosen, the picker goes', await until(`${VALUE} === '101' && !${PICKER}`), await seen());
+    await picker(false);
+    await choose(file('doppelt-41.png'));
+    check('row 14, switch off: the existing picture is in the field, the picker goes', await until(`${VALUE} === '41' && !${PICKER}`) && !await ev(`!!${DIALOG}`), await seen());
+    await picker(true);
+    await choose(file('doppelt-41.png'));
+    check('row 15, switch on: «Bild anpassen» for the existing picture, nothing chosen yet', await until(READY) && await ev(`${DIALOG}.querySelector('input[name="id"]').value`) === '41' && await ev(VALUE) === '' && await ev(PICKER), await seen());
+    check('… its row in the picker says «identisch, schon vorhanden»', await ev(`${ROW('doppelt-41.png')}.querySelectorAll('.z77-upload-row__status > span')[1].textContent`) === 'identisch, schon vorhanden');
+    check('… the dialog says that the change shows wherever it is used', await ev(NOTICE) === KNOWN, await seen());
+    await click(`document.querySelector('dialog[open] [data-adjust-apply]')`);
+    check('… «Übernehmen»: it is in the field, dialog and picker go', await until(`${VALUE} === '41' && !${PICKER} && !${DIALOG}`), await seen());
+    await picker(true);
+    await choose(file('doppelt-41.png'));
+    await until(READY);
+    await click(`document.querySelector('dialog[open] [data-popup-close]')`);
+    await until(`!${DIALOG}`);
+    await sleep(200);
+    check('… closed without «Übernehmen»: nothing chosen, the picker stays', await ev(VALUE) === '' && await ev(PICKER) && !await ev(`!!${DIALOG}`), await seen());
+    await picker(false);
+    await choose(file('doppelt-41.png'), file('neu.png'));
+    s = await ended('2 von 2');
+    await sleep(200);
+    check('a duplicate and a fresh one in ONE run, switch off: nothing chosen, as with two fresh ones', s.there && await ev(VALUE) === '' && await ev(PICKER), await seen());
+    await picker(true);
+    await choose(file('doppelt-41.png'), file('neu.png'));
+    const turns = [];
+    for (const n of [1, 2]) {
+        await until(`${TITLE}.indexOf('${n} von 2') > 0 && ${READY}`);
+        turns.push([await ev(TITLE), await ev(`${DIALOG} && ${DIALOG}.querySelector('input[name="id"]').value`), await ev(NOTICE)]);
+        await click(`document.querySelector('dialog[open] [data-adjust-apply]')`);
+    }
+    await until(`!${DIALOG}`);
+    await sleep(200);
+    check('… switch on: ONE dialog «1 von 2», «2 von 2», the sentence only at the picture that was there', turns.length === 2 && turns[0][0].includes('1 von 2') && turns[1][0].includes('2 von 2')
+        && turns.every((t) => (t[1] === '41') === (t[2] === KNOWN)) && turns.some((t) => t[1] === '41'), turns);
+    check('… afterwards nothing is chosen, the picker stays', await ev(VALUE) === '' && await ev(PICKER), await seen());
+    await picker(false);
+    await choose(file('verweigert.png'));
+    s = await ended('1 von 1');
+    const why = await ev(`(function(){var r=${ROW('verweigert.png')}, m=r.querySelector('.z77-upload-row__message'); return [r.querySelectorAll('.z77-upload-row__status > span')[1].textContent, m.getClientRects().length ? m.textContent : ''];})()`);
+    check('one the server does not let him use: the row keeps its text and says why, nothing is chosen', same(why, ['identisch, schon vorhanden', REASON]) && await ev(VALUE) === '' && await ev(PICKER), [why, await seen()]);
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));

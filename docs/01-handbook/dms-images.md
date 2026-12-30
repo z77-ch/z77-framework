@@ -331,11 +331,15 @@ before: `root` and `accept` limit the choice.
 
 | Tab | Shows | A choice |
 |---|---|---|
-| «In diesem Ordner» | the upload zone and what lies in the element's folder | one click puts it into the field; a single fresh upload is chosen at once |
+| «In diesem Ordner» | the upload zone and what lies in the element's folder | one click puts it into the field; a single fresh upload is chosen at once, and so is a picture that was already there |
 | «Aus dem Drive» | pictures from every folder the person may read, only those large enough for a type of this folder | «Übernehmen» stores a COPY in the element's folder and opens «Bild anpassen» for its own crop |
 
 - The original stays where and how it is; the copy brings its alt text and caption. The same picture
   taken twice into one folder is one entry.
+- A picture uploaded again (same name, same bytes) is not stored twice: the one in the folder goes into the
+  field. With «Bilder einzeln anpassen» on, «Bild anpassen» opens for it first. **Its new crop shows wherever
+  this picture is used**; the dialog says so. Adjusting takes «verwalten», which the uploader has; without
+  it, or when the picture does not fit the field, nothing is chosen and the row says why.
 - Videos come by upload only. Several MP4 files dropped together are ONE video; «Video zuordnen» opens.
   If the field already holds a video of this folder, new files add to it.
 - Who may write in the element's folder may add a missing size to any video there and change its poster.

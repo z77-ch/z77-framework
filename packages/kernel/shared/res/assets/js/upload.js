@@ -690,8 +690,9 @@ _Z77.upload = (function () {
      * One file's answer → its row. The house envelope (fetch.md «envelope structure»):
      * `status` plus optional `data` / `flashes` / `messages` / `commands`. Two statuses are
      * this component's own, and the Drive has used them since 2026-07: `duplicate`
-     * (identical bytes already there — nothing to do, not an error) and `conflict` (same
-     * name, other bytes — the endpoint's rule decides).
+     * (identical bytes already there — nothing stored, not an error; its commands run at the end of
+     * the run like a success's, and `data.reason` stands under the row when the existing file cannot be
+     * used) and `conflict` (same name, other bytes — the endpoint's rule decides).
      */
     Uploader.prototype.settle = function (item, httpStatus, answer) {
         var self    = this;
@@ -717,6 +718,11 @@ _Z77.upload = (function () {
             this.finish(item, 'error', message || _tr('js.upload.notSaved', 'nicht gespeichert'));
         } else if (answer.status === 'duplicate') {
             item.identical = true;   // the closing line tells it from a name that was not overwritten
+            if (typeof data.reason === 'string' && data.reason !== '') {
+                item.row.message.textContent = data.reason;
+                item.row.message.hidden = false;
+            }
+            this.keepCommands(answer.commands);   // the media picker takes the file that is there
             this.finish(item, 'skipped', message || _tr('js.upload.identical', 'identisch, schon vorhanden'));
         } else {
             // Commands BEFORE `finish()`: the last file's `finish()` reaches `done()`, which

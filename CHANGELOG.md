@@ -414,6 +414,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   hochgeladen». A file refused earlier no longer keeps a later good one in the same open picker or dialog from «Bild anpassen», the automatic
   choice or closing the dialog. A project with its own `partials/upload` adds `<span data-upload-closing hidden>` to the summary; without it a flash
   carries the text. No migration.
+- **module-dms, kernel (`upload.js`) — a picture that is already in the folder is taken into the field.** Uploading it again in the media picker of
+  one folder only said «identisch, schon vorhanden». Now the existing picture is chosen, with «Bilder einzeln anpassen» after «Bild anpassen» for
+  it, which says that a change shows wherever the picture is used. When the person may not use or adjust it, nothing is chosen and the row says
+  why. The upload component runs the commands of a `duplicate` answer and shows its `data.reason`. `DuplicateUploadException` takes the
+  existing document's id as a second argument. Videos, a picker without `slot` and the Drive's upload are unchanged. No migration.
 - **kernel — a dialog asked for in a window over a dialog opens on top.** When a window stands over the open popup (a form's media picker) and its
   answer asks for a popup, core.js opens a further dialog in front instead of replacing the form under the window; the form keeps its unsaved
   input. Esc, × and `close-modal` close the dialog in front only. Module scripts ask `_Z77.core.popup.root()` for the popup in use. Not yet on the

@@ -41,8 +41,12 @@
  *       read — no file, folder or number; «Übernehmen» copies (rights and fit asked again, once per
  *       original, texts carried, the source untouched) and opens «Bild anpassen»; the upload's target
  *       is the slot whatever the request names; the choice is judged by the slot;
- *   (K) the services behind it: `MediaField::refusal()` for a host's save, `copyFrom()` with its
- *       names, its record, its activity event, a sealed source, a JPG folder.
+ *       a picture uploaded again (popup-stack-bauplan stage 5): the existing one is chosen, with the
+ *       switch after «Bild anpassen», which says that the change shows wherever it is used; not a type of
+ *       the folder, not openly delivered, no `manage` for the switch: no id, no command, the reason;
+ *       without a slot and in the Drive the answer as before;
+ *   (K) the services behind it: `MediaField::refusal()` for a host's save, the judgement of a picture that
+ *       was there, `copyFrom()` with its names, its record, its activity event, a sealed source, a JPG folder.
  *
  *   (L) films in the picker of one folder, as an editor (stage 4): an MP4 is staged on the picker's own
  *       endpoints and opens «Video zuordnen» over the picker; a new video is his, the field's video gets
@@ -214,6 +218,7 @@ $source(210, 3, 'knapp', 299, 199);                                          // 
 $source(211, 24, 'nachbar', 330, 210, ['profile' => 'tile-quer']);           // an element of another slot
 $source(212, 21, 'altes-element', 331, 210, ['profile' => 'tile-quer']);     // elements of the slot itself
 $source(213, 21, 'ohne-typ', 332, 210);
+$source(215, 21, 'geschuetzt', 333, 210, ['profile' => 'tile-quer', 'delivery_mode' => 'protected']); // in the slot, not delivered openly
 $seed(214, 3, 'hausplan', 'gif', 'image/gif', 'image', "GIF89a\x40\x06\x40\x06\x00\x00\x00;", ['width' => 1600, 'height' => 1600]);
 mkdir($site . '/data/documents', 0777, true);
 file_put_contents($site . '/data/documents/documents.json', json_encode($rows, JSON_PRETTY_PRINT));
@@ -320,7 +325,7 @@ check('a real login (erna, admin with grants)', $st === 200 && $token !== '', "{
 $fetchHeaders = static fn (string $t): array => ['Sec-Fetch-Mode: cors', 'X-Requested-With: XMLHttpRequest', 'X-CSRF-Token: ' . $t];
 $pick = static fn (Closure $who, string $t, array $q): array => $who('/backend/documents/drive/pick?' . http_build_query($q), null, $fetchHeaders($t));
 $choose = static fn (Closure $who, string $t, array $fields): array => $who('/backend/documents/drive/pick', $fields, $fetchHeaders($t));
-$multipart = static function (Closure $who, string $t, array $fields, string $filename, string $bytes) use ($fetchHeaders): array {
+$multipart = static function (Closure $who, string $t, array $fields, string $filename, string $bytes, string $action = 'pick-upload') use ($fetchHeaders): array {
     $boundary = 'z77' . bin2hex(random_bytes(8));
     $body     = '';
     foreach ($fields as $name => $value) {
@@ -328,9 +333,10 @@ $multipart = static function (Closure $who, string $t, array $fields, string $fi
     }
     $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"{$filename}\"\r\nContent-Type: application/octet-stream\r\n\r\n{$bytes}\r\n";
     $body .= "--{$boundary}--\r\n";
-    return $who('/backend/documents/drive/pick-upload', $body, array_merge($fetchHeaders($t), ["Content-Type: multipart/form-data; boundary={$boundary}"]));
+    return $who('/backend/documents/drive/' . $action, $body, array_merge($fetchHeaders($t), ["Content-Type: multipart/form-data; boundary={$boundary}"]));
 };
 $json = static fn (array $answer): array => (array) json_decode($answer[1], true);
+$driveUpload = static fn (Closure $who, string $t, array $fields, string $name, string $bytes): array => $json($multipart($who, $t, $fields, $name, $bytes, 'upload'));
 /** The grid item of document $id, or ''. */
 $item = static function (string $html, int $id): string {
     return preg_match('#<button type="submit" form="[^"]+" name="doc" value="' . $id . '"[^>]*>.*?</button>#s', $html, $m) === 1 ? $m[0] : '';
@@ -557,6 +563,7 @@ $drive = static fn (Closure $who, string $t, array $q = []): string => $pick($wh
 $copy  = static fn (Closure $who, string $t, int $doc, array $q = []): array => $json($who('/backend/documents/drive/pick-copy', $q + $slot + ['doc' => (string) $doc], $fetchHeaders($t)));
 $rowOf = static fn (int $id): array => array_values(array_filter($storeDocs(), static fn (array $r): bool => (int) $r['id'] === $id))[0] ?? [];
 $actions = static fn (array $env): array => array_column($env['commands'] ?? [], 'action');
+$docNamed = static fn (string $name, int $folder): int => (int) (array_values(array_filter($storeDocs(), static fn (array $r): bool => $r['original_name'] === $name && (int) $r['folder_id'] === $folder))[0]['id'] ?? 0);
 
 [$s, $html] = $pick($erna, $token, $slot + ['value' => '212', 'root' => 'web', 'accept' => 'bogus', 'folder' => '3']);
 check('the window: named after the field, mask and entity as without a slot', $s === 200 && str_contains($html, 'data-window="dms-pick"')
@@ -668,6 +675,55 @@ $env = $json($multipart($erna, $token, $slot, 'preisliste.pdf', $pdf));
 check('… a PDF: what the folder takes, named', ($env['data']['message'] ?? '') === 'Dieser Ordner nimmt: Tile hoch, Breite Kachel, Kachel Video', json_encode($env, JSON_UNESCAPED_UNICODE));
 $env = $json($multipart($erna, $token, ['slot' => '22'] + $slot, 'x.png', TestPng::bytes(342, 220)));
 check('… a folder without a type takes nothing', str_contains((string) ($env['data']['message'] ?? ''), 'kein Typ konfiguriert') && count($storeDocs()) === $count + 2, json_encode($env));
+
+// The same file again (popup-stack-bauplan stage 5, owner 2026-12-30): the picture that is there is chosen.
+$count  = count($storeDocs());
+$before = $storeDocs();
+$fresh  = $docNamed('neu.png', 21);
+$region = 'dms-pick-tile-list';
+$again  = static fn (Closure $who, string $t, array $q, string $name, string $bytes): array => $json($multipart($who, $t, $q + $slot, $name, $bytes));
+$env = $again($erna, $token, [], 'neu.png', TestPng::bytes(340, 220));
+$cmd = array_column($env['commands'] ?? [], null, 'action');
+check('a picture that is already there, switch off: `duplicate`, and the existing one is chosen', ($env['status'] ?? '') === 'duplicate' && $fresh > 0 && ($env['data'] ?? null) == ['id' => $fresh, 'name' => 'neu.png']
+    && ($cmd['dms-pick-fresh'] ?? null) == ['action' => 'dms-pick-fresh', 'region' => $region, 'id' => $fresh, 'adjust' => false] && !isset($cmd['dms-adjust']), json_encode($env));
+check('… the grid shows it, marked, as after an upload', ($cmd['replace-html']['target'] ?? '') === '#dms-pick-tile [data-dms-pick-grid]' && str_contains($item($cmd['replace-html']['html'] ?? '', $fresh), 'data-dms-pick-fresh'), substr((string) json_encode($cmd['replace-html'] ?? null), 0, 300));
+$env = $again($erna, $token, ['adjust_each' => '1'], 'neu.png', TestPng::bytes(340, 220));
+$cmd = array_column($env['commands'] ?? [], null, 'action');
+check('… switch on: «Bild anpassen» for the existing one, the choice waits for it', ($env['status'] ?? '') === 'duplicate' && ($cmd['dms-pick-fresh']['adjust'] ?? null) === true && ($cmd['dms-pick-fresh']['id'] ?? 0) === $fresh
+    && ($cmd['dms-adjust'] ?? null) == ['action' => 'dms-adjust', 'id' => $fresh, 'url' => '/backend/documents/drive/adjust?region=' . $region, 'known' => true], json_encode($env));
+$sentence = 'Dieses Bild war schon im Ordner. Was du hier änderst, gilt überall, wo es verwendet wird.';
+[, $html] = $adjustDialog($erna, $token, "ids={$fresh}&region={$region}&known={$fresh}");
+check('… the dialog says before «Übernehmen» that the change shows wherever the picture is used', str_contains($html, 'data-dms-adjust') && str_contains($html, $sentence) && str_contains($html, '<input type="hidden" name="known" value="' . $fresh . '">'), substr(strip_tags($html), 0, 300));
+[, $h] = $adjustDialog($erna, $token, "ids={$fresh}&region={$region}");
+check('… not for a picture that has just come in', str_contains($h, 'data-dms-adjust') && !str_contains($h, $sentence) && !str_contains($h, 'name="known"'));
+[, $h] = $adjustDialog($erna, $token, "ids={$cid},{$fresh}&region={$region}&known={$fresh},999,x");
+check('… in a queue only at the pictures that were there, and the next address keeps them', str_contains($h, '1 von 2') && !str_contains($h, $sentence)
+    && str_contains(str_replace('\u0026', '&', $h), "ids={$cid},{$fresh}&region={$region}&known={$fresh}&pos=1"), substr($h, -1500));
+$env = $apply($erna, $token, $h, $cid, $region, ['ids' => "{$cid},{$fresh}", 'known' => (string) $fresh, 'crop_x' => '4', 'crop_y' => '4', 'crop_w' => '300', 'crop_h' => '200']);
+check('… after «Übernehmen» too', str_ends_with((string) (array_column($env['commands'] ?? [], null, 'action')['dms-adjust-next']['url'] ?? ''), "&known={$fresh}&pos=1"), json_encode($env));
+$env = $apply($erna, $token, $html, $fresh, $region, ['crop_x' => '10', 'crop_y' => '5', 'crop_w' => '300', 'crop_h' => '200']);
+check('… applied: the existing picture has the new crop, the picker hears of it', ($rowOf($fresh)['image']['crop'] ?? null) == ['x' => 10, 'y' => 5, 'w' => 300, 'h' => 200] && in_array('dms-adjusted', $actions($env), true), json_encode([$env, $rowOf($fresh)['image'] ?? null]));
+check('… no second copy by any of it', count($storeDocs()) === $count);
+
+$before = $storeDocs();
+/** Today's answer and the reason: no id, no command. */
+$plain = static fn (array $env, ?string $reason): bool => ($env['status'] ?? '') === 'duplicate' && array_keys($env['data'] ?? []) === ($reason === null ? ['name'] : ['name', 'reason'])
+    && ($reason === null || $env['data']['reason'] === $reason) && ($env['commands'] ?? []) === [];
+$env = $again($eddi, $eddiToken, [], 'neu.png', TestPng::bytes(340, 220));
+check('a colleague\'s picture (`write`, no `manage`), switch off: chosen like by a click on its tile', ($env['data']['id'] ?? 0) === $fresh && in_array('dms-pick-fresh', $actions($env), true), json_encode($env));
+$env = $again($eddi, $eddiToken, ['adjust_each' => '1'], 'neu.png', TestPng::bytes(340, 220));
+check('… switch on: he may not adjust it, nothing is chosen, the row says why', $plain($env, 'Das vorhandene Bild darfst du nicht anpassen. Ein Klick darauf wählt es, wie es ist.'), json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $again($erna, $token, [], 'ohne-typ.png', TestPng::bytes(332, 210));
+check('one without a type of the folder: nothing chosen, the reason of its tile', $plain($env, 'Das vorhandene Bild ist hier nicht wählbar: Kein Typ dieses Ordners.'), json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $again($erna, $token, ['adjust_each' => '1'], 'geschuetzt.png', TestPng::bytes(333, 210));
+check('one that is not delivered openly, in a field that needs it: the same', $plain($env, 'Das vorhandene Bild ist hier nicht wählbar: Nicht öffentlich (geschützt).'), json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $again($erna, $token, ['public' => '0'], 'geschuetzt.png', TestPng::bytes(333, 210));
+check('… in a field that does not: chosen', ($env['data']['id'] ?? 0) === 215 && in_array('dms-pick-fresh', $actions($env), true), json_encode($env));
+$env = $json($upload($erna, $token, ['folder_id' => '3'], 'bild.png', $png));
+check('a picker without a slot: the answer as before, nothing chosen', $plain($env, null), json_encode($env));
+$env = $driveUpload($chef, $chefToken, ['folder_id' => '21', 'adjust_each' => '1'], 'neu.png', TestPng::bytes(340, 220));
+check('the Drive\'s own upload: the answer as before', $plain($env, null), json_encode($env));
+check('… and none of these changed a document', $storeDocs() === $before);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(L) films in the picker of one folder\n";
@@ -816,6 +872,8 @@ check('… and no «Übernehmen»', ($env['status'] ?? '') !== 'success' && $say
 $env = $videoApply($erna, $token, $vSlot, $h, ['name' => 'Ernas Film', 'assign' => ['klein' => $mine['uploadId']]]);
 $eid = (int) ($env['data']['id'] ?? 0);
 check('erna\'s own video lies in the slot', ($env['status'] ?? '') === 'success' && $eid > 0, json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $again($erna, $token, ['adjust_each' => '1'], (string) $rowOf($eid)['original_name'], TestMp4::bytes(550, 800, 'erna'));
+check('the same film past its own way, at the picture upload: reported only, as before', $plain($env, null), json_encode([$env, $rowOf($eid)['original_name']], JSON_UNESCAPED_UNICODE));
 
 // A colleague's video in the field (owner 2026-12-30): `write` on the slot is enough to add a size and to
 // change a poster; a stored file goes only with `manage`.
@@ -943,6 +1001,23 @@ check('… outside the slot, without a type, unknown, unreadable', str_contains(
     && str_contains((string) MediaField::refusal(999, ['slot' => 21]), 'das es gibt (Nr. 999)') && str_contains((string) MediaField::refusal(202, ['slot' => 21]), 'das es gibt (Nr. 202)'));
 check('… without a slot: `accept` and the public rule', MediaField::refusal(10, ['accept' => 'image']) === null && str_contains((string) MediaField::refusal(11, ['accept' => 'image']), 'kein Bild')
     && str_contains((string) MediaField::refusal(12, ['accept' => 'image']), 'geschützt') && MediaField::refusal(12, ['accept' => 'image', 'public' => false]) === null);
+
+/** The picker's judgement of a picture that was there, asked for any id: over HTTP `write` on the folder always includes `read` on what lies in it. */
+final class PickerDuplicateHost
+{
+    use \Z77\Module\Dms\Ui\DriveControllerTrait;
+    use \Z77\Module\Dms\Ui\MediaPickerTrait;
+
+    public function why(int $id, bool $adjust = false): ?string
+    {
+        return $this->pickExistingRefusal($id, ['slot' => 21, 'public' => true], $adjust);
+    }
+}
+$dup = new PickerDuplicateHost();
+check('a picture that was there: chosen when the person may use it here', $dup->why(212) === null, (string) $dup->why(212));
+check('… unreadable, unknown: one sentence without number or name', $dup->why(202) === 'Die vorhandene Datei darfst du nicht verwenden.' && $dup->why(999) === $dup->why(202), (string) $dup->why(202));
+check('… from another folder: refused', $dup->why(200) !== null);
+check('… `manage` is asked only with the switch', $dup->why(212, true) !== null && $dup->why(212) === null);
 
 final class PickerActivityHook
 {

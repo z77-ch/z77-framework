@@ -293,7 +293,9 @@ check('on a failed run only commands that leave the rows alone run (owner 2026-1
     && str_contains($js, '!target.contains(this.form) && !(this.list && target.contains(this.list))'));
 check('… and a command marked `always` (opt-in, the DMS video window): strictly true, nothing else runs it, the mark changes no other consumer',
     preg_match("/filter\(function \(cmd\) \{\s*if \(cmd && cmd\.always === true\) return true;\s*return self\.leavesRows\(cmd\);/", $js) === 1 && substr_count($js, '.always') === 1);
-check('a refusal may carry a region update — kept like the commands of a success', substr_count($js, 'this.keepCommands(answer.commands);') === 2);
+check('a refusal may carry a region update, a duplicate the choice of what is there — kept like the commands of a success', substr_count($js, 'this.keepCommands(answer.commands);') === 3
+    && preg_match("/this\.keepCommands\(answer\.commands\);[^\n]*\n\s*this\.finish\(item, 'skipped'/", $js) === 1);
+check('the reason of a duplicate goes into the row as text', str_contains($js, 'item.row.message.textContent = data.reason;'));
 check('a success shows the message of the endpoint in the row, not a bare «fertig» (owner 2026-11-14)',
     str_contains($js, "'nicht gespeichert') : message;") && str_contains($js, 'item.row.text.textContent = label;') && !str_contains($js, "? 'fertig'"));
 check('the last file\'s commands are kept BEFORE finish() reaches done() (hand check 2026-12-12)',
