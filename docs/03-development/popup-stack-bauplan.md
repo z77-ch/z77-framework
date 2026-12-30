@@ -1,7 +1,7 @@
 # Bauplan — a popup above a window above a popup (the popup stack)
 
 **Status:** `[PLAN]` — 2026-12-30. **Decided by the owner 2026-12-30 (§8, Q1–Q9). Stage 0 written, stage 1
-(the kernel) built 2026-12-30, stages 2–5 open.** The defect was found by reading the code; it is
+(the kernel) and stage 2 (the DMS scripts) built 2026-12-30, stages 3–5 open; stage 2 left one question to the owner (§6 stage 2, «Open»).** The defect was found by reading the code; it is
 reproduced in a browser since stage 1 (section 17 of `tests/core-js-windows-browser.mjs`: 26 checks red
 against the code before, green after; the owner: that is enough, no hand reproduction first, Q8). Recorded in
 [`fetch.md`](../topics/fetch.md#known-issues) → POPUP-STACK-001 and UPLOAD-RUN-001, with pointers in
@@ -353,7 +353,36 @@ closes (a second upload, a second media field, pictures and films in one run). F
   PHP changes (do not use `--changed`, it would pick the long finance harnesses, TEST-RUN-001).
 - Not covered without a real backend: the DMS flow itself (stage 2's hand check).
 
-### Stage 2 — the DMS stops assuming one popup
+### Stage 2 — the DMS stops assuming one popup — built 2026-12-30, one question open
+
+**Built** as planned below: `_Z77.dms.collect` waits for `popup.root()`, the header comment says what is true, refused
+rows are carried only from the popup the video window replaces. `media-pick.js` needed no change. No PHP
+answer was changed.
+
+**Deviations from the plan:**
+
+- **`video-assign.js` closed the form below.** §4.1 kept its two `popup.close(true)` as «the top level». After the last
+  poster of a stored video the answer's `close-modal` has already closed the dialog, so the topmost popup is the
+  content form, and the call closed that. Both calls now go through `shut()`: only its own dialog, only while it is
+  in front.
+- **The flow is tested in a browser after all.** Section 18 of `tests/core-js-windows-browser.mjs` runs the real DMS scripts
+  on the real templates (`tests/support/dms-dialogs.php`); the answers are stand-ins with the commands of the PHP actions.
+  Against the scripts before the change 10 of its checks were red.
+- **Runs 2026-12-30:** group `dms` 29/29 green, group `js` green three times in a row; one earlier `js` run had the known rare red of
+  UPLOAD-ORDER-001 (section 8).
+
+**Checked, nothing to change:** `drive.js`, `chunk-upload.js`, `chunk-download.js`, `upload-poster.js`, `media-field.js` and the templates look for no
+popup. The six `[data-z77-popup-body]` in PHP (`DriveControllerTrait` 3, `ImageAdjustTrait` 1, `VideoAssignTrait` 2) are resolved by the kernel to the dialog in front.
+
+**Open — for the owner, not built:** A person who closes the dialog in front (Esc, ×) while its «Übernehmen» still runs loses the form below: the late answer's `close-modal` closes the topmost popup, which is then the form, without the unsaved-changes question (seen in Chrome with a delayed answer, for the picture and for the video;
+the picture's «Übernehmen» computes for seconds, so the time is there). It contradicts «No PHP change
+expected», and an answer is not changed before it is reported. Two ways: **(a)** the DMS answers that name a picker's region send a
+DMS command that closes only the dialog holding `[data-dms-adjust]` / `[data-dms-video]`, instead of `close-modal`: three
+places in PHP, one command in the scripts, the DMS harnesses' expectations follow; **(b)** the kernel gives a
+popup's request a context, as a window's has (§9 leaves that out): every module gains, shared code changes.
+
+**The plan as written:**
+
 
 - `image-adjust.js`: `_Z77.dms.collect` waits for the `close` of `popup.root()`; the comment in
   line 26 corrected. `video-assign.js`: the carried rows from the top root only. No PHP change

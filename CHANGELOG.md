@@ -413,6 +413,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   answer asks for a popup, core.js opens a further dialog in front instead of replacing the form under the window; the form keeps its unsaved
   input. Esc, × and `close-modal` close the dialog in front only. Module scripts ask `_Z77.core.popup.root()` for the popup in use. Not yet on the
   website's page editor. No migration.
+- **module-dms — «Bild anpassen» and «Video zuordnen» from a picker over a form.** They stand in front of the picker; after «Übernehmen» the picker
+  chooses into the field and the form keeps its unsaved input, also for a further picture, film or field of the same open form. A stored
+  video whose poster is sent last closes its own dialog only. Known: closing the dialog while «Übernehmen» still runs closes the form too,
+  without a question. No migration.
 - **module-dms — the bar «… Bilder warten auf neue Fassungen» in the Drive has its spacing, and «Neu rechnen» the look of a tool.** The text
   started at the pane's edge and the button was the green of booking; text and rows now stand on one line, the button is outlined like the
   Drive's other tools. No migration.

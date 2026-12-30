@@ -23,7 +23,9 @@
  * `dms-adjust` command {id, url}; the ids are collected and the dialog opens ONCE for all of them
  * («1 von 3», «Nächstes Bild»). The Drive's upload window and the media picker load this script for
  * it; the picker's `url` names its grid (`region=`), which the server refreshes instead of the
- * Drive's panes. The dialog is a popup, so over a window it stands above it.
+ * Drive's panes. The dialog is a popup and stands above the window that asked for it; when that
+ * window itself stands over a popup (the picker over a content form), core.js opens a further dialog
+ * in front and the form below stays (the popup stack, POPUP-STACK-001).
  *
  * Rule 7 besides: no markup built from data, texts with textContent, addresses only from the
  * server (the data island and the answers), no storage.
@@ -429,7 +431,8 @@
     /* The upload runs its commands once at the end, one after the other: the first command of an
      * address starts a run, the rest join it, and ONE window is asked for after the last one with
      * all ids (`param=`). A run of pictures AND films leaves two: the second waits until the
-     * first is closed. Shared with `video-assign.js`. */
+     * first is closed: the dialog in front, which the answer has just filled — not the first popup of
+     * the page, which may be a form below that stays open. Shared with `video-assign.js`. */
     _Z77.dms = _Z77.dms || {};
     if (!_Z77.dms.collect) _Z77.dms.collect = (function () {
         var runs = [], open = false;
@@ -439,7 +442,7 @@
             var run = runs.shift();
             open = true;
             _Z77.core.fetch.get(run.url + (run.url.indexOf('?') === -1 ? '?' : '&') + run.param + '=' + run.ids.join(',')).then(function (env) {
-                var dialog = document.querySelector('[data-z77-popup]');
+                var dialog = _Z77.core.popup.root();
                 if (!env || env.status !== 'html' || !dialog || !dialog.open) { open = false; next(); return; }
                 dialog.addEventListener('close', function () { open = false; next(); }, { once: true });
             });

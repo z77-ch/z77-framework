@@ -137,11 +137,12 @@ const MARKERS = [
     'packages/module-dms/res/assets/js/documents/image-adjust.js' => [
         'dms-adjust',               // the upload run's queue for «Bild anpassen» — Drive and media picker (2026-12-28)
         '.collect',                 // … shared with «Video zuordnen», one window at a time (2026-12-29)
+        'popup.root',               // … which waits for the dialog in front, not the first popup (POPUP-STACK-001, 2026-12-30)
     ],
     'packages/module-dms/res/assets/js/documents/video-assign.js' => [
         'dms-video-assign',         // «Video zuordnen», its load-script init (DMS-VIDEO-TYPE-001, 2026-12-29)
         'data-video-second',        // … and the poster moment
-        '[data-z77-popup][open]',   // refused rows are taken from an OPEN upload window only (2026-12-29)
+        'popup.root',               // refused rows and the closing are those of the dialog in front only (POPUP-STACK-001, 2026-12-30)
     ],
     'packages/module-backend/res/assets/js/content/editor.js' => [
         'data-ce-row-up',           // a gallery's image order: ↑ / ↓ of an object row (media picker P2b, 2026-11-11)

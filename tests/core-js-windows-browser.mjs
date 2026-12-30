@@ -77,6 +77,15 @@
  *      document afterwards and never outlives the one below; its help is the page's, never that of the
  *      form below; [data-popup-refresh] waits for ITS dialog; without a window over the popup a further
  *      answer replaces the content in place, as before.
+ *  18  the media picker over a content form with the REAL DMS scripts (popup stack stage 2, POPUP-STACK-001): image-adjust,
+ *      media-pick, media-field, video-assign, chunk-upload and upload.js on the real templates (rendered by
+ *      `tests/support/dms-dialogs.php`, the grid is a stand-in), files chosen in the real file field. «Bild anpassen» /
+ *      «Video zuordnen» stand in front; «Übernehmen» closes that dialog, the picker chooses and goes, the
+ *      form keeps its typed value and has the element in its field; the same again from the same open form
+ *      and picker; Esc; several pictures; pictures and a film in one run; the video window's own upload
+ *      zone, its question «Video ersetzen», a stale one, the posters of a stored video; refused rows of
+ *      the form stay in the form; a picker on a page keeps the one shared dialog. The answers have the
+ *      commands of the PHP actions, whose own behaviour the dms harnesses prove; needs `php` in the path.
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
  * content is a static answer. What it cannot prove: the server side — tests/dms-media-picker.php.
@@ -86,7 +95,7 @@
  * Run: node tests/core-js-windows-browser.mjs
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -268,8 +277,82 @@ FILES['/stackwin2.html'] = ['text/html; charset=utf-8', '<div data-window="pick2
 FILES['/stackthird.html'] = ['text/html; charset=utf-8', '<form><input id="third" name="third"></form>'];
 FILES['/stackclose'] = ['application/json', JSON.stringify({ status: 'success', flashes: [], messages: [], commands: [{ action: 'close-modal' }] })];
 FILES['/assets/stack/js/stack.js'] = ['application/javascript', '_Z77.scriptInit = _Z77.scriptInit || {}; _Z77.scriptInit.stack = function (scope) { window.__scope = scope; };'];
+// 18: the DMS scripts and templates. `dms` is the server's side: what the next answers are, and what came in.
+const DMS_JS = 'packages/module-dms/res/assets/js/documents/';
+for (const name of ['image-adjust', 'media-pick', 'media-field', 'video-assign', 'chunk-upload']) {
+    FILES['/assets/dms/js/documents/' + name + '.js'] = ['application/javascript', readFileSync(join(ROOT, DMS_JS + name + '.js'))];
+}
+FILES['/dms.css'] = ['text/css', readFileSync(join(ROOT, 'packages/module-dms/res/assets/css/dms.css'))];
+FILES['/dms/pic.svg'] = ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1600"><rect width="1100" height="1600" fill="#777"/></svg>'];
+FILES['/dms/grid'] = (u) => ['text/html; charset=utf-8', '<div class="dms-pick__list" data-fetch-region="' + u.searchParams.get('region') + '" data-fetch-region-src="/dms/grid?region=' + u.searchParams.get('region') + '" data-dms-pick-grid><p>Einträge neu</p></div>'];
+const dms = { id: 100, stored: 0, applyNext: [], windowFails: false, log: [] };
+function dmsTpl(input) {
+    const run = spawnSync('php', [join(ROOT, 'tests/support/dms-dialogs.php')], { input: JSON.stringify(input), encoding: 'utf8' });
+    if (run.status !== 0) throw new Error('dms-dialogs.php: ' + (run.error || run.stderr || run.stdout));
+    return run.stdout;
+}
+const dmsHtml = (html, commands) => html + '<script type="application/json" data-z77-envelope>' + JSON.stringify({ commands }) + '</script>';
+const dmsLoad = (name, more = {}) => ({ action: 'load-script', src: '/assets/dms/js/documents/' + name + '.js', ...more });
+const dmsBehind = (target, id, video) => {
+    const region = 'dms-pick-' + target + '-list';
+    return [{ action: 'refresh-region', name: region }, { action: 'close-modal' }, { action: 'dms-adjusted', region, id, ...(video ? { video: true } : {}) }];
+};
+function dmsRoute(req, res, u) {
+    const action = u.pathname.replace('/backend/documents/drive/', ''), q = u.searchParams;
+    const target = q.get('target') || '';
+    const out = (type, body) => { res.writeHead(200, { 'Content-Type': type }); res.end(body); };
+    const html = (body) => out('text/html; charset=utf-8', body);
+    const json = (body) => out('application/json', JSON.stringify({ status: 'success', flashes: [], messages: [], ...body }));
+    const parts = [];
+    req.on('data', (c) => parts.push(c));
+    req.on('end', () => {
+        const raw = Buffer.concat(parts).toString('latin1');
+        const field = (name) => { const m = new RegExp('name="' + name + '"\\r\\n\\r\\n([^\\r]*)').exec(raw); return m ? m[1] : null; };
+        const body = raw[0] === '{' ? JSON.parse(raw) : {};
+        dms.log.push(action);
+        if (action === 'pick' && req.method === 'GET') {
+            html(dmsHtml(dmsTpl({ tpl: 'pick', target, origin: q.get('_origin') || '' }), [...['image-adjust', 'media-pick', 'chunk-upload', 'video-assign'].map((n) => dmsLoad(n)), { action: 'bind-upload', selector: '#dms-pick-' + target }]));
+        } else if (action === 'pick') {
+            const f = '#' + field('target'), origin = field('_origin');
+            json({ commands: [{ action: 'close-modal' }, { action: 'set-value', target: f + ' [data-media-field-input]', value: field('doc'), origin },
+                { action: 'replace-html', target: f + ' [data-media-field-thumb]', html: '<span class="dms-media-field__thumb is-doc" data-media-field-thumb>Nr. ' + field('doc') + '</span>', origin }, { action: 'focus', target: f + ' [data-media-field-pick]', origin }] });
+        } else if (action === 'pick-upload') {
+            const id = ++dms.id, region = 'dms-pick-' + field('target') + '-list', adjust = field('adjust_each') === '1';
+            json({ commands: [{ action: 'dms-pick-fresh', region, id, adjust }, ...(adjust ? [{ action: 'dms-adjust', id, url: '/backend/documents/drive/adjust?region=' + region }] : [])] });
+        } else if (action === 'adjust') {
+            html(dmsHtml(dmsTpl({ tpl: 'adjust', ids: q.get('ids').split(','), pos: Number(q.get('pos') || 0), region: q.get('region') }), [dmsLoad('image-adjust', { init: 'dms-image-adjust', scope: '[data-z77-popup-body]' })]));
+        } else if (action === 'adjust-preview') {
+            json({ data: { original: { url: '/dms/pic.svg', bytes: 900000, cropped: true }, ours: { url: '/dms/pic.svg', bytes: 90000, w: 1100, h: 1600 } } });
+        } else if (action === 'adjust-apply') {
+            const ids = body.ids.split(','), next = ids.indexOf(String(body.id)) + 1;
+            if (next < ids.length) html(dmsHtml(dmsTpl({ tpl: 'adjust', ids, pos: next, region: body.region }), [dmsLoad('image-adjust', { init: 'dms-image-adjust', scope: '[data-z77-popup-body]' })]));
+            else json({ commands: dmsBehind(body.region.replace(/^dms-pick-(.*)-list$/, '$1'), Number(body.id)) });
+        } else if (action === 'pick-chunk-begin') {
+            out('application/json', JSON.stringify({ ok: true, uploadId: (++dms.id).toString(16).padStart(32, '0'), chunkBytes: 1048576 }));
+        } else if (action === 'pick-chunk-append') {
+            out('application/json', JSON.stringify({ ok: true }));
+        } else if (action === 'pick-chunk-stage') {
+            const url = '/backend/documents/drive/pick-video?target=' + target + '&slot=21' + (dms.stored ? '&value=' + dms.stored : '');
+            json({ ok: true, commands: [{ action: 'dms-video', id: field('upload_id'), url, always: true }, ...(q.get('in_window') ? [] : [{ action: 'dms-pick-fresh', region: 'dms-pick-' + target + '-list', video: true }])] });
+        } else if (action === 'pick-video') {
+            const input = { tpl: q.get('part') ? 'video-parts' : 'video', target, uploads: (q.get('uploads') || '').split(',').filter(Boolean), ...(q.get('value') ? { doc: Number(q.get('value')), url: '/dms/film.webm' } : {}) };
+            if (dms.windowFails) json({ status: 'error' });
+            else if (q.get('part')) json({ commands: JSON.parse(dmsTpl(input)) });
+            else html(dmsHtml(dmsTpl(input), [dmsLoad('chunk-upload', { scope: '[data-z77-popup-body]' }), dmsLoad('image-adjust', { scope: '[data-z77-popup-body]' }), dmsLoad('video-assign', { init: 'dms-video-assign', scope: '[data-z77-popup-body]' }), { action: 'bind-upload', selector: '[data-z77-popup-body]' }]));
+        } else if (action === 'pick-video-apply') {
+            const next = dms.applyNext.shift();
+            if (next) json({ status: next, data: { message: 'Der Name ist vergeben.' } });
+            else { const id = dms.stored || ++dms.id; json({ data: { id, seenAt: 't' }, commands: body.frames > 0 ? [] : dmsBehind(target, id, true) }); }
+        } else if (action === 'pick-video-frame') {
+            json({ data: { seenAt: 'u' }, commands: field('last') === '1' ? dmsBehind(target, dms.stored, true) : [] });
+        } else {
+            json({});
+        }
+    });
+}
 let uploads = 0;
 const server = createServer((req, res) => {
+    if (req.url.startsWith('/backend/documents/drive/')) { dmsRoute(req, res, new URL(req.url, 'http://local')); return; }
     if (req.url.startsWith('/pend') && pendRoute(req, res, new URL(req.url, 'http://local'))) return;
     if (req.url === '/imgupload' && req.method === 'POST') {
         const parts = [];
@@ -1195,6 +1278,151 @@ try {
     check('unchanged: a popup over a window of the PAGE is the one shared dialog', await ev(ROOTS) === 1 && await ev(DIALOGS) === 1 && await ev(HIT_IN('#again2')), await ev(ROOTS));
     await esc();
     check('… its Esc closes it, the window stays', await until(`${DIALOGS} === 0`, 1000) && await ev(WINDOWS) === 1, [await ev(DIALOGS), await ev(WINDOWS)]);
+
+    console.log('18 the media picker over a content form, with the real DMS scripts (popup stack stage 2)');
+    const DMS_FORM = '<form id="dform" data-dirty="clean"><input id="dtitle" name="title" value="Muster"><button type="submit" data-dirty-submit>Speichern</button>'
+        + dmsTpl({ tpl: 'field', id: 'tile', slot: 21 }) + dmsTpl({ tpl: 'field', id: 'tile2', slot: 21 })
+        + '<ul id="drows"><li class="z77-upload-row z77-upload-row--error">abgelehnt.pdf</li></ul></form>';
+    FILES['/dms.html'] = ['text/html; charset=utf-8', head.replace('</head>', '<link rel="stylesheet" href="/dms.css"></head>') + '<body><div id="flash-messages"></div><div id="messages"></div><main>' + dmsTpl({ tpl: 'field', id: 'ptile', slot: 21 }) + '</main>'
+        + POPUP + '<script src="/core.js"></script><script src="/upload.js"></script><script src="/assets/dms/js/documents/media-field.js"></script></body></html>'];
+    for (const name of ['eins.jpg', 'zwei.jpg', 'drei.jpg']) writeFileSync(picPath(name), jpegHead(2200, 3200));
+    for (const name of ['film.mp4', 'film-gross.mp4']) writeFileSync(picPath(name), Buffer.from('kein echter Film ' + name));
+    const DFORM_KEPT = `(function(){var f=document.getElementById('dform'), t=document.getElementById('dtitle'); return !!f && f===window.__form && t.value.length===7 && t.value.indexOf('x')>=0 && f.getAttribute('data-dirty')==='dirty' && document.querySelector('[data-z77-popup]').open;})()`;
+    const VALUE = (id) => `document.querySelector('#${id} [data-media-field-input]').value`;
+    const ADJUST = `document.querySelectorAll('dialog[open] [data-dms-adjust]').length`;
+    const VIDEO = `document.querySelectorAll('dialog[open] [data-dms-video]').length`;
+    const layers = async () => [await ev(DIALOGS), await ev(WINDOWS), await ev(ADJUST), await ev(VIDEO)].join('/');   // dialogs / windows / «Bild anpassen» / «Video zuordnen»
+    const isLayers = async (want, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await layers() === want) return true; await sleep(50); } return false; };
+    const steady = async (want) => { await sleep(300); return await layers() === want; };
+    const choose = async (inside, names) => {
+        const doc = await send('DOM.getDocument', { depth: 0 });
+        const input = await send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: inside + ' input[type=file]' });
+        await send('DOM.setFileInputFiles', { nodeId: input.nodeId, files: names.map(picPath) });
+    };
+    const pickOpen = async (id, each = true) => {
+        await click('#' + id + ' [data-media-field-pick]');
+        await until(`!!(document.querySelector('#dms-pick-${id} form.is-scripted') && _Z77.dmsMediaPick && _Z77.dms && _Z77.dms.collect && window.Z77ChunkUpload && _Z77.scriptInit['dms-video-assign'])`);
+        if (each) await click('#dms-pick-' + id + ' .be-switch__track');
+    };
+    const formOpen = async () => {
+        Object.assign(dms, { stored: 0, applyNext: [], windowFails: false, log: [] });
+        await send('Page.navigate', { url: BASE + '/dms.html' });
+        await until(`!!(window._Z77 && _Z77.upload && _Z77.dmsMediaField && document.readyState === 'complete' && document.getElementById('ptile'))`);
+        await ev(`window.__asked = []; window.__answer = true; window.confirm = function (m) { window.__asked.push(m); return window.__answer; }; _Z77.core.popup.show(${JSON.stringify(DMS_FORM)}, '/x'); window.__form = document.getElementById('dform'); true`);
+        await click('#dtitle');
+        await send('Input.insertText', { text: 'x' });
+        await until(`document.getElementById('dform').getAttribute('data-dirty') === 'dirty'`);
+    };
+    const READY = `!!document.querySelector('dialog[open] [data-adjust-tag="ours"]') && document.querySelector('dialog[open] [data-adjust-tag="ours"]').textContent !== ''`;
+    const ADJUST_TITLE = `(document.querySelector('dialog[open] [data-adjust-title]')||{}).textContent`;
+
+    await formOpen();
+    await pickOpen('tile');
+    await choose('#dms-pick-tile', ['eins.jpg']);
+    check('a picture uploaded in the picker: «Bild anpassen» in front, picker and form behind it', await isLayers('2/1/1/0') && await until(READY) && await ev(HIT_IN('[data-dms-adjust]')) && await ev(DFORM_KEPT), await layers());
+    await click('[data-adjust-apply]');
+    check('«Übernehmen»: dialog and picker go, the picture is in the field, the form kept its input, no question', await isLayers('1/0/0/0') && await until(`${VALUE('tile')} === '${dms.id}'`, 1500) && await ev(DFORM_KEPT) && await ev(ASKED) === 0,
+        [await layers(), await ev(VALUE('tile')), await ev(ASKED)]);
+    await pickOpen('tile2');
+    await choose('#dms-pick-tile2', ['zwei.jpg']);
+    check('a second field of the SAME open form: its «Bild anpassen» comes too', await isLayers('2/1/1/0'), await layers());
+    await until(READY);
+    await click('[data-adjust-apply]');
+    check('… and fills that field, the first one stays', await until(`${VALUE('tile2')} === '${dms.id}'`, 1500) && await ev(VALUE('tile')) === String(dms.id - 1) && await ev(DFORM_KEPT), [await ev(VALUE('tile')), await ev(VALUE('tile2'))]);
+
+    await formOpen();
+    await pickOpen('tile');
+    await choose('#dms-pick-tile', ['eins.jpg']);
+    await isLayers('2/1/1/0');
+    await until(READY);
+    await esc();
+    check('Esc in «Bild anpassen»: only it goes, nothing is chosen, its preview files are discarded', await isLayers('1/1/0/0') && await steady('1/1/0/0') && await ev(VALUE('tile')) === '' && await ev(DFORM_KEPT) && dms.log.includes('adjust-discard'), [await layers(), dms.log]);
+    await choose('#dms-pick-tile', ['zwei.jpg']);
+    check('… a further upload in the same open picker asks for its dialog again', await isLayers('2/1/1/0') && await until(READY), await layers());
+    await esc();
+    await isLayers('1/1/0/0');
+    await ev(`(function(){ var w = document.querySelector('[data-z77-window]').getAttribute('data-z77-window'), r = 'dms-pick-tile-list'; _Z77.core.fetch.handleEnvelope({ status: 'success', commands: [
+        { action: 'dms-pick-fresh', region: r, id: 77, adjust: true }, { action: 'dms-adjust', id: 77, url: '/backend/documents/drive/adjust?region=' + r }] }, '/x', { window: w }); })()`);
+    check('«Aus dem Drive» → «Übernehmen» (the answer of that action, from the window): the dialog in front', await isLayers('2/1/1/0') && await until(READY), await layers());
+    await click('[data-adjust-apply]');
+    check('… applied: that picture is in the field', await until(`${VALUE('tile')} === '77'`, 1500) && await isLayers('1/0/0/0') && await ev(DFORM_KEPT), [await ev(VALUE('tile')), await layers()]);
+
+    await formOpen();
+    await pickOpen('tile');
+    await choose('#dms-pick-tile', ['eins.jpg', 'zwei.jpg', 'drei.jpg']);
+    const counted = [];
+    for (let i = 1; i <= 3; i++) {
+        await until(`String(${ADJUST_TITLE}).indexOf('${i} von 3') > 0 && ${READY}`);
+        counted.push([await ev(ADJUST_TITLE), await layers()].join(' '));
+        await click('[data-adjust-apply]');
+    }
+    check('three pictures: «1 von 3» to «3 von 3» in ONE dialog in front', counted.every((c, i) => c.includes((i + 1) + ' von 3') && c.endsWith('2/1/1/0')), counted);
+    check('… afterwards the picker stays, nothing is chosen', await isLayers('1/1/0/0') && await steady('1/1/0/0') && await ev(VALUE('tile')) === '' && await ev(DFORM_KEPT), [await layers(), await ev(VALUE('tile'))]);
+
+    await formOpen();
+    await pickOpen('tile');
+    await choose('#dms-pick-tile', ['film.mp4']);
+    check('a film: «Video zuordnen» in front, picker and form behind it', await isLayers('2/1/0/1') && await ev(HIT_IN('[data-dms-video]')) && await ev(DFORM_KEPT), await layers());
+    check('… a refused row in the form below stays in the form', await ev(`document.querySelectorAll('#drows .z77-upload-row--error').length`) === 1 && await ev(`document.querySelectorAll('[data-video-zone] [data-upload-list] .z77-upload-row--error').length`) === 0);
+    check('… its own upload zone is bound', await until(`!!document.querySelector('[data-video-zone] form.is-scripted')`, 1500));
+    await choose('[data-video-zone]', ['film-gross.mp4']);
+    check('… and takes a further film into the open window', await until(`!!document.querySelector('[data-video-size="gross"]') && document.querySelector('[data-video-size="gross"]').value.length === 32`) && await layers() === '2/1/0/1', [await layers(), dms.log]);
+    dms.applyNext = ['conflict'];
+    await click('[data-video-apply]');
+    check('… the name is taken: «Video ersetzen» stands over it', await isLayers('2/2/0/1') && await until(HIT_IN('[data-video-overwrite]'), 1000), await layers());
+    await click('[data-video-overwrite]');
+    check('«Überschreiben»: the video is in the field, dialog and picker gone, the form kept its input', await until(`${VALUE('tile')} === '${dms.id}' || ${VALUE('tile')} === '${dms.id + 1}'`) && await isLayers('1/0/0/0') && await steady('1/0/0/0') && await ev(DFORM_KEPT), [await ev(VALUE('tile')), await layers()]);
+
+    await formOpen();
+    await pickOpen('tile');
+    await choose('#dms-pick-tile', ['film.mp4']);
+    await isLayers('2/1/0/1');
+    await until(`!!document.querySelector('[data-video-zone] form.is-scripted')`);
+    dms.applyNext = ['stale'];
+    await ev(`window.__video = document.querySelector('[data-dms-video]'); true`);
+    await click('[data-video-apply]');
+    check('changed meanwhile: the window is drawn anew in the same dialog', await until(`!!document.querySelector('dialog[open] [data-dms-video]') && document.querySelector('dialog[open] [data-dms-video]') !== window.__video`) && await layers() === '2/1/0/1' && await ev(DFORM_KEPT), await layers());
+    await until(`!!document.querySelector('[data-video-zone] form.is-scripted')`);
+    dms.applyNext = ['stale'];
+    dms.windowFails = true;
+    await click('[data-video-apply]');
+    check('… and cannot be drawn any more: only this dialog closes', await isLayers('1/1/0/0') && await steady('1/1/0/0') && await ev(DFORM_KEPT), await layers());
+    dms.windowFails = false;
+    await choose('#dms-pick-tile', ['film.mp4']);
+    check('… a further film in the same open picker asks again', await isLayers('2/1/0/1'), await layers());
+    await esc();
+    check('Esc: only «Video zuordnen» goes, its upload is taken back', await isLayers('1/1/0/0') && await steady('1/1/0/0') && await ev(DFORM_KEPT) && dms.log.filter((a) => a === 'pick-video-discard').length === 2, [await layers(), dms.log]);
+    await choose('#dms-pick-tile', ['eins.jpg', 'film.mp4']);
+    const mixed = [];
+    for (let i = 0; i < 2; i++) { await isLayers(i ? (mixed[0] === '2/1/1/0' ? '2/1/0/1' : '2/1/1/0') : '2/1/1/0', i ? 3000 : 1500); mixed.push(await layers()); await esc(); await sleep(100); }
+    check('a picture and a film in one run: one dialog after the other', mixed.slice().sort().join(' ') === '2/1/0/1 2/1/1/0' && await isLayers('1/1/0/0') && await ev(DFORM_KEPT), mixed);
+
+    // A stored video: its poster is taken from the film after «Übernehmen» and sent last; that answer closes the dialog.
+    const film = await ev(`new Promise(function (resolve) {
+        var c = document.createElement('canvas'); c.width = 64; c.height = 96; var x = c.getContext('2d'), n = 0, data = [];
+        var rec = new MediaRecorder(c.captureStream(25), { mimeType: 'video/webm' });
+        rec.ondataavailable = function (e) { data.push(e.data); };
+        rec.onstop = function () { var r = new FileReader(); r.onload = function () { resolve(r.result.split(',')[1]); }; r.readAsDataURL(new Blob(data)); };
+        var t = setInterval(function () { x.fillStyle = n % 2 ? '#a33' : '#33a'; x.fillRect(0, 0, 64, 96); if (++n > 15) { clearInterval(t); rec.stop(); } }, 40);
+        rec.start(); })`);
+    FILES['/dms/film.webm'] = ['video/webm', Buffer.from(String(film), 'base64')];
+    await formOpen();
+    dms.stored = 55;
+    await pickOpen('tile');
+    await choose('#dms-pick-tile', ['film.mp4']);
+    await isLayers('2/1/0/1');
+    await until(`!!document.querySelector('.dms-video__stage video') && document.querySelector('.dms-video__stage video').readyState >= 2`);
+    await click('[data-video-apply]');
+    check('a stored video whose poster is sent after «Übernehmen»: the last poster closes ITS dialog only, the form stays', await until(`${VALUE('tile')} === '55'`) && dms.log.includes('pick-video-frame') && await isLayers('1/0/0/0') && await steady('1/0/0/0') && await ev(DFORM_KEPT),
+        [await layers(), await ev(`(document.querySelector('#tile [data-media-field-input]')||{}).value`), dms.log]);
+
+    await formOpen();
+    await ev(`document.querySelector('[data-z77-popup]').close()`);
+    await pickOpen('ptile');
+    await choose('#dms-pick-ptile', ['eins.jpg']);
+    check('unchanged: a picker on a page: the one shared dialog', await isLayers('1/1/1/0') && await until(READY) && await ev(ROOTS) === 1, [await layers(), await ev(ROOTS)]);
+    await click('[data-adjust-apply]');
+    check('… and the choice in the field of the page', await until(`${VALUE('ptile')} === '${dms.id}'`, 1500) && await isLayers('0/0/0/0'), [await ev(VALUE('ptile')), await layers()]);
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));
