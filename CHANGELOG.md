@@ -16,6 +16,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-dms — the folder of a content area.** `Content\ContentAreas` knows the folder of one slot of a content blueprint,
+  `<content partition>/<page slug>/<slot key>`, and of a content document without a blueprint, `<content partition>/<slug>`:
+  `folder()` makes it, `find()` looks it up. A page slug or slot key that is no folder name (a–z, 0–9 and `-`) is refused; the new
+  health line `dms.content-areas` names such slots. The folder of a declared page or area can no longer be renamed or moved in the
+  Drive, also by a super user. New `ModuleDrive::folderAt()` / `findAt()`: folders by slug path. No migration; the content form
+  does not use the folders yet.
 - **module-dms — a project can keep the Drive from recomputing waiting pictures.** `dmsConfig['recomputeWaitingImages']`, default `true`;
   `false` for a project whose templates still read the old variant names: no bar with «Neu rechnen», no recomputation after a folder move
   or a change of a folder's «Bildprofil». The marks at the rows stay; a move of documents and `dms-rebuild-variants.php` recompute as before.

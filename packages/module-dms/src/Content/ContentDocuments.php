@@ -2,8 +2,6 @@
 
 namespace Z77\Module\Dms\Content;
 
-use Z77\Core\Config\AuthRole;
-use Z77\Module\Dms\Services\DocumentService;
 use Z77\Module\Dms\Ui\MediaField;
 use Z77\Shared\Content\DocumentReferences;
 
@@ -17,19 +15,15 @@ use Z77\Shared\Content\DocumentReferences;
  *     public, a protected image would silently show nothing there. The picker's rule
  *     ({@see MediaField::refusal()}), asked again — the picker is the convenience, this is the gate.
  *   - {@see pickerRoot()}: the partition of content images — the module key {@see MODULE_KEY}
- *     through `DocumentService::forModule()`, so a project points it at another partition
+ *     through {@see ContentAreas::partition()}, so a project points it at another partition
  *     with the ONE existing mechanism, `dmsConfig['moduleFolders']` (`'content' => 'web'`).
- *     A partition this call CREATES is made public ({@see \Z77\Module\Dms\Services\ModuleDrive::ensurePublic()});
- *     an existing one stays as people have set it — never switched implicitly (bauplan
- *     decision 4).
+ *     A partition this call CREATES is set up there; an existing one stays as people have set
+ *     it — never switched implicitly (bauplan decision 4).
  */
 final class ContentDocuments implements DocumentReferences
 {
     /** The module key of content images in the DMS (a code constant, S2) — remappable via `moduleFolders`. */
     public const MODULE_KEY = 'content';
-
-    /** The Drive's name of the partition when it is created here. */
-    private const PARTITION_NAME = 'Inhalte';
 
     private ?string $root = null;
 
@@ -41,17 +35,7 @@ final class ContentDocuments implements DocumentReferences
     public function pickerRoot(): string
     {
         if ($this->root === null) {
-            $drive = DocumentService::create()->forModule(self::MODULE_KEY, self::PARTITION_NAME);
-            if ($drive->created()) {
-                $drive->ensurePublic();
-                // Who works on content images (owner decision 2026-11-11): editors choose and
-                // upload, an admin also renames and deletes. Role ACEs match by exact name, so
-                // each role is granted on its own. Set up once, like the public mode — a
-                // person's later change in the Drive stays.
-                $drive->grantRole(AuthRole::EDITOR, 'write');
-                $drive->grantRole(AuthRole::ADMIN, 'manage');
-            }
-            $this->root = (string) $drive->root()->getId();
+            $this->root = (string) ContentAreas::create()->partition()->root()->getId();
         }
 
         return $this->root;

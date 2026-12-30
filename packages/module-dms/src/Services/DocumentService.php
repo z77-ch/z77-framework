@@ -10,6 +10,7 @@ use Z77\Core\Libraries\Cache\DataCache;
 use Z77\Module\Dms\Blob\BlobStorage;
 use Z77\Module\Dms\Blob\LocalBlobStorage;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
+use Z77\Module\Dms\Content\ContentAreas;
 use Z77\Module\Dms\Images\DocumentKind;
 use Z77\Module\Dms\Images\GdImageProcessor;
 use Z77\Module\Dms\Images\ImageMarks;
@@ -101,6 +102,8 @@ final class DocumentService
         private AccessControlEntryRepository $aces,
         private Authz $authz,
         private DataCache $cache,
+        /** Who else claims a folder's name and place: `(Folder): ?string`, the reason or null ({@see assertFolderMayChange()}). */
+        private ?\Closure $folderClaim = null,
     ) {}
 
     public static function create(): self
@@ -116,6 +119,7 @@ final class DocumentService
             $uem->getRepository(AccessControlEntry::class),
             Authz::create(),
             DI::getCacheManager()->data(),
+            static fn (Folder $folder): ?string => ContentAreas::create()->claims($folder),
         );
         // The grants modules declare on their partitions (`dmsPartitionGrants`), applied once
         // per installation — on the first DMS use after a deploy, so an existing installation
@@ -1751,7 +1755,8 @@ final class DocumentService
 
     /**
      * Whether a folder may be renamed, moved or (a partition) get another key: no folder of its subtree
-     * that holds documents gets another list of types by it ({@see \Z77\Module\Dms\Types\FolderRules::changeRefusal()}).
+     * that holds documents gets another list of types by it ({@see \Z77\Module\Dms\Types\FolderRules::changeRefusal()}),
+     * and it is not the folder of a content area, empty or not ({@see ContentAreas::claims()}).
      * Asked by {@see FolderService::rename()}, {@see FolderService::move()} and {@see FolderService::setKey()}.
      *
      * @param Folder $changed the folder as it would be afterwards
@@ -1759,6 +1764,12 @@ final class DocumentService
      */
     public function assertFolderMayChange(Folder $changed): void
     {
+        $stored = $this->folderClaim !== null ? $this->folders->find((int) $changed->getId()) : null;
+        if ($stored instanceof Folder
+            && [$stored->getName(), $stored->getSlug(), $stored->getParentId()] !== [$changed->getName(), $changed->getSlug(), $changed->getParentId()]
+            && ($claim = ($this->folderClaim)($stored)) !== null) {
+            throw new FolderChangeRefused($claim);
+        }
         if (($refusal = $this->saveService->folderRules()->changeRefusal($changed)) !== null) {
             throw new FolderChangeRefused($refusal);
         }

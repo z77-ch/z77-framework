@@ -35,14 +35,14 @@ return [
         'sales' => ['module-article', 'module-article-stock', 'module-contact', 'module-mailing', 'module-order'],
         // DMS, uploads, file delivery, ZIP.
         'dms' => [
-            'content-media-blocks', 'content-media-editor', 'dms-active-content', 'dms-active-content-flow', 'dms-activity',
+            'content-area-folder', 'content-media-blocks', 'content-media-editor', 'dms-active-content', 'dms-active-content-flow', 'dms-activity',
             'dms-chunked-upload', 'dms-folder-types', 'dms-image-adjust', 'dms-image-metadata', 'dms-image-types', 'dms-media-invalidate', 'dms-media-picker', 'dms-mp4-probe', 'dms-principal-roles', 'dms-seal-depth', 'dms-upload-types',
             'dms-variant-quality', 'dms-video-assign', 'dms-video-delivery', 'dms-video-poster', 'dms-video-types', 'dms-zip-bundle', 'dms-zip-layout', 'file-delivery-browser', 'file-delivery-policy', 'file-response-range',
             'imaging', 'upload-component', 'zip-archiver-symlinks',
         ],
         // Structured content and the public frontend.
         'content' => [
-            'content-blueprints', 'content-editor-template', 'content-media-blocks', 'content-media-editor',
+            'content-area-folder', 'content-blueprints', 'content-editor-template', 'content-media-blocks', 'content-media-editor',
             'content-page-editor', 'content-variants', 'frontend-starter-pages',
         ],
         // Login, sessions, 2FA, CSRF, security headers, public-form guards.

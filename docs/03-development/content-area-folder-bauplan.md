@@ -454,7 +454,7 @@ are the last recorded runs.
 | Stage | Deliverable | Files it owns | Depends on | Harnesses | Not coverable without a browser |
 |---|---|---|---|---|---|
 | **0** (done 2026-12-30: the answers; no board, §8) | The answers of §8; a delta on the accepted board «Picker with a slot» (the tile note «Alter Stand», the window of a folder without a list, the three sentences of §3 i), agent-checked against `backend-screen.md` | docs, canvas | — | — | — |
-| **1** | **The area and its folder.** `Content\ContentAreas` (`folder()`, `find()`, `claims()`), `AreaRefused`, `ModuleDrive::folderAt()`, the guard in `assertFolderMayChange()`, the health check | new `module-dms/src/Content/ContentAreas.php`, `AreaRefused.php`; `Services/ModuleDrive.php` (one method), `Services/DocumentService.php` (`assertFolderMayChange()` only), `ProjectHealth/` | Q1 | new `content-area-folder` (register in `dms` and `content`; offline, seconds): names, blueprint checks, by slug not by name, created once, the guard on rename / move, a clash under a remapped partition. `project-health` (11 s) | — |
+| **1** (done 2026-12-30, §10) | **The area and its folder.** `Content\ContentAreas` (`folder()`, `find()`, `claims()`), `AreaRefused`, `ModuleDrive::folderAt()`, the guard in `assertFolderMayChange()`, the health check | new `module-dms/src/Content/ContentAreas.php`, `AreaRefused.php`; `Services/ModuleDrive.php` (one method), `Services/DocumentService.php` (`assertFolderMayChange()` only), `ProjectHealth/` | Q1 | new `content-area-folder` (register in `dms` and `content`; offline, seconds): names, blueprint checks, by slug not by name, created once, the guard on rename / move, a clash under a remapped partition. `project-health` (11 s) | — |
 | **2** | **The picker.** The way in `pickAreaAction`; the slot window without a list; `accept` in the slot mode with `video`; `partials/mediaField` with `area`; `media-field.js` | `Ui/MediaField.php`, `Ui/MediaPickerTrait.php`, `Ui/MediaSlotTrait.php`, `Ui/MediaSources.php`, `Services/UploadService.php` (`copyFrom()`, `isCopySource()`), `_pickSlot` / `_pickSource` / `_pickGrid` templates, `partials/mediaField.tpl.php`, `documents/media-field.js` (+ min), `module-backend` `backendConfig.inc.php` | 1; Q5 | `dms-media-picker` (22 s, new sections), `backend-access` (< 1 s, the role line), `upload-component` (< 1 s), `js-min-markers` (< 1 s), `content-area-folder` | the window opened from a cloned row; the value handed over at the click; the tabs; an upload by drag; «Aus dem Drive» → «Bild anpassen» over the picker |
 | **3** | **The editor and the save.** `documentScope` in the block editor; the save by area | `kernel/shared` `partials/blockEditor.tpl.php`, `Content/BlockSchemaValidator.php`, `Content/DocumentReferences.php` (doc), `Validators/ContentValidator.php`; `module-backend` `ContentController.php`, `edit.tpl.php`; `module-dms` `Content/ContentDocuments.php` | 1, 2; Q1, Q6 | `content-media-editor` (4 s), `content-editor-template`, `content-page-editor`, `content-blueprints`, `content-media-blocks` (each < 1 s), `module-newsletter` (80 s: the other user of the partial and of the validator) | the content form in the popup and the page editor in its frame: «+ Eintrag», «Auswählen …», the field filled, a refused save shown at the field |
 | **4** | **Kept stock.** `Document::$kept`; `ContentAreas::adopt()`; the readers of §3 a; the choice that computes | `Entities/Document.php`, `Content/ContentAreas.php` (`adopt()`), `Services/DocumentService.php` (`needsImageRecompute()`, `waitsForImages()`, a slot-gated recompute), `Services/SaveService.php` (`rebuildVariants()`), `Services/VariantRebuild.php`, `Images/ImageMarks.php`, `Videos/VideoMarks.php`, `bin/dms-rebuild-variants.php`; in `Ui/MediaPickerTrait.php` only `pickChoose()` and `pickItems()` | 2; Q3, Q4, Q7 | `dms-image-adjust` (4 s), `dms-image-types` (6 s), `dms-media-picker` (22 s), `dms-media-invalidate` (4 s), `dms-activity` (9 s), `content-area-folder` (adopt: address, slug, variants byte-identical, the mark, refused targets) | a kept picture clicked in the picker: the note, the new crop, «Bild anpassen» |
@@ -633,3 +633,23 @@ of a block inside a future container block; cardinality per area (folder-key pla
 ### Stage 0 — 2026-12-30
 
 The answers of §8 recorded. Nothing drawn.
+
+### Stage 1 — 2026-12-30
+
+`Content\ContentAreas`, `AreaRefused`, `ModuleDrive::folderAt()` / `findAt()`, the guard, the health check
+`dms.content-areas`, the harness `content-area-folder` (50 checks). Where it differs from §3:
+
+- **`$slot` is optional** in `folder()` and `find()`: null is the one folder of a content document without a
+  blueprint (Q1). A page with a blueprint must name its slot, a page without one must not.
+- **`open()` was added** for the person's click: an existing folder is handed out, a missing one is made only
+  with `write` in the partition (§3 i). `folder()` stays the ungated system path for scripts.
+- **`partition()`** holds the set-up of a fresh partition (public, editors `write`, admins `manage`);
+  `ContentDocuments::pickerRoot()` uses it too, so there is one place.
+- **Two clicks at once:** the loser's empty folder is removed again, not left beside the winner.
+- **The health check lists only names that are no folder name**, not the claimed folders (§3 f): a list of
+  what is in order would keep the line open for ever, and a check line means «fixed means gone»
+  (`ProjectCheck`). A clash with a folder people made stays undetectable, as §3 f says.
+- **The guard follows §3 e and j to the letter: declared blueprints only.** The folder of a content document
+  WITHOUT a blueprint can still be renamed or moved; the next «Auswählen …» would then make a new one.
+  Open, for the owner.
+- `adopt()` is not there yet (stage 4).
