@@ -1,7 +1,7 @@
 # DMS Images and Videos in a Project
 
 **Status:** `[CURRENT]`
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 
 Consumer guide for client projects: how to define **image sizes and video sizes** for DMS uploads,
 which folder takes what, how a form chooses an element, and how to **display** DMS-managed images and
@@ -400,6 +400,8 @@ php vendor/z77/module-dms/bin/dms-rebuild-variants.php --id=42    one document o
   the variant's bytes changed, so a browser that cached the old file for a year fetches the new one.
 - Not recomputed: videos and their posters, a picture in a folder that lists video types only, and an image too large for the memory limit of
   the PHP that runs the command (listed as `skipped`; its variants stay as they are).
+- A picture taken over as it is (section «Taking over the pictures of an existing site») is listed as `kept` and never
+  computed, also with `--reencode` and `--id`.
 - Run it once after the framework update that introduced progressive JPEG, and after every change
   of `imageVariantQuality`, of a profile's sizes, `q` or `sharpen`, of `folderTypesConfig`, or of a folder's profile.
 - Image types are decided by the stored record, not by bytes; `--reencode` recomputes them anyway.
@@ -452,6 +454,76 @@ list would refuse the next PDF. Move one use at a time:
    installation when the site is live: the addresses of the variants change with the format
    (`.jpg` → `.webp`), and there is no redirect for the old ones.
 5. Clear away the old files when no record and no page names them.
+
+### Taking over the pictures of an existing site (`ContentAreas::adopt()`)
+
+The media fields of a content page have a fixed folder: `<content partition>/<page slug>/<slot key>`. The pictures of
+an existing site lie somewhere else. A one-off script of the project moves them there **as they are**:
+
+```php
+use Z77\Module\Dms\Content\AreaRefused;
+use Z77\Module\Dms\Content\ContentAreas;
+
+$areas = ContentAreas::create();
+$areas->adopt(42, 'home', 'slider');    // document 42 → the folder home/slider, unchanged
+$areas->adopt(43, 'impressum');         // a content document without a blueprint: no slot
+```
+
+```php
+// $uses: what the project's script collected from its content documents (all languages, open variants),
+// one row per media field: [document id, page slug, slot key]
+foreach ($uses as [$id, $slug, $slot]) {
+    try {
+        $areas->adopt($id, $slug, $slot);
+    } catch (AreaRefused $e) {
+        echo "{$slug}/{$slot}: {$e->getMessage()}\n";    // nothing was changed for this one; go on
+    }
+}
+```
+
+The call makes the missing folders and asks for no signed-in person. It can run again: what lies there already is
+not touched. Take a backup of `data/` first; there is no way back by itself.
+
+| Stays | Changes |
+|---|---|
+| the id, so the stored blocks stay valid | the public address: `/media/<partition>/home/slider/…`, without a redirect |
+| the file, every computed size, the crop, the `?v=` token | the slug, when it is taken in the folder: `foto` → `foto-2` |
+| alt text, caption, profile or type | the row in the Drive shows «Alter Stand» |
+
+A page that renders by id (`mediaSrcset()`, `mediaVideo()`, `mediaUrl()`) follows by itself. A `/media/…` address
+written into a text or a template must be replaced by the script.
+
+**The mark «Alter Stand».** While it stands, nothing computes the picture: no «Neu rechnen», no move, no changed type
+of the folder, no rebuild command. It falls when a person
+
+- chooses the picture in the media field of that folder: it is computed to the folder's type at the click (centre
+  crop), and «Bild anpassen» opens for whoever may adjust it. The live page shows the new crop at once wherever this
+  picture is used, also when the form is then closed without saving;
+- takes over a change in «Bild anpassen», or replaces the file.
+
+In a folder without types the click only chooses the picture; the mark stays. A film is never computed by the server.
+
+**What is refused**, each with the reason and with nothing changed: a page or slot no blueprint declares; a document
+that does not exist, lies in the trash, is sealed or under retention; a document that already belongs to another area;
+and a picture or film **with a type** the content partition does not know with the same sizes. For the last one,
+define the type under the content partition's key too, and leave it in the config as long as pictures «Alter Stand» use
+it: the templates read the sizes there.
+
+**One picture on two pages.** A document belongs to one area. Take it over into the first one; the second one then
+gets its own copy, computed new:
+
+```php
+use Z77\Module\Dms\Services\SaveRequest;
+
+$drive  = $areas->partition();
+$source = $documents->get($id);                    // DocumentService::create()
+$copy   = $drive->saveGenerated($drive->read($id), new SaveRequest(
+    originalName: $source->getOriginalName(),
+    mimeType:     $source->getMimeType(),
+    folderId:     $areas->folder('kontakt', 'kopf')->getId(),
+));
+// then write $copy->getId() into the block of the second page
+```
 
 ### Upgrade notes
 

@@ -17,8 +17,10 @@ use Z77\Core\DI,
     Z77\Module\Dms\Content\ContentAreas,
     Z77\Module\Dms\Entities\Document,
     Z77\Module\Dms\Entities\Folder,
+    Z77\Module\Dms\Images\ComputationBusy,
     Z77\Module\Dms\Services\Authz,
     Z77\Module\Dms\Services\ChunkedUploadService,
+    Z77\Module\Dms\Services\ImageAdjustRefused,
     Z77\Module\Dms\Services\ImageAdjustService,
     Z77\Module\Dms\Services\UploadService,
     Z77\Module\Dms\Types\FolderRules,
@@ -47,6 +49,9 @@ use Z77\Core\DI,
  * A picture uploaded again (same name, same bytes) is not stored twice: the one that is there is chosen
  * like a fresh one, with «Bilder einzeln anpassen» after «Bild anpassen» for it (owner 2026-12-30: «es
  * sollte ja überschrieben werden können») — if the person may ({@see pickExistingRefusal()}).
+ *
+ * A picture a project took over into the folder as it was ({@see Document::isKept()}) is computed by the
+ * click that chooses it, as an upload would be ({@see pickKept()}, owner 2026-12-30).
  *
  * `value` (the id the field holds) only marks a tile, `label` only names the window.
  */
@@ -132,17 +137,71 @@ trait MediaSlotTrait
             return $this->pickRefuse($fetch, $e->getMessage(), $back);
         }
 
-        // Without the script the crop is the centre, and the choice only names the number.
-        if (!$fetch || !ImageAdjustService::create()->offers($copy)) {
+        // Without the script the crop is the centre, and the choice only names the number. The same picture
+        // was in the folder as kept stock: chosen like a click on it.
+        if (!$fetch || $copy->isKept() || !ImageAdjustService::create()->offers($copy)) {
             return $this->pickChoose($fetch, $state, null, $origin, $this->pickUrl(), $keep, (int) $copy->getId());
         }
-        $region = $this->pickRegion($state['target']);
 
-        return $this->fetch()
+        return $this->pickAdjustFirst($copy, $state['target'], false);
+    }
+
+    /**
+     * «Bild anpassen» over the picker for ONE element; its «Übernehmen» chooses it (`media-pick.js`).
+     *
+     * @param bool $known it was in the folder before: the dialog says that a change shows wherever it is
+     *                    used, and the grid behind, whose tile says «Alter Stand», is loaded again
+     */
+    private function pickAdjustFirst(Document $doc, string $target, bool $known): FetchResponse
+    {
+        $region   = $this->pickRegion($target);
+        $response = $this->fetch()
             ->setStatus('success')
-            ->setData(['id' => (int) $copy->getId(), 'name' => $copy->getDisplayName()])
-            ->addCommand('dms-pick-fresh', ['region' => $region, 'id' => (int) $copy->getId(), 'adjust' => true])
-            ->addCommand('dms-adjust', ['id' => (int) $copy->getId(), 'url' => $this->groupBase() . '/drive/adjust?region=' . rawurlencode($region)]);
+            ->setData(['id' => (int) $doc->getId(), 'name' => $doc->getDisplayName()]);
+        if ($known) {
+            $response->addCommand('refresh-region', ['name' => $region]);
+        }
+
+        return $response
+            ->addCommand('dms-pick-fresh', ['region' => $region, 'id' => (int) $doc->getId(), 'adjust' => true])
+            ->addCommand('dms-adjust', ['id' => (int) $doc->getId(), 'url' => $this->groupBase() . '/drive/adjust?region=' . rawurlencode($region)] + ($known ? ['known' => true] : []));
+    }
+
+    /**
+     * The choice of a kept picture: computed as the type of the folder ({@see DocumentService::computeKept()}).
+     * In a folder without a list there is nothing to compute; it stays as it is, and kept.
+     *
+     * @return Document|string why it cannot be chosen; the picture is then as it was
+     */
+    private function pickKept(Document $doc, int $folderId): Document|string
+    {
+        if (FolderRules::create()->of($folderId)->list === null) {
+            return $doc;
+        }
+        if (($why = $this->pickKeptRefusal($doc)) !== null) {
+            return 'Das Bild ist hier nicht wählbar: ' . $why . '.';
+        }
+        try {
+            return $this->docService()->computeKept((int) $doc->getId(), $folderId);
+        } catch (NotFoundException) {
+            return 'Dieses Dokument gibt es hier nicht (mehr). Bitte neu wählen.';
+        } catch (ImageAdjustRefused | ComputationBusy $e) {
+            return $e->getMessage();
+        } catch (\RuntimeException $e) {
+            error_log("[dms] kept document {$doc->getId()} not computed: " . $e->getMessage());
+
+            return 'Fassungen konnten nicht gerechnet werden. Das Bild bleibt, wie es war.';
+        }
+    }
+
+    /** Why a kept picture of a folder with a list is no choice for this person, or null. */
+    private function pickKeptRefusal(Document $doc): ?string
+    {
+        return match (true) {
+            $this->docService()->keptType($doc) === null                           => 'Kein Typ dieses Ordners',
+            !Authz::create()->allows('folder', (int) $doc->getFolderId(), 'write') => 'Alter Stand, neu berechnen braucht das Schreibrecht in diesem Ordner',
+            default                                                                => null,
+        };
     }
 
     /**

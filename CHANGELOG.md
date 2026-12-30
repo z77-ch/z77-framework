@@ -26,6 +26,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   the new `drive/pick-area` (EDITOR), which makes the area's folder at the first click of a person who may write there. `accept` knows
   `video` beside `image`, and narrows the choice inside a fixed folder too. A project with its own role list for the Drive adds
   `pickAreaAction`.
+- **module-dms — pictures of an existing site are taken over as they are.** `ContentAreas::adopt($id, $slug, $slot)`, for a project's
+  one-off script, moves a stored document into the folder of its content area without computing anything and marks it «Alter Stand».
+  Neither the Drive nor `dms-rebuild-variants.php` computes it (reported as `kept`); it is computed when a person chooses it in the
+  picker of that folder, adjusts it or replaces its file. The public address changes with the folder. New field `kept` on the
+  document, no migration. How to: [`dms-images.md`](docs/01-handbook/dms-images.md).
 - **module-dms — a project can keep the Drive from recomputing waiting pictures.** `dmsConfig['recomputeWaitingImages']`, default `true`;
   `false` for a project whose templates still read the old variant names: no bar with «Neu rechnen», no recomputation after a folder move
   or a change of a folder's «Bildprofil». The marks at the rows stay; a move of documents and `dms-rebuild-variants.php` recompute as before.

@@ -190,7 +190,8 @@ video): a kept film is chosen as it is while its type is in the list, else it is
 
 Removed by: the picker's choice (above), «Übernehmen» in «Bild anpassen», a replaced file.
 `mediaSrcset()` / `mediaVideo()` are untouched: they read the document's record, never the folder
-(folder-key plan §5.2), so a kept picture renders exactly as before the move.
+(folder-key plan §5.2), so a kept picture renders exactly as before the move. **Corrected by stage 4:** they
+read the sizes of the type from the config of the PARTITION the document lies in; see §10, stage 4.
 
 ### b. A list field: is reordering a «changed id»?
 
@@ -457,7 +458,7 @@ are the last recorded runs.
 | **1** (done 2026-12-30, §10) | **The area and its folder.** `Content\ContentAreas` (`folder()`, `find()`, `claims()`), `AreaRefused`, `ModuleDrive::folderAt()`, the guard in `assertFolderMayChange()`, the health check | new `module-dms/src/Content/ContentAreas.php`, `AreaRefused.php`; `Services/ModuleDrive.php` (one method), `Services/DocumentService.php` (`assertFolderMayChange()` only), `ProjectHealth/` | Q1 | new `content-area-folder` (register in `dms` and `content`; offline, seconds): names, blueprint checks, by slug not by name, created once, the guard on rename / move, a clash under a remapped partition. `project-health` (11 s) | — |
 | **2** (done 2026-12-30, §10) | **The picker.** The way in `pickAreaAction`; the slot window without a list; `accept` in the slot mode with `video`; `partials/mediaField` with `area`; `media-field.js` | `Ui/MediaField.php`, `Ui/MediaPickerTrait.php`, `Ui/MediaSlotTrait.php`, `Ui/MediaSources.php`, `Services/UploadService.php` (`copyFrom()`, `isCopySource()`), `_pickSlot` / `_pickSource` / `_pickGrid` templates, `partials/mediaField.tpl.php`, `documents/media-field.js` (+ min), `module-backend` `backendConfig.inc.php` | 1; Q5 | `dms-media-picker` (22 s, new sections), `backend-access` (< 1 s, the role line), `upload-component` (< 1 s), `js-min-markers` (< 1 s), `content-area-folder` | the window opened from a cloned row; the value handed over at the click; the tabs; an upload by drag; «Aus dem Drive» → «Bild anpassen» over the picker |
 | **3** | **The editor and the save.** `documentScope` in the block editor; the save by area | `kernel/shared` `partials/blockEditor.tpl.php`, `Content/BlockSchemaValidator.php`, `Content/DocumentReferences.php` (doc), `Validators/ContentValidator.php`; `module-backend` `ContentController.php`, `edit.tpl.php`; `module-dms` `Content/ContentDocuments.php` | 1, 2; Q1, Q6 | `content-media-editor` (4 s), `content-editor-template`, `content-page-editor`, `content-blueprints`, `content-media-blocks` (each < 1 s), `module-newsletter` (80 s: the other user of the partial and of the validator) | the content form in the popup and the page editor in its frame: «+ Eintrag», «Auswählen …», the field filled, a refused save shown at the field |
-| **4** | **Kept stock.** `Document::$kept`; `ContentAreas::adopt()`; the readers of §3 a; the choice that computes | `Entities/Document.php`, `Content/ContentAreas.php` (`adopt()`), `Services/DocumentService.php` (`needsImageRecompute()`, `waitsForImages()`, a slot-gated recompute), `Services/SaveService.php` (`rebuildVariants()`), `Services/VariantRebuild.php`, `Images/ImageMarks.php`, `Videos/VideoMarks.php`, `bin/dms-rebuild-variants.php`; in `Ui/MediaPickerTrait.php` only `pickChoose()` and `pickItems()` | 2; Q3, Q4, Q7 | `dms-image-adjust` (4 s), `dms-image-types` (6 s), `dms-media-picker` (22 s), `dms-media-invalidate` (4 s), `dms-activity` (9 s), `content-area-folder` (adopt: address, slug, variants byte-identical, the mark, refused targets) | a kept picture clicked in the picker: the note, the new crop, «Bild anpassen» |
+| **4** (done 2026-12-30, §10) | **Kept stock.** `Document::$kept`; `ContentAreas::adopt()`; the readers of §3 a; the choice that computes | `Entities/Document.php`, `Content/ContentAreas.php` (`adopt()`), `Services/DocumentService.php` (`needsImageRecompute()`, `waitsForImages()`, a slot-gated recompute), `Services/SaveService.php` (`rebuildVariants()`), `Services/VariantRebuild.php`, `Images/ImageMarks.php`, `Videos/VideoMarks.php`, `bin/dms-rebuild-variants.php`; in `Ui/MediaPickerTrait.php` only `pickChoose()` and `pickItems()` | 2; Q3, Q4, Q7 | `dms-image-adjust` (4 s), `dms-image-types` (6 s), `dms-media-picker` (22 s), `dms-media-invalidate` (4 s), `dms-activity` (9 s), `content-area-folder` (adopt: address, slug, variants byte-identical, the mark, refused targets) | a kept picture clicked in the picker: the note, the new crop, «Bild anpassen» |
 | **5** | **Docs.** `dms-images.md` (a section «The pictures of a content page», the migration, the upgrade notes of §6), the rules of `content.md` and `documents.md`, an ADR-044 addendum (the area and its folder, PROPOSED) and a line in the ADR-016 addendum 2026-12-29 (the slot without a list, `accept` in a slot), `CHANGELOG.md`; the health check's list of stored ids outside their area | docs | 2, 3, 4 | groups `content` (7 harnesses, seconds) and `dms` (29 harnesses, minutes side by side) once; `npm run docs:check` | the list of §7 on a real installation |
 | **6** (only with Q2 = «jetzt») | A pass-through type | see §8 Q2 | 2 | `dms-folder-types`, `dms-upload-types`, `dms-media-picker` | — |
 
@@ -652,7 +653,7 @@ The answers of §8 recorded. Nothing drawn.
 - **The guard follows §3 e and j to the letter: declared blueprints only.** The folder of a content document
   WITHOUT a blueprint can still be renamed or moved; the next «Auswählen …» would then make a new one.
   Open, for the owner.
-- `adopt()` is not there yet (stage 4).
+- `adopt()` came with stage 4.
 
 ### Stage 2 — 2026-12-30
 
@@ -678,3 +679,37 @@ what it means:
 - **Stale assertions changed** in `dms-media-picker`: `accept=video` is known now (two; the unknown one is
   `audio`), `accept=bogus` beside a slot is refused instead of ignored, and the three that expected a
   folder without a list to refuse the window, the copy and the upload.
+
+### Stage 4 — 2026-12-30
+
+`Document::$kept`, `ContentAreas::adopt()`, `DocumentService::keepIn()` / `keptType()` / `computeKept()`, the gate in
+`SaveService::rebuildVariants()` (`REBUILD_KEPT`), the marks, the picker's note and click. Harnesses:
+`content-area-folder` (H), `dms-image-adjust` (J), `dms-media-picker` (N). Not seen in a browser. Where it differs, and
+what it means:
+
+- **The plan was wrong about the rendering (§3 a).** `MediaSrcset` and `MediaVideo` look the type up in the config of
+  the partition the document lies in. A picture or film WITH a type, moved in from another partition, would be shown
+  differently or not at all. `adopt()` therefore refuses it as long as the content partition does not define a type of
+  that name with the same sizes, and names the config file and the partition. Legacy pictures (a profile without
+  `format`, or none) are read from their own record and are not concerned.
+- **Open, not built around: a kept picture depends on its old type staying in the config.** If the developer later
+  changes or removes the sizes of that type, or a person moves the picture in the Drive into another partition, the
+  page shows it differently, and the rebuild does not repair it because it is kept. A cure would be to render a kept
+  document from its stored variant rows. For the owner ([`documents.md`](../topics/documents.md) `## known issues`).
+- **`adopt()` refuses more than an unknown area:** a document in the trash, a sealed one, one under retention, one
+  that lies in the folder of another area. It takes over what the folder's list would refuse (a GIF, a PDF): that is
+  what «as they are» means. `$slot` is optional, as in `folder()`.
+- **One gate for every recomputation**, `rebuildVariants()`: `--reencode` and `--id=N` of the command report `kept`
+  and write nothing, too.
+- **The save check accepts a kept picture** (§3 a said refuse). A crafted post can thus store a kept picture of the
+  SAME area without the computation; it reaches nothing else.
+- **Only a kept picture is computed by the click.** A picture that lay in the folder before the config entry came, and
+  was never taken over, stays disabled as before; the Drive's «Neu rechnen» is its way.
+- **`write` on the folder is enough for the click** (Q4); «Bild anpassen» follows only with `manage`. Closing it
+  without «Übernehmen» leaves the picture computed and the field unchanged.
+- **In a folder without a list the click only chooses**; nothing is computed and the mark stays.
+- **A kept film** keeps its files and its mark; it is choosable while its type is in the list.
+- **A document two areas name:** `copyFrom()` needs a signed-in person, so a script stores the second one through
+  `ModuleDrive::saveGenerated()` — computed new, not kept ([`dms-images.md`](../01-handbook/dms-images.md)).
+- **Files beyond the table of §5:** `MediaSlotTrait`, `MediaField`, `_pickGrid`, `DriveControllerTrait` (a kept picture
+  shows no «Bildtyp» and «Fassungen» in the details), `drive.js` (the label of the status `kept`).
