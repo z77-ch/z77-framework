@@ -69,7 +69,7 @@ if ($in['tpl'] === 'bare') {
     $keep   = ['target' => $target, 'slot' => '21', '_origin' => (string) $in['origin']];
     echo $renderer->partial('Documents/DriveController/_pickSlot', [
         'target' => $target, 'keep' => $keep, 'pickUrl' => DRIVE . '/pick', 'rootDomId' => 'dms-pick-' . $target, 'region' => 'dms-pick-' . $target . '-list',
-        'formId' => 'dms-pick-' . $target . '-form', 'window' => true, 'title' => 'Bild auswählen', 'refusal' => null, 'drive' => false, 'uploadNote' => null,
+        'formId' => 'dms-pick-' . $target . '-form', 'window' => true, 'title' => 'Bild auswählen', 'refusal' => null, 'drive' => false, 'sourceTab' => true, 'uploadNote' => null,
         'folder' => ['id' => 21, 'name' => 'Kachel', 'up' => [], 'mode' => 'public'], 'imageLine' => ['Kachel · 1100 × 1600 · JPG'], 'videoLine' => ['Kachel Video'], 'videoNote' => null,
         'uploadPolicy' => new UploadPolicy(endpoint: DRIVE . '/pick-upload', field: 'files', multiple: true), 'videoTransport' => $chunks($target, false),
         'grid' => ['region' => 'dms-pick-' . $target . '-list'], 'csrfToken' => 'x',

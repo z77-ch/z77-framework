@@ -435,6 +435,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **module-dms — no empty tab «Aus dem Drive» in the media picker.** Only pictures are offered there, so a field or a folder that takes videos only always showed
+  it empty. The picker now shows «In diesem Ordner» alone, without tabs; a request for the tab is refused with the reason. No migration.
 - **kernel (`upload.js`) — «Abbrechen» stops a file that is not sent yet.** A video cancelled at «wird vorbereitet» was uploaded all the same, and so was a file
   cancelled at the question «Überschreiben?» when «Ja» was clicked afterwards. A cancelled file is no longer sent, its row stays «abgebrochen» and the
   closing line counts it so. No migration.

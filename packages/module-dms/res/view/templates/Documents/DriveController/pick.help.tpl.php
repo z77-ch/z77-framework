@@ -29,6 +29,7 @@
 </ul>
 
 <h3>Aus dem Drive</h3>
+<p>Diesen Reiter gibt es nur, wenn das Feld und sein Ordner Bilder nehmen. Videos kommen immer über das Hochladen.</p>
 <p>Zeigt die Bilder aus allen Ordnern, die du lesen darfst, die neusten zuerst. <strong>Ordner</strong> grenzt auf einen Ordner und seine Unterordner ein.</p>
 <p>Fahre mit der Maus über ein Bild oder klicke darauf (am Handy geht auch der Info-Knopf): Die Vergrösserung zeigt das ganze Bild, seinen Ordner und seine Masse. <strong>Übernehmen</strong> legt eine Kopie in den Ordner des Feldes und öffnet «Bild anpassen». Nach dem Übernehmen dort steht das Bild im Feld.</p>
 <p><strong>Das Original bleibt, wo es ist, und wie es ist.</strong> Die Kopie hat ihren eigenen Ausschnitt; Alternativtext und Bildlegende kommen mit. Wird das Original später geändert oder gelöscht, bleibt die Kopie. Liegt dasselbe Bild schon im Ordner, gibt es keine zweite Kopie.</p>

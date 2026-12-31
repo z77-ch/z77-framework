@@ -336,6 +336,7 @@ before: `root` and `accept` (`image`, `video` or empty) limit the choice.
 | «In diesem Ordner» | the upload zone and what lies in the element's folder | one click puts it into the field; a single fresh upload is chosen at once, and so is a picture that was already there |
 | «Aus dem Drive» | pictures from every folder the person may read, only those large enough for a type of this folder (all of them when it has no types) | «Übernehmen» stores a COPY in the element's folder and opens «Bild anpassen» for its own crop |
 
+- A field or a folder that takes videos only has no «Aus dem Drive»: the picker shows «In diesem Ordner» alone, without tabs.
 - The original stays where and how it is; the copy brings its alt text and caption. The same picture
   taken twice into one folder is one entry.
 - A picture uploaded again (same name, same bytes) is not stored twice: the one in the folder goes into the

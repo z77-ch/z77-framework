@@ -57,7 +57,8 @@
  *   (M) the picker of a content area (CONTENT-AREA-FOLDER-001 stage 2): `pick-area` takes a page and a slot,
  *       judged against the blueprint by every action, never the folder a request names; no GET makes the
  *       folder, the first upload, copy or film does, only for a person who may write; a folder without a list is plain storage (upload, choice, copy
- *       from the Drive); `accept` inside a slot, `video` too, on tiles, upload, choice, films and copy.
+ *       from the Drive); `accept` inside a slot, `video` too, on tiles, upload, choice, films and copy;
+ *       no «Aus dem Drive», neither tab nor request, where no picture can be taken.
  *
  *   (N) kept stock in that picker (stage 4): the note on the tile, the click that computes and ends the
  *       mark, with `write` alone, «Bild anpassen» only with `manage`; what cannot be computed stays kept.
@@ -1029,6 +1030,29 @@ check('… its search', str_contains($html, 'zoom-200"') && !str_contains($html,
 $html = $pick($eddi, $eddiToken, $atTeaser + ['f_name' => 'x'])[1];
 check('… the folder\'s own search and refresh', $onArea($html, 'start', 'teaser') && $gone(), substr($words($html), 0, 300));
 
+// A picker that can take no picture has no tab «Aus dem Drive»: pictures alone are offered there.
+$tabs    = static fn (string $html): array => [str_contains($html, 'be-viewtabs'), str_contains($html, 'view=drive')];
+$noDrive = static fn (string $html, string $sentence): bool => str_contains($html, $sentence) && !str_contains($html, 'data-dms-pick-source') && !str_contains($html, '-copy"') && !str_contains($html, 'be-viewtabs');
+$atVideo = ['area_slot' => 'clip'] + $atTeaser;
+foreach ([
+    ['a folder of video types alone', $atVideo, 'Dieser Ordner nimmt nur Videos.'],
+    ['… its video field', $atVideo + ['accept' => 'video'], 'Dieses Feld nimmt nur Videos.'],
+    ['… its picture field', $atVideo + ['accept' => 'image'], 'Dieser Ordner nimmt nur Videos.'],
+    ['a video field of a folder with both', $atTeaser + ['accept' => 'video'], 'Dieses Feld nimmt nur Videos.'],
+    ['a video field of a folder without a list', $plain + ['accept' => 'video'], 'Dieses Feld nimmt nur Videos.'],
+] as [$label, $q, $sentence]) {
+    [$s, $html] = $pick($erna, $token, $q);
+    check("no picture possible — {$label}: «In diesem Ordner» alone, no tab bar", $s === 200 && $tabs($html) === [false, false] && str_contains($html, 'aria-label="In diesem Ordner"') && str_contains($html, 'data-dms-pick-grid'), json_encode($tabs($html)) . ' ' . substr($words($html), 0, 300));
+    [$s, $html] = $pick($erna, $token, $q + ['view' => 'drive', 'f_name' => 'scheune']);
+    check('… asked for all the same: refused with the reason', $s === 200 && $noDrive($html, $sentence), substr($words($html), 0, 300));
+    $env = $json($erna('/backend/documents/drive/pick-copy', $q + ['doc' => '200'], $fetchHeaders($token)));
+    check('… «Übernehmen» too', $says($env, $sentence) && $gone(), json_encode($env, JSON_UNESCAPED_UNICODE));
+}
+foreach ([['a folder with both', $atTeaser], ['a folder with both, a picture field', $atTeaser + ['accept' => 'image']], ['no list, any file', $plain], ['no list, a picture field', $plain + ['accept' => 'image']]] as [$label, $q]) {
+    $html = $pick($erna, $token, $q + ['view' => 'drive'])[1];
+    check("a picture possible — {$label}: both tabs, the pictures as before", $tabs($html) === [true, true] && str_contains($html, 'zoom-200"') && str_contains($pick($erna, $token, $q)[1], '>Aus dem Drive</a>'), substr($words($html), 0, 300));
+}
+
 // Every action judges page and slot itself, and a refused request makes nothing.
 $filmTo = static fn (array $q, array $fields, string $action): array => $json($eddi('/backend/documents/drive/' . $action . '?' . http_build_query($q), $fields, $fetchHeaders($eddiToken)));
 foreach ([
@@ -1157,7 +1181,7 @@ foreach ([[214, $p, 'a GIF', 'JPG, PNG oder WebP'], [204, $p, 'one below a seale
     $env = $copy($erna, $token, $id, $q);
     check("… refused: {$label}", $says($env, $word) && !in_array('set-value', $actions($env), true) && count($storeDocs()) === $count, json_encode($env, JSON_UNESCAPED_UNICODE));
 }
-check('… for a film field it offers nothing', str_contains($h = $drive($erna, $token, $vid2), 'Kein passendes Bild gefunden.') && !str_contains($h, 'data-dms-pick-tile'));
+check('… for a film field it is refused, also where the folder is there', $noDrive($drive($erna, $token, $vid2), 'Dieses Feld nimmt nur Videos.'));
 
 // An area with types: `accept` on top of the list.
 $typed = ['area_slot' => 'teaser'] + $plain;
