@@ -345,9 +345,10 @@ before: `root` and `accept` (`image`, `video` or empty) limit the choice.
   it, or when the picture does not fit the field, nothing is chosen and the row says why.
 - Videos come by upload only. Several MP4 files dropped together are ONE video; «Video zuordnen» opens.
   If the field already holds a video of this folder, new files add to it.
-- Who may write in the element's folder may add a missing size to any video there and change its poster.
-  Replacing or removing a stored size takes «verwalten» on the document, which its uploader has: the old
-  file is deleted for good. In the Drive every change of a stored video takes «verwalten».
+- Who may write in the element's folder may change any video there that the field holds: add a missing size,
+  change the poster, replace or remove a stored size. A replaced or removed file is deleted for good; the
+  leading file can be replaced, not removed. Overwriting another video by giving a new one its name takes
+  «verwalten» on that video, which its uploader has. In the Drive every change of a stored video takes «verwalten».
 
 ### What the Drive shows
 

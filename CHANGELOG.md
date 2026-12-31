@@ -68,8 +68,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   the controller). «In diesem Ordner» uploads into it, pictures and MP4, large files in pieces; «Aus dem Drive» shows the pictures of the readable Drive that
   fit (search, folder filter, enlargement) and stores a copy with its own crop (`UploadService::copyFrom()`, activity action
   `document.copied`). A single fresh picture or video is chosen at once; a field that holds a video of the folder gets the missing
-  size and another poster (`write` on the folder is enough, also for a colleague's video; replacing or removing a stored size takes `manage`,
-  which the uploader has). `MediaField::refusal($id, ['slot' => …])` is the shared check for a
+  size and another poster (`write` on the folder is enough, also for a colleague's video, and also to replace or remove a stored size;
+  overwriting another video by its name takes `manage`, as every change in the Drive). `MediaField::refusal($id, ['slot' => …])` is the shared check for a
   host's save. Without `slot` the picker keeps its folder tree; in a folder with an image type its upload has the type line and
   «Bilder einzeln anpassen» too.
 - **module-dms — the template helpers `mediaSrcset()` and `mediaVideo()`**, by path (string) or by document id (int, what a form field stores). `mediaSrcset('front/kacheln/see.jpg')` returns
