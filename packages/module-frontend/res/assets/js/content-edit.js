@@ -50,6 +50,8 @@
 
     var MSG_SAVED = 'z77:content-saved';
     var MSG_CLOSE = 'z77:content-edit-close';
+    var MSG_BACK  = 'z77:content-edit-back';   // the other way: to a frame that carries LISTENS
+    var LISTENS   = 'data-content-edit-back';
 
     /* The slot editor route — mirrors ContentView::SLOT_EDITOR (kernel/shared); change both
      * together. Only that page of this origin opens in the frame (CE-FRAME-ORIGIN-001). */
@@ -76,7 +78,8 @@
         // The close button sits IN the panel's top-right corner, over the editor header's
         // right padding (.be-modal__header keeps room for it) — where every backend dialog
         // carries its × (ADR-049 addendum 2026-10-22). It stays on the parent page, so a
-        // slot that failed to load can still be closed.
+        // slot that failed to load can still be closed. A window in the frame (the media picker)
+        // fills it and has its own × at the same place: askClose() closes that one first.
         + '.z77-ce-close{all:unset;box-sizing:border-box;position:absolute;top:.6rem;right:.6rem;z-index:1;width:1.9rem;height:1.9rem;'
         + 'display:flex;align-items:center;justify-content:center;border-radius:.4rem;cursor:pointer;'
         + 'font:400 20px/1 system-ui,sans-serif;color:#6b7280;background:transparent}'
@@ -216,7 +219,7 @@
         close.className = 'z77-ce-close';
         close.setAttribute('aria-label', 'Schliessen');
         close.textContent = '×';
-        close.addEventListener('click', closeModal);
+        close.addEventListener('click', askClose);
 
         // No close on a backdrop click (framework rule POPUP-CLOSE-001, fetch.md):
         // a stray click or a text selection dragged out of the iframe would
@@ -236,6 +239,16 @@
         document.documentElement.style.overflow = 'hidden';
         hideFrame();
         iframe.focus();
+    }
+
+    /* × and Esc of this page: one layer per press (CE-SLOT-ESC-001). Only the frame knows whether a
+     * window, a dialog or a popover stands above its form: it takes that one off, or answers
+     * MSG_CLOSE. A frame that does not listen (not loaded, a login page) is closed at once. */
+    function askClose() {
+        if (!modal) return;
+        var doc = modal.iframe.contentDocument;   // null for another origin or an error page
+        if (!doc || !doc.documentElement || !doc.documentElement.hasAttribute(LISTENS)) { closeModal(); return; }
+        modal.iframe.contentWindow.postMessage({ type: MSG_BACK }, window.location.origin);
     }
 
     function closeModal() {
@@ -321,7 +334,7 @@
 
         window.addEventListener('message', onMessage);
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && modal) closeModal();
+            if (e.key === 'Escape') askClose();
         });
     }
 

@@ -1,7 +1,7 @@
 /* z77 page editor — the backend side (ADR-045 §4)
  *
  * Loaded only by ContentController::slotAction on its bare page, which the
- * website shows in an iframe (content-edit.js of module-frontend). Two jobs:
+ * website shows in an iframe (content-edit.js of module-frontend). Three jobs:
  *
  *   1. Start the block editor on the full page. In the shell the editor is a
  *      modal and `load-script` runs its init; here the page is loaded whole, so
@@ -13,6 +13,10 @@
  *      Esc is handled here because a key pressed inside the iframe never reaches
  *      the parent document. One layer per press: the editor closes only when
  *      nothing stands above the form (a window, a dialog, a popover).
+ *   3. The website's own × and Esc: {type: 'z77:content-edit-back'} from the parent
+ *      window takes off the layer in front, as an Esc in here does; with none it asks
+ *      the parent to close. `data-content-edit-back` on <html> says that this page
+ *      listens; any other page in the frame (a login) is closed by the website itself.
  *
  * Saving is not handled here: the server answers a successful save with the
  * core command `post-message` {type: 'z77:content-saved'}.
@@ -25,10 +29,27 @@
         window.parent.postMessage({ type: 'z77:content-edit-close' }, window.location.origin);
     }
 
+    // One step back, asked for by the website. An Esc sent through the page takes the ways of a real
+    // one: the menu, the picker and the dialogs close in their order and ask about unsaved changes,
+    // and with nothing above the form the listener below closes the editor. The browser closes a
+    // popover only for a real key, so that one is closed here.
+    function back() {
+        var tree = document.querySelector('[data-tree-picker-on] details[open]');
+        var key  = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        if (!(tree || document.body).dispatchEvent(key) || !_Z77.core.windows.popoverOpen()) return;
+        var open = document.querySelectorAll(':popover-open');
+        open[open.length - 1].hidePopover();
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         var body = document.querySelector('[data-z77-popup-body]');
         var init = _Z77.scriptInit['content-editor'];
         if (body && typeof init === 'function') init(body);
+        document.documentElement.setAttribute('data-content-edit-back', '');
+    });
+    window.addEventListener('message', function (e) {
+        if (window.parent === window || e.origin !== window.location.origin || e.source !== window.parent) return;
+        if (e.data && e.data.type === 'z77:content-edit-back') back();
     });
 
     // Delegated: the cancel button is replaced with the form after a failed save.

@@ -93,7 +93,8 @@
  *      anpassen» / «Video zuordnen» stand in front inside the frame, the form keeps its element and its typed
  *      text, the choice lands in the field; a further one from the same form; the picker closed before its
  *      dialog arrives; Esc takes off one layer per press and closes the editor only when nothing stands above it
- *      (also with a popover open or a key a control has used); with no window the answer replaces the page body, as before.
+ *      (also with a popover open or a key a control has used); the editor's own ×, which lies over the ×
+ *      of the picker, and an Esc on the page outside the frame do the same; with no window the answer replaces the page body, as before.
  *      The slot form is a stand-in; that the real page brings pattern and stylesheet: tests/content-media-editor.php (D).
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
@@ -1759,6 +1760,62 @@ try {
     await sleep(1300);
     check('the picker closed before «Bild anpassen» arrives: nothing opens, the form stays', dms.log.includes('adjust') && await layers() === '0/0/0/0' && await ev(SLOT_KEPT) && await editorIs(1), await state());
     dms.wait = {};
+
+    // The website's side: its × and its Esc, pressed with the focus on the page. `HIT_X`: a click on the picker's × lands on the editor's.
+    const outside = async (act) => { inFrame = false; await act(); inFrame = true; await sleep(250); };
+    const siteEsc = () => outside(async () => { await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 20, y: 450, button: 'left', clickCount: 1 }); await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 20, y: 450, button: 'left', clickCount: 1 });
+        await ev(`document.activeElement && document.activeElement.blur(); window.focus(); true`); await esc(); });
+    const siteX = () => outside(() => click('.z77-ce-close'));
+    const outerPeel = async (press, times) => { const seen = []; for (let i = 0; i < times; i++) { await press(); seen.push(await ev(EDITOR, true) ? await layers() + (await ev(SLOT_KEPT) ? '' : ' text lost') : 'closed'); } return seen.join(' '); };
+    const X_AT = `(function(){var r=document.querySelector('[data-z77-window] .z77-window__close').getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2];})()`;
+
+    await editorOpen();
+    await pickOpen('tile');
+    const xAt = await ev(X_AT);
+    check('the editor\'s × lies over the × of the picker', await ev(`(function(){var f=${FRAME}.getBoundingClientRect(), e=document.elementFromPoint(f.left+${xAt[0]}, f.top+${xAt[1]}); return !!e && e.className==='z77-ce-close';})()`, true), xAt);
+    await click('[data-z77-window] .z77-window__close');
+    check('… a click there closes the picker only: the editor and the changed text stay', await isLayers('0/0/0/0', 1000) && await editorIs(1) && await ev(SLOT_KEPT), await state());
+    await siteX();
+    check('… the next one, with nothing above the form, closes the editor', await editorIs(0));
+
+    await editorOpen();
+    await pickOpen('tile');
+    await siteEsc();
+    check('Esc outside the frame with the picker open closes the picker only', await isLayers('0/0/0/0', 1000) && await editorIs(1) && await ev(SLOT_KEPT), await state());
+    await siteEsc();
+    check('… the next one closes the editor', await editorIs(0));
+
+    for (const [name, press] of [['the editor\'s ×', siteX], ['Esc outside the frame', siteEsc]]) {
+        await editorOpen();
+        await pickOpen('tile');
+        await choose('#dms-pick-tile', ['eins.jpg']);
+        await isLayers('1/1/1/0');
+        await until(READY);
+        const peeled = await outerPeel(press, 3);
+        check(name + ' with «Bild anpassen» open: the dialog, the picker, the editor', peeled === '0/1/0/0 0/0/0/0 closed', peeled);
+    }
+
+    await editorOpen();
+    await ev(`_Z77.core.windows.open('/stackwin.html').then(function () { return _Z77.core.fetch.get('/stackadjust.html'); }).then(function () { return true; })`);
+    await until(`!!document.getElementById('crop')`);
+    await click('#crop');
+    await send('Input.insertText', { text: '2' });
+    await ev(`window.__answer = false`);
+    await siteX();
+    check('typed in the dialog in front: the editor\'s × asks once, «Abbrechen» keeps every layer', await editorIs(1) && await ev(ASKED) === 1 && await ev(DIALOGS) === 1 && await ev(WINDOWS) === 1, [await ev(ASKED), await state()]);
+
+    await editorOpen();
+    await ev(`document.getElementById('slotpopover').showPopover(); true`);
+    await outside(async () => { await ev(`document.activeElement && document.activeElement.blur(); window.focus(); true`); await esc(); });
+    check('Esc outside the frame with a popover open closes the popover, the editor stays', await editorIs(1) && await ev(`!document.querySelector(':popover-open')`));
+
+    await editorOpen();
+    await ev(`window.postMessage({ type: 'z77:content-edit-back' }, window.location.origin); true`);
+    check('the frame takes the request from the website\'s window only', await editorIs(1));
+    await ev(`window.location.href = '/stack.html'; true`);
+    await until(`!!(document.readyState === 'complete' && !document.getElementById('slotform') && window._Z77)`);
+    await siteX();
+    check('another page in the frame (a login after the session ended): × closes the editor as before', await editorIs(0));
 
     await editorOpen();
     await ev(`_Z77.core.popup.show('<form class="ce-slot" id="again"><input id="againfield" name="text"></form>', '/x')`);

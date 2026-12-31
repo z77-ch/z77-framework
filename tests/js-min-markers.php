@@ -94,6 +94,7 @@ const MARKERS = [
     ],
     'packages/module-frontend/res/assets/js/content-edit.js' => [
         '/backend/content/content/slot', // a marker opens only the slot editor of the own origin (CE-FRAME-ORIGIN-001, 2026-12-12)
+        'z77:content-edit-back',    // its × and Esc close the layer in front inside the frame first (CE-SLOT-ESC-001, 2026-12-31)
     ],
     'packages/module-frontend/res/assets/js/lottie-figure.js' => [
         'aspectRatio',              // the shadow DOM built through the DOM, no innerHTML (Rule 7, 2026-12-11)
@@ -111,6 +112,7 @@ const MARKERS = [
     ],
     'packages/module-backend/res/assets/js/content/slot.js' => [
         'popoverOpen',              // Esc closes the page editor only when nothing stands above the form (CE-SLOT-ESC-001, 2026-12-30)
+        'z77:content-edit-back',    // … also when the website's × or Esc asks (2026-12-31)
     ],
     'packages/module-member/res/assets/js/shell.js' => [
         'member.js.themeNotSaved',  // its two messages in the reader's language (ADR-056, 2026-11-07)

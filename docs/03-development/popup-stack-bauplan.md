@@ -423,7 +423,7 @@ stand-ins): 19 of its checks red against the code before, green after.
 - **The focus after the further dialog closes** goes to the window in front here too; the check had to know the bare page.
 
 **Found, not built** (`content.md` CE-SLOT-ESC-001): the editor's own × lies exactly over the picker's ×, and an Esc pressed with
-the focus outside the frame closes the whole editor. Both are in the website's script `content-edit.js`.
+the focus outside the frame closes the whole editor. Both are in the website's script `content-edit.js`. Fixed 2026-12-31.
 
 
 **Fixed as its own stage, built now** (owner 2026-12-30, Q3: the iframe page editor is corrected

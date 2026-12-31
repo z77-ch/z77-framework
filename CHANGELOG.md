@@ -435,6 +435,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **module-frontend, module-backend — the page editor closes one layer per click or Esc.** With the media picker open in the editor on the website, the ×
+  at the top right and an Esc after a click beside the editor closed the whole editor, and the changed text was lost. They now close what stands in front
+  (the dialog, then the picker), and the editor only when nothing stands above its form. No migration.
 - **module-dms, module-backend — «Bild anpassen» and «Video zuordnen» have their look on every backend page.** Opened from a media field outside the
   Drive (e.g. «Inhalte»), the crop frame and the comparison did not show: their styles were only in the Drive's sheet. They are now in the backend's
   `base.css`; the Drive looks as before. A project that overrides `base.css` or `_dms-host.scss` rebuilds it from the new sources. Ctrl+F5 for
