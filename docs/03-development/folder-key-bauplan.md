@@ -937,6 +937,8 @@ Both boards on the developer canvas (`project/PickerSlot.dc.html`, `project/Vide
   (a new one can be taken from the film at any time). **Replacing or removing a stored size keeps `manage`**, for every size and not
   only the leading one: the old file is deleted for good. The window then does not offer it and names the reason. The Drive is
   unchanged (ADMIN, `manage`). This replaces the `manage` lines of «As built — stage 4».
+  **Changed 2026-12-31 by the owner: `write` on the slot folder is enough for replacing and removing too** (the assistant had
+  recommended to keep `manage`). The Drive, and overwriting another video by its name, still take `manage`.
 - **Answered 2026-12-30: built.** `mediaSrcset()` and `mediaVideo()` take the document id (int) next to the path (string), same rules, same
   answer; one resolver, `DocumentService::named()`. This replaces «A helper by id is not built» of stage 5. The block renderer already
   worked from the id and is unchanged.

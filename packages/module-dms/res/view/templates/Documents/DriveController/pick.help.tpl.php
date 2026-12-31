@@ -25,7 +25,8 @@
     <li><strong>Das Feld ist leer oder enthält ein Bild:</strong> Es entsteht ein neues Video.</li>
     <li><strong>Das Feld enthält schon ein Video dieses Ordners:</strong> Neue MP4 ergänzen dieses Video, zum Beispiel um die Grösse für das Handy. Auch das Poster lässt sich ändern. Die Änderung gilt überall, wo das Video verwendet wird.</li>
     <li><strong>Ein ganz anderes Video:</strong> zuerst im Formular <strong>Entfernen</strong>, dann hochladen.</li>
-    <li><strong>Ergänzen und das Poster ändern</strong> darf jeder, der in diesen Ordner hochladen darf, auch beim Video einer anderen Person. <strong>Eine vorhandene Grösse ersetzen oder wegnehmen</strong> darf nur, wer das Video hochgeladen hat oder verwalten darf: Die alte Datei ist danach gelöscht.</li>
+    <li><strong>Ergänzen, das Poster ändern, eine vorhandene Grösse ersetzen oder wegnehmen</strong> darf jeder, der in diesen Ordner hochladen darf, auch beim Video einer anderen Person. <strong>Eine ersetzte oder weggenommene Datei ist danach gelöscht.</strong> Die führende Datei des Videos lässt sich nur ersetzen, nicht wegnehmen.</li>
+    <li><strong>Ein neues Video mit dem Namen eines vorhandenen:</strong> Überschreiben darf es nur, wer das vorhandene Video hochgeladen hat oder verwalten darf.</li>
 </ul>
 
 <h3>Aus dem Drive</h3>
