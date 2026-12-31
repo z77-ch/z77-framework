@@ -485,6 +485,7 @@ trait DriveControllerTrait
             // The types of the folder shown first; drive.js follows a change.
             'targetImages'   => json_decode($shownRow['attrs']['data-dms-image-type'] ?? '[]', true),
             'targetVideos'   => json_decode($shownRow['attrs']['data-dms-video-type'] ?? '[]', true),
+            'targetPasses'   => json_decode($shownRow['attrs']['data-dms-pass-type'] ?? '[]', true),
             'base'           => $this->groupBase(),
         ]);
         $this->layoutManager->addPartials('_upload', 'Documents/DriveController', self::DMS_NS);
@@ -517,7 +518,7 @@ trait DriveControllerTrait
     /**
      * The upload dialog's target folders: {@see folderOptions()}, and for a folder that names types
      * ({@see folderTypeLines()}) their lines on its option, a JSON list per kind (`data-dms-image-type`,
-     * `data-dms-video-type`), with an image type also the upload hint (`data-upload-image`,
+     * `data-dms-video-type`, `data-dms-pass-type`), with an image type also the upload hint (`data-upload-image`,
      * UPLOAD-IMAGE-001 — the component checks size and transparency before sending). The server
      * judges the folder and the switch again on every file (Rule 7).
      *
@@ -536,6 +537,9 @@ trait DriveControllerTrait
             }
             if ($types['video'] !== []) {
                 $attrs['data-dms-video-type'] = $json($types['video']);
+            }
+            if ($types['pass'] !== []) {
+                $attrs['data-dms-pass-type'] = $json($types['pass']);
             }
             if ($attrs !== []) {
                 $options[$i]['attrs'] = $attrs;

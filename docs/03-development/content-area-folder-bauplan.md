@@ -1227,3 +1227,12 @@ The five classes of `Passes/`, the third family in `Types/*`, the byte paths of 
 - **`UploadTypes::PAGE` became public:** the config error for `svg` / `html` / `js` names its reason from that one list.
 - `ImageAdjustService`, `UploadService::copyFrom()` and `MediaSources` know the third family too: a passed file is neither adjusted nor
   offered in «Aus dem Drive».
+
+#### Stage 6b — 2026-12-31
+
+As planned: the line «Unverändert», no window after the upload, `ImageHint::skip`, the Drive's upload window, the help texts. Harnesses:
+`dms-media-picker` (P), `upload-component`, `js-min-markers`. To know:
+
+- **`skip` goes by the extension.** A still WebP that is too small or transparent gets no hint before it is sent where a
+  pass-through type names `webp`; the server decides as before.
+- **`skip` in `upload.js` and the changing lines in `drive.js` were not run in a browser:** the harness reads the attribute and the source.

@@ -64,6 +64,10 @@
  *   (N) kept stock in that picker (stage 4): the note on the tile, the click that computes and ends the
  *       mark, with `write` alone, «Bild anpassen» only with `manage`; what cannot be computed stays kept.
  *
+ *   (P) pass-through types (DMS-PASS-TYPE-001): the line «Unverändert» in the picker and in the Drive's upload
+ *       window, by `accept` too; a moving GIF and a film no video type judges are stored and chosen at once,
+ *       without «Bild anpassen» or «Video zuordnen»; the refusals; never a source of «Aus dem Drive».
+ *
  * Run: php tests/dms-media-picker.php
  */
 
@@ -79,6 +83,7 @@ if (!extension_loaded('gd')) {
 require $repo . '/vendor/autoload.php';
 require_once $repo . '/packages/kernel/core/src/autoload/prod/php/Helper.php';
 require __DIR__ . '/support/real-flow-site.php';
+require_once __DIR__ . '/support/TestAnimation.php';
 require_once __DIR__ . '/support/TestPng.php';
 require_once __DIR__ . '/support/TestMp4.php';
 
@@ -158,7 +163,7 @@ file_put_contents($site . '/config/fileFinder.inc.php', str_replace(
 // one this harness loads (section I: the upload window and the dialog's `load-script`), beside `media-pick` (J)
 // and the two of the films (L).
 mkdir($site . '/public/assets/dms/js/documents', 0777, true);
-foreach (['image-adjust.js', 'image-adjust.min.js', 'media-pick.js', 'media-pick.min.js', 'chunk-upload.js', 'chunk-upload.min.js', 'video-assign.js', 'video-assign.min.js'] as $asset) {
+foreach (['image-adjust.js', 'image-adjust.min.js', 'media-pick.js', 'media-pick.min.js', 'chunk-upload.js', 'chunk-upload.min.js', 'video-assign.js', 'video-assign.min.js', 'upload-poster.js', 'upload-poster.min.js'] as $asset) {
     copy($repo . '/packages/module-dms/res/assets/js/documents/' . $asset, $site . '/public/assets/dms/js/documents/' . $asset);
 }
 // One image type in the partition «Andere» (slug `andere`): JPG 3:2, largest 600 × 400 — given to its
@@ -182,12 +187,16 @@ file_put_contents($site . '/project-override/src/App/Config/videoTypesConfig.inc
 file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export([
     'andere'   => ['kacheln' => ['kachel']],
     'elemente' => ['*/kachel' => ['tile-hoch', 'tile-quer', 'tile-video'], '*/jpg' => ['nur-jpg']],
-    'content'  => ['start/teaser' => ['breit', 'film'], 'start/clip' => ['film']],
+    'content'  => ['start/teaser' => ['breit', 'film'], 'start/clip' => ['film'], 'start/bunt' => ['breit', 'film', 'animation'], 'start/roh' => ['rohfilm']],
 ], true) . ";\n");
+file_put_contents($site . '/project-override/src/App/Config/passTypesConfig.inc.php', "<?php\nreturn " . var_export(['content' => [
+    'animation' => ['ext' => ['gif', 'webp'], 'maxBytes' => 4096],
+    'rohfilm'   => ['label' => 'Kontaktfilm', 'ext' => ['mp4']],
+]], true) . ";\n");
 // The content page of section M, and one without a blueprint.
 file_put_contents($site . '/project-override/src/App/Config/dmsConfig.inc.php', "<?php\nreturn ['contentBlueprints' => " . var_export(['start' => array_map(
     static fn (string $key): array => ['key' => $key, 'type' => 'media-gallery', 'label' => ucfirst($key)],
-    ['galerie', 'teaser', 'clip', 'kopf', 'grossesBild'],
+    ['galerie', 'teaser', 'clip', 'kopf', 'grossesBild', 'bunt', 'roh'],
 )], true) . '] + require ' . var_export($repo . '/packages/module-dms/src/App/Config/dmsConfig.inc.php', true) . ";\n");
 mkdir($site . '/data/content', 0777, true);
 file_put_contents($site . '/data/content/notiz.de.json', json_encode(['slug' => 'notiz', 'language' => 'de', 'title' => 'Notiz', 'active' => true, 'blocks' => []]));
@@ -1332,6 +1341,81 @@ removeTree($site . '/var/cache');
 $keptDocs = ['slot' => $teaser, 'kept' => 906, 'wrong' => 902, 'film' => 904];
 
 // ═══════════════════════════════════════════════════════════════════════════════════
+echo "(P) pass-through types\n";
+$atBunt = ['target' => 'pic', 'area' => 'start', 'area_slot' => 'bunt', 'public' => '1'];
+$atRoh  = ['area_slot' => 'roh'] + $atBunt;
+$drop   = static fn (array $q, string $name, string $bytes): array => $json($multipart($erna, $token, $q, $name, $bytes));
+[, $html] = $area($erna, $token, $atBunt);
+check('the third line under the two others: what passes unchanged', preg_match('/Bildtyp: Breit · 300 × 200 · WebP\s+Videotyp: Film · 550 × 800 · MP4\s+Unverändert: Animation · GIF, WEBP · bis 4 KB/u', $words($html)) === 1, substr($words($html), 0, 500));
+check('… the component is told which files its picture hint is not asked of', str_contains(html_entity_decode($html), '"width":300') && str_contains(html_entity_decode($html), '"skip":["gif","webp"]'));
+[, $html] = $area($erna, $token, ['accept' => 'image'] + $atBunt);
+check('… a picture field: the image line and the animation, no film', str_contains($html, 'Bildtyp:') && str_contains($html, 'Unverändert:') && !str_contains($html, 'Videotyp:'));
+[, $html] = $area($erna, $token, ['accept' => 'video'] + $atBunt);
+check('… a film field: neither picture nor animation', !str_contains($html, 'Bildtyp:') && !str_contains($html, 'Unverändert:') && str_contains($html, 'Videotyp:'));
+[, $html] = $area($erna, $token, ['accept' => 'video'] + $atRoh);
+check('a folder with a pass-through type alone: its line, the plain upload, no transport of a display video, no tab «Aus dem Drive»', str_contains($words($html), 'Unverändert: Kontaktfilm · MP4') && str_contains($html, 'data-upload=') && !str_contains($html, 'dms-chunk') && !str_contains($html, 'adjust_each') && !str_contains($html, 'be-viewtabs'), substr($words($html), 0, 400));
+[, $html] = $area($erna, $token, $atRoh + ['view' => 'drive']);
+check('… that view asked all the same: the sentence', str_contains($html, 'Dieser Ordner nimmt nichts aus dem Drive.'), substr($words($html), 0, 300));
+
+$env = $drop($atBunt + ['adjust_each' => '1'], 'tanz.gif', TestAnimation::gif(48, 27));
+$gid = (int) ($env['data']['id'] ?? 0);
+$cmd = array_column($env['commands'] ?? [], null, 'action');
+check('a moving GIF, «Bilder einzeln anpassen» on: stored under its type, chosen at once, no window', ($env['status'] ?? '') === 'success' && ($rowOf($gid)['profile'] ?? '') === 'animation' && ($cmd['dms-pick-fresh']['adjust'] ?? null) === false && !isset($cmd['dms-adjust']) && !isset($cmd['dms-video']), json_encode($env));
+[, $html] = $area($erna, $token, $atBunt);
+check('… a tile like any other: preview, size, no mark', ($b = $item($html, $gid)) !== '' && !str_contains($b, 'disabled') && str_contains($b, '48 × 27') && str_contains($b, '<img') && !str_contains($b, 'Typ passt'), $b);
+$env = $json($choose($erna, $token, $atBunt + ['doc' => (string) $gid]));
+check('… the choice fills the field', in_array('set-value', $actions($env), true) && ($env['commands'][1]['value'] ?? '') === (string) $gid, json_encode($env));
+$env = $json($choose($erna, $token, ['accept' => 'video'] + $atBunt + ['doc' => (string) $gid]));
+check('… not of a film field', !in_array('set-value', $actions($env), true), json_encode($env));
+$env = $drop($atBunt + ['adjust_each' => '1'], 'ruhig.png', TestPng::bytes(340, 220));
+check('a still picture in the same run: its image type and «Bild anpassen»', in_array('dms-adjust', $actions($env), true) && ($rowOf((int) ($env['data']['id'] ?? 0))['profile'] ?? '') === 'breit', json_encode($env));
+$env = $drop(['accept' => 'video'] + $atRoh, 'kontakt.mp4', TestMp4::bytes(320, 180, 'kontakt'));
+$fid = (int) ($env['data']['id'] ?? 0);
+$cmd = array_column($env['commands'] ?? [], null, 'action');
+check('a film of any size where a type passes it: stored, chosen at once, no «Video zuordnen»', ($env['status'] ?? '') === 'success' && ($rowOf($fid)['profile'] ?? '') === 'rohfilm' && ($rowOf($fid)['video'] ?? []) === [] && ($cmd['dms-pick-fresh']['adjust'] ?? null) === false && !isset($cmd['dms-video']), json_encode($env));
+$count = count($storeDocs());
+foreach ([
+    'a still GIF'            => [$atBunt, 'still.gif', TestAnimation::stillGif(20, 20), 'Dieser Ordner nimmt: Breit, Film, Animation (GIF, WEBP). Ein GIF ohne Bewegung geht hier nicht durch'],
+    'a GIF above the limit'  => [$atBunt, 'gross.gif', TestAnimation::gif(48, 28) . str_repeat("\0", 5000), 'Animation: grösser als 4 KB.'],
+    'text named .mp4'        => [$atRoh, 'falsch.mp4', 'nothing of a film', 'Dieser Ordner nimmt: Kontaktfilm (MP4)'],
+    'an animation among films' => [$atRoh, 'tanz.gif', TestAnimation::gif(49, 27), 'Dieser Ordner nimmt: Kontaktfilm (MP4)'],
+] as $label => [$q, $name, $bytes, $says_]) {
+    $env = $drop($q, $name, $bytes);
+    check("refused with the reason: {$label}", ($env['status'] ?? '') === 'error' && str_contains((string) json_encode($env, JSON_UNESCAPED_UNICODE), $says_) && count($storeDocs()) === $count, json_encode($env, JSON_UNESCAPED_UNICODE));
+}
+$bunt = $bySlug('inhalte/start/bunt');
+$html = $drive($erna, $token, ['slot' => '21', 'f_name' => 'tanz']);
+check('«Aus dem Drive» of another folder does not offer it', !str_contains($html, 'tanz.gif'), substr($words($html), 0, 300));
+$env  = $drop($atBunt, 'wippe.webp', TestAnimation::webp(1200, 1700));
+$wid  = (int) ($env['data']['id'] ?? 0);
+$html = $drive($erna, $token, ['slot' => '21', 'f_name' => 'wippe']);
+check('… nor an animated WebP large enough for its image type', ($rowOf($wid)['profile'] ?? '') === 'animation' && !str_contains($html, 'wippe.webp'), json_encode($env) . substr($words($html), 0, 300));
+$count = count($storeDocs());
+$env   = $copy($erna, $token, $wid, ['slot' => '21']);
+check('… and the copy asked all the same is refused', ($env['status'] ?? '') === 'error' && count($storeDocs()) === $count, json_encode($env, JSON_UNESCAPED_UNICODE));
+
+$rows = $storeDocs();
+$seed(990, $bunt, 'alttanz', 'gif', 'image/gif', 'image', TestAnimation::gif(50, 30), $kept + ['width' => 50, 'height' => 30]);
+file_put_contents($site . '/data/documents/documents.json', json_encode($rows, JSON_PRETTY_PRINT));
+removeTree($site . '/var/cache');
+[, $html] = $area($eddi, $eddiToken, $atBunt);
+check('a kept moving GIF is a choice; nothing is announced to be computed', ($b = $item($html, 990)) !== '' && !str_contains($b, 'disabled') && str_contains($b, 'Alter Stand') && !str_contains($b, 'neu berechnet'), $b);
+$env = $json($choose($eddi, $eddiToken, $atBunt + ['doc' => '990']));
+check('… the click chooses it at once, under its type, the mark gone', in_array('set-value', $actions($env), true) && !in_array('dms-adjust', $actions($env), true) && !$isKept(990) && $rowOf(990)['profile'] === 'animation', json_encode($env));
+
+$roh = $bySlug('inhalte/start/roh');
+[$s, $html] = $chef('/backend/documents/drive/add?folder=' . $bunt, null, $fetchHeaders($chefToken));
+$plainHtml  = html_entity_decode($html, ENT_QUOTES);
+check('the Drive\'s upload window: the three lines of the target', $s === 200 && str_contains($words($html), 'Unverändert: Animation · GIF, WEBP · bis 4 KB') && str_contains($words($html), 'Bildtyp: Breit'), "{$s} " . substr($words($html), 0, 400));
+check('… each folder option carries its own for the change of the target', str_contains($plainHtml, 'data-dms-pass-type="["Animation · GIF, WEBP · bis 4 KB"]"') && str_contains($plainHtml, 'data-dms-pass-type="["Kontaktfilm · MP4"]"') && substr_count($html, 'data-dms-pass-type="') === 2);
+[, $html] = $chef('/backend/documents/drive/add?folder=' . $roh, null, $fetchHeaders($chefToken));
+check('… a folder with a pass-through type alone: no «Originalbild unverändert ausliefern», no switch', preg_match('/data-dms-upload-original hidden/', $html) === 1 && preg_match('/data-dms-upload-adjust hidden/', $html) === 1 && preg_match('/data-dms-pass-type-hint>Unverändert: <span/', $html) === 1);
+[, $html] = $chef('/backend/documents/drive/add?folder=' . $gallery, null, $fetchHeaders($chefToken));
+check('… a folder without types: all three lines hidden, the switch for the original there', preg_match('/data-dms-pass-type-hint hidden/', $html) === 1 && preg_match('/data-dms-upload-original>/', $html) === 1);
+$js = (string) file_get_contents($repo . '/packages/module-dms/res/assets/js/documents/drive.js');
+check('… drive.js follows the target for the third line and counts it as a type', str_contains($js, "typeLines(option, 'pass')") && str_contains($js, "showTypeLines(form, 'pass', 'Unverändert', 'Unverändert', passes)") && str_contains($js, 'images.length + videos.length + passes.length > 0'));
+
+// ═══════════════════════════════════════════════════════════════════════════════════
 echo "(E) the field partial\n";
 /** The session as AuthService gives it. */
 final class PickerFakeAuth
@@ -1443,6 +1527,10 @@ $auth->user = $chefUser;
 $why = '';
 try { $copyOf(204, 24); } catch (\RuntimeException $x) { $why = $x->getMessage(); }
 check('… a sealed one never, not even for the super user', str_contains($why, 'versiegelt'), $why);
+$count = count($storeDocs());
+$why   = '';
+try { $copyOf($wid, $gallery); } catch (\RuntimeException $x) { $why = $x->getMessage(); }
+check('… nor a passed-through file, also into a folder without types', str_starts_with($why, 'Dieses Bild lässt sich nicht übernehmen') && count($storeDocs()) === $count, $why);
 \Z77\Module\Dms\Services\ActivityLog::reset();
 
 $profile = static fn (array $cfg): \Z77\Module\Dms\Images\ImageProfile => \Z77\Module\Dms\Images\ImageProfile::fromConfig('kachel-hoch', $cfg + ['format' => 'webp']);

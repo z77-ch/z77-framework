@@ -390,13 +390,7 @@ trait MediaSlotTrait
         $there  = $coming ? $folder->nearest : $folder;
         $names  = array_map(static fn (Folder $f): string => $f->getName(), $there !== null ? $this->pickSlotChain($there) : []);
         $names  = $coming ? [...$names, ...$folder->missing] : $names;
-        $types  = $this->folderTypeLines($this->pickSlotRule($folder));
-        if (!MediaField::accepts($state['accept'], 'image')) {
-            $types = ['image' => [], 'hint' => null] + $types;
-        }
-        if (!MediaField::accepts($state['accept'], 'video')) {
-            $types['video'] = [];
-        }
+        $types  = $this->folderTypeLines($this->pickSlotRule($folder), $state['accept']);
         $videos = $upload && $types['video'] !== [];
         $video  = $videos && !$coming ? $this->pickFieldVideo($state, $folder) : null;
 
@@ -408,6 +402,7 @@ trait MediaSlotTrait
             ],
             'imageLine'    => $types['image'],
             'videoLine'    => $types['video'],
+            'passLine'     => $types['pass'],
             // What an MP4 does while the field holds a video: it adds to that one, or why it cannot.
             'videoNote'    => $video instanceof Document
                 ? ($types['image'] !== [] ? 'Neue Videos' : 'Neue Dateien') . ' ergänzen «' . $video->getDisplayName() . '».'

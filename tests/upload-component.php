@@ -328,6 +328,10 @@ $tile = new ImageHint(width: 1100, height: 1600, opaque: true);
 check('the hint\'s attribute names only what is asked',
     (new ImageHint(width: 3300))->attribute() === '{"width":3300}' && $tile->attribute() === '{"width":1100,"height":1600,"opaque":true}'
     && (new ImageHint(opaque: true))->attribute() === '{"opaque":true}');
+check('the kinds it is not asked of: named only when there are some; the client leaves such a file queued, unread',
+    (new ImageHint(width: 300, skip: ['gif', 'webp']))->attribute() === '{"width":300,"skip":["gif","webp"]}'
+    && str_contains($js, "if (hint.skip.indexOf(item.file.name.split('.').pop().toLowerCase()) !== -1) return;\n        item.state = 'checking';")
+    && str_contains($js, 'var skip   = Array.isArray(hint.skip) ? hint.skip : [];'));
 throws('a hint that asks nothing', static fn() => new ImageHint());
 throws('a size of 0 px',           static fn() => new ImageHint(width: 0));
 $hinted = new UploadPolicy(endpoint: '/u', image: $tile);

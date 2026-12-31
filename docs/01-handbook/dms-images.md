@@ -398,6 +398,9 @@ before: `root` and `accept` (`image`, `video` or empty) limit the choice.
   field. With «Bilder einzeln anpassen» on, «Bild anpassen» opens for it first. **Its new crop shows wherever
   this picture is used**; the dialog says so. Adjusting takes «verwalten», which the uploader has; without
   it, or when the picture does not fit the field, nothing is chosen and the row says why.
+- A folder with a pass-through type shows a third line, «Unverändert: Animation · GIF, WEBP · bis 3 MB». Such a file is stored and
+  chosen like any other, without «Bild anpassen» or «Video zuordnen»; it comes by upload only. A field with `accept: image` takes the
+  animations, one with `accept: video` the films.
 - Videos come by upload only. Several MP4 files dropped together are ONE video; «Video zuordnen» opens.
   If the field already holds a video of this folder, new files add to it.
 - Who may write in the element's folder may change any video there that the field holds: add a missing size,
@@ -407,7 +410,7 @@ before: `root` and `accept` (`image`, `video` or empty) limit the choice.
 
 ### What the Drive shows
 
-- «Dateien hochladen» names the image and video types of the target folder; «Ordner bearbeiten» shows
+- «Dateien hochladen» names the types of the target folder («Bildtyp», «Videotyp», «Unverändert»); «Ordner bearbeiten» shows
   them read-only with the config path. The Drive and the picker follow the same config: it makes no
   difference where a file comes in.
 - **«Bild anpassen»**: crop, sharpening, quality, and with several image types the select «Bildtyp».

@@ -21,7 +21,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   video types. For an animated GIF, an animated WebP or a film without configured sizes: stored as it came, nothing computed, no crop.
   Where a list has a video type every MP4 is still judged by it, where it has an image type every still picture becomes one; a
   list that claims otherwise is a config error at load. The upload rules are not widened: SVG, HTML and every kind outside the set
-  are config errors. New template helper `mediaFile()`. A project without such a type notices nothing. No migration. How to:
+  are config errors. New template helper `mediaFile()`. The picker and the Drive's upload
+  window show a third line, «Unverändert: …»; the kernel's `ImageHint` has a new optional list `skip`. A project without such a type notices nothing. No migration. How to:
   [`dms-images.md`](docs/01-handbook/dms-images.md).
 - **module-dms — the folder of a content area.** `Content\ContentAreas` knows the folder of one slot of a content blueprint,
   `<content partition>/<page slug>/<slot key>`, and of a content document without a blueprint, `<content partition>/<slug>`:
