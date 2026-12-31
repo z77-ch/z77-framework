@@ -25,7 +25,7 @@ final class PassContent
     /** What a video type would refuse and a pass-through type takes: the file is a film all the same. */
     private const UNCHECKED = [VideoRefusal::Codec, VideoRefusal::CodecProfile, VideoRefusal::Matrix, VideoRefusal::SeveralVideoTracks, VideoRefusal::NoDimensions];
 
-    /** @param int|null $width of a film, where it states one; a picture's size is read with its orientation by the save path */
+    /** @param int|null $width of a film, where it states one, and of a Lottie animation; a picture's size is read with its orientation by the save path */
     private function __construct(
         public readonly PassType $type,
         public readonly string $mime,
@@ -63,6 +63,14 @@ final class PassContent
         }
         if ($kind === 'mp4') {
             return self::film($type, $mime, $stored, $path);
+        }
+        if ($kind === 'json') {
+            if (filesize($path) > LottieDocument::MAX_BYTES) {
+                throw new \RuntimeException("{$type->label()}: grösser als " . UploadPolicy::formatBytes(LottieDocument::MAX_BYTES) . '.');
+            }
+            $lottie = LottieDocument::read($path);
+
+            return new self($type, $mime, $stored, $lottie->width, $lottie->height);
         }
         self::assertPicture($kind, $mime, $path);
 

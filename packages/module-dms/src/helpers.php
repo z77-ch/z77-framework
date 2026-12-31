@@ -126,7 +126,7 @@ if (!function_exists('mediaVideo')) {
 
 if (!function_exists('mediaFile')) {
     /**
-     * A document that a pass-through type took unchanged (an animated GIF, a plain MP4), addressed by its
+     * A document that a pass-through type took unchanged (an animated GIF, a plain MP4, a Lottie animation), addressed by its
      * document id (int) or its structural slug path (string): address, type name, MIME, size
      * ({@see \Z77\Module\Dms\Passes\MediaFile::of()}). For a field that may hold any of the three
      * families a template asks {@see mediaSrcset()}, then {@see mediaVideo()}, then this one; each answers null

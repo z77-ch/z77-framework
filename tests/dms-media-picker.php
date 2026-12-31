@@ -187,16 +187,17 @@ file_put_contents($site . '/project-override/src/App/Config/videoTypesConfig.inc
 file_put_contents($site . '/project-override/src/App/Config/folderTypesConfig.inc.php', "<?php\nreturn " . var_export([
     'andere'   => ['kacheln' => ['kachel']],
     'elemente' => ['*/kachel' => ['tile-hoch', 'tile-quer', 'tile-video'], '*/jpg' => ['nur-jpg']],
-    'content'  => ['start/teaser' => ['breit', 'film'], 'start/clip' => ['film'], 'start/bunt' => ['breit', 'film', 'animation'], 'start/roh' => ['rohfilm']],
+    'content'  => ['start/teaser' => ['breit', 'film'], 'start/clip' => ['film'], 'start/bunt' => ['breit', 'film', 'animation'], 'start/roh' => ['rohfilm'], 'start/lottie' => ['breit', 'lottie']],
 ], true) . ";\n");
 file_put_contents($site . '/project-override/src/App/Config/passTypesConfig.inc.php', "<?php\nreturn " . var_export(['content' => [
     'animation' => ['ext' => ['gif', 'webp'], 'maxBytes' => 4096],
     'rohfilm'   => ['label' => 'Kontaktfilm', 'ext' => ['mp4']],
+    'lottie'    => ['ext' => ['json']],
 ]], true) . ";\n");
 // The content page of section M, and one without a blueprint.
 file_put_contents($site . '/project-override/src/App/Config/dmsConfig.inc.php', "<?php\nreturn ['contentBlueprints' => " . var_export(['start' => array_map(
     static fn (string $key): array => ['key' => $key, 'type' => 'media-gallery', 'label' => ucfirst($key)],
-    ['galerie', 'teaser', 'clip', 'kopf', 'grossesBild', 'bunt', 'roh'],
+    ['galerie', 'teaser', 'clip', 'kopf', 'grossesBild', 'bunt', 'roh', 'lottie'],
 )], true) . '] + require ' . var_export($repo . '/packages/module-dms/src/App/Config/dmsConfig.inc.php', true) . ";\n");
 mkdir($site . '/data/content', 0777, true);
 file_put_contents($site . '/data/content/notiz.de.json', json_encode(['slug' => 'notiz', 'language' => 'de', 'title' => 'Notiz', 'active' => true, 'blocks' => []]));
@@ -1414,6 +1415,22 @@ check('… a folder with a pass-through type alone: no «Originalbild unverände
 check('… a folder without types: all three lines hidden, the switch for the original there', preg_match('/data-dms-pass-type-hint hidden/', $html) === 1 && preg_match('/data-dms-upload-original>/', $html) === 1);
 $js = (string) file_get_contents($repo . '/packages/module-dms/res/assets/js/documents/drive.js');
 check('… drive.js follows the target for the third line and counts it as a type', str_contains($js, "typeLines(option, 'pass')") && str_contains($js, "showTypeLines(form, 'pass', 'Unverändert', 'Unverändert', passes)") && str_contains($js, 'images.length + videos.length + passes.length > 0'));
+
+$atLottie = ['area_slot' => 'lottie'] + $atBunt;
+$env = $drop($atLottie + ['adjust_each' => '1'], 'tanz.json', TestAnimation::lottie(64, 36));
+$lid = (int) ($env['data']['id'] ?? 0);
+$cmd = array_column($env['commands'] ?? [], null, 'action');
+check('a Lottie animation: stored under its type, chosen at once, no window', ($env['status'] ?? '') === 'success' && ($rowOf($lid)['profile'] ?? '') === 'lottie' && ($cmd['dms-pick-fresh']['adjust'] ?? null) === false && !isset($cmd['dms-adjust']), json_encode($env));
+[, $html] = $area($erna, $token, $atLottie);
+check('… the line and the tile «JSON», a choice', str_contains($words($html), 'Unverändert: Lottie · JSON') && ($b = $item($html, $lid)) !== '' && !str_contains($b, 'disabled') && preg_match('/dms-pick__ext"[^>]*>json</i', $b) === 1, substr($words($html), 0, 300));
+$env = $json($choose($erna, $token, $atLottie + ['doc' => (string) $lid]));
+check('… the choice fills the field', in_array('set-value', $actions($env), true), json_encode($env));
+[, $html] = $area($erna, $token, ['accept' => 'image'] + $atLottie);
+check('… a picture field: neither the line nor the choice', !str_contains($html, 'Unverändert:') && (($b = $item($html, $lid)) === '' || str_contains($b, 'disabled')) && !in_array('set-value', $actions($json($choose($erna, $token, ['accept' => 'image'] + $atLottie + ['doc' => (string) $lid]))), true));
+$env = $drop(['accept' => 'image'] + $atLottie, 'noch.json', TestAnimation::lottie(64, 37));
+check('… and no upload into one', ($env['status'] ?? '') === 'error', json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $drop($atLottie, 'skript.json', TestAnimation::lottie(64, 38, ['nm' => 'x', 'layers' => [['ty' => 4, 'ks' => ['x' => 'alert(1)']]]]));
+check('… one with an expression: the reason', str_contains((string) json_encode($env, JSON_UNESCAPED_UNICODE), 'Die Animation enthält Skript (Expressions).'), json_encode($env, JSON_UNESCAPED_UNICODE));
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(E) the field partial\n";

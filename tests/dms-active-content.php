@@ -225,7 +225,7 @@ $refused = [
     ['text', 'text', 'txt', 'text/plain'],
     ['a .txt with <script>, sniffed', 'html', 'txt', 'text/html'],
     ['CSV', 'text', 'csv', 'text/csv'],
-    ['JSON', 'json', 'json', 'application/json'],
+    ['JSON (a Lottie animation too)', 'json', 'json', 'application/json'],
     ['JavaScript', 'text', 'js', 'application/javascript'],
     ['CSS', 'text', 'css', 'text/css'],
     ['a JPEG MIME with .html (polyglot)', 'image', 'html', 'image/jpeg'],

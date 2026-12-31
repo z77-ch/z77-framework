@@ -10,7 +10,7 @@
  *
  *   (A) `/media`, public, an HTML, SVG and XML document and a JPEG polyglot named `.html`: answered
  *       safely by PHP, every hit, and no copy is written; the SVG is its original bytes (no clean
- *       copy for SVG, owner 2026-12-26); a HEIC (an image format without a public copy, ADR-016
+ *       copy for SVG, owner 2026-12-26); a Lottie animation (DMS-PASS-TYPE-001) the same, as JSON; a HEIC (an image format without a public copy, ADR-016
  *       addendum 2026-12-26): 404, no copy;
  *   (B) `/media`, public, a JPEG and a PDF: the copy is written, the next hit is static; a JPEG
  *       with EXIF (GPS, camera) is delivered WITHOUT it, with the public copy's ETag, the static
@@ -32,6 +32,7 @@ if (!is_file($root . '/vendor/autoload.php')) {
 }
 require __DIR__ . '/support/real-flow-site.php';
 require __DIR__ . '/support/TestJpeg.php';
+require __DIR__ . '/support/TestAnimation.php';
 
 $pass = 0;
 $fail = 0;
@@ -80,6 +81,7 @@ $docs = [
     ['schrift', 'pdf', 'application/pdf', 'pdf', "%PDF-1.4\n"],
     ['reise', 'jpg', 'image/jpeg', 'image', $travel],                          // id 8
     ['handy', 'heic', 'image/heic', 'image', "\0\0\0\x18ftypheic\0\0\0\0mif1heic"], // id 9: no public copy for HEIC
+    ['tanz', 'json', 'application/json', 'json', TestAnimation::lottie(64, 36)], // id 10: a Lottie animation, passed through
 ];
 $rows = [];
 foreach ($docs as $i => [$slug, $ext, $mime, $kind, $bytes]) {
@@ -153,6 +155,12 @@ if ($up) {
         }
         check("{$name}: no static copy", !is_file("{$media}/offen/{$name}"));
     }
+    foreach ([1, 2] as $hit) {
+        [$st, $h, $b] = $go('/media/offen/tanz.json');
+        check("tanz.json (Lottie), hit {$hit}: 200 application/json, the stored bytes, nosniff and sandbox", $st === 200 && $typeOf($h) === 'application/json' && $b === $docs[9][4]
+            && ($h['x-content-type-options'] ?? '') === 'nosniff' && ($h['content-security-policy'] ?? '') === $sandbox, $st . ' ' . json_encode($h));
+    }
+    check('tanz.json: no static copy', !is_file("{$media}/offen/tanz.json"));
     // The polyglot is an image: its original goes out as the public copy. Whatever the stripper makes
     // of the bytes behind the picture, it is never a page: 404, or a JPEG under nosniff and sandbox.
     foreach ([1, 2] as $hit) {

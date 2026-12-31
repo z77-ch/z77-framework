@@ -24,6 +24,7 @@ final class PassType
         'jpg'  => 'image/jpeg',
         'png'  => 'image/png',
         'mp4'  => 'video/mp4',
+        'json' => 'application/json', // a Lottie animation and no other JSON ({@see LottieDocument})
     ];
 
     /** The still pictures an image type computes: never named beside one ({@see \Z77\Module\Dms\Types\FolderTypeRegistry}). */
@@ -93,6 +94,14 @@ final class PassType
         $ext = $ext === 'jpeg' ? 'jpg' : $ext;
 
         return isset(self::KINDS[$ext]) ? $ext : null;
+    }
+
+    /** Whether a sniffed MIME fits the kind of an extension: a JSON reads as plain text too, its content decides. */
+    public static function fitsMime(string $ext, string $mime): bool
+    {
+        $kind = self::kindOf($ext);
+
+        return $kind !== null && ($mime === self::KINDS[$kind] || ($kind === 'json' && $mime === 'text/plain'));
     }
 
     /** Whether the type names the kind of a file with this extension; its content is judged by {@see PassContent}. */

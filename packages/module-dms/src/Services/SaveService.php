@@ -1158,12 +1158,16 @@ final class SaveService
         }
     }
 
-    /** The record of a file that replaced another one and passed through: its type, and nothing computed. */
+    /** The record of a stored file that passed through: what it was read as, its type, and nothing computed. */
     private function recordPassed(Document $doc, ?PassContent $passed): void
     {
         if ($passed !== null) {
             $doc->setProfile($passed->type->name);
             $doc->setImage([]);
+            $doc->setMimeType($passed->mime);
+            $doc->setKind($passed->kind->value);
+            $doc->setWidth($passed->width ?? $doc->getWidth());
+            $doc->setHeight($passed->height ?? $doc->getHeight());
         }
     }
 

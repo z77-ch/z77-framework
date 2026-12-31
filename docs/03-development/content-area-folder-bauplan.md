@@ -1,8 +1,8 @@
 # Bauplan — the folder of a content area (a block's media field has a fixed target)
 
 **Status:** building was approved by the owner 2026-12-30; the questions of §8 are answered there. Q2 was
-decided by the owner 2026-12-31: the pass-through type is built. Its plan is §11 (stages 6a, 6b, 6c; not
-built; one question open, §11.13). What is built stands in §10. Recorded in
+decided by the owner 2026-12-31: the pass-through type is built. Its plan is §11 (stages 6a, 6b, 6c),
+built the same day (§11.15). What of the other stages is built stands in §10. Recorded in
 [`content.md`](../topics/content.md) → `## known issues` → CONTENT-AREA-FOLDER-001 and
 [`documents.md`](../topics/documents.md) → `## pending`.
 **Extends** (does not overturn): [`folder-key-bauplan.md`](folder-key-bauplan.md) («the folder is the
@@ -463,7 +463,7 @@ are the last recorded runs.
 | **3** (built 2026-12-30, §10) | **The editor and the save.** `documentScope` in the block editor; the save by area | `kernel/shared` `partials/blockEditor.tpl.php`, `Content/BlockSchemaValidator.php`, `Content/DocumentReferences.php` (doc), `Validators/ContentValidator.php`; `module-backend` `ContentController.php`, `edit.tpl.php`; `module-dms` `Content/ContentDocuments.php` | 1, 2; Q1, Q6 | `content-media-editor` (4 s), `content-editor-template`, `content-page-editor`, `content-blueprints`, `content-media-blocks` (each < 1 s), `module-newsletter` (80 s: the other user of the partial and of the validator) | the content form in the popup and the page editor in its frame: «+ Eintrag», «Auswählen …», the field filled, a refused save shown at the field |
 | **4** (done 2026-12-30, §10) | **Kept stock.** `Document::$kept`; `ContentAreas::adopt()`; the readers of §3 a; the choice that computes | `Entities/Document.php`, `Content/ContentAreas.php` (`adopt()`), `Services/DocumentService.php` (`needsImageRecompute()`, `waitsForImages()`, a slot-gated recompute), `Services/SaveService.php` (`rebuildVariants()`), `Services/VariantRebuild.php`, `Images/ImageMarks.php`, `Videos/VideoMarks.php`, `bin/dms-rebuild-variants.php`; in `Ui/MediaPickerTrait.php` only `pickChoose()` and `pickItems()` | 2; Q3, Q4, Q7 | `dms-image-adjust` (4 s), `dms-image-types` (6 s), `dms-media-picker` (22 s), `dms-media-invalidate` (4 s), `dms-activity` (9 s), `content-area-folder` (adopt: address, slug, variants byte-identical, the mark, refused targets) | a kept picture clicked in the picker: the note, the new crop, «Bild anpassen» |
 | **5** | **Docs.** `dms-images.md` (a section «The pictures of a content page», the migration, the upgrade notes of §6), the rules of `content.md` and `documents.md`, an ADR-044 addendum (the area and its folder, PROPOSED) and a line in the ADR-016 addendum 2026-12-29 (the slot without a list, `accept` in a slot), `CHANGELOG.md`; the health check's list of stored ids outside their area | docs | 2, 3, 4 | groups `content` (7 harnesses, seconds) and `dms` (29 harnesses, minutes side by side) once; `npm run docs:check` | the list of §7 on a real installation |
-| **6a, 6b, 6c** (decided 2026-12-31, not built) | **The pass-through type**: the type, the list and the bytes (6a); what a person sees (6b); Lottie (6c, with §11.13) | see §11.11 | 1 to 4 | see §11.11 | see §11.11 |
+| **6a, 6b, 6c** (decided and built 2026-12-31, §11.15) | **The pass-through type**: the type, the list and the bytes (6a); what a person sees (6b); Lottie (6c, with §11.13) | see §11.11 | 1 to 4 | see §11.11 | see §11.11 |
 
 **Side by side:** 1 alone. Then 2. Then **3 ‖ 4** — their files do not overlap (`ContentDocuments`
 belongs to 3; of `MediaPickerTrait` stage 4 takes `pickChoose()` and `pickItems()` only, after 2 is
@@ -1236,3 +1236,21 @@ As planned: the line «Unverändert», no window after the upload, `ImageHint::s
 - **`skip` goes by the extension.** A still WebP that is too small or transparent gets no hint before it is sent where a
   pass-through type names `webp`; the server decides as before.
 - **`skip` in `upload.js` and the changing lines in `drive.js` were not run in a browser:** the harness reads the attribute and the source.
+
+#### Stage 6c — 2026-12-31
+
+`json` in the closed set, `Passes\LottieDocument::read()` (the plan says `inspect()`). Harnesses: `dms-folder-types` (A, P),
+`dms-upload-types`, `dms-active-content`, `dms-active-content-flow` (A), `file-delivery-policy` (unchanged), `dms-media-picker` (P).
+The sources were read 2026-12-31: the specification (lottie.github.io/lottie-spec/latest), the format as exporters write it
+(lottiefiles.github.io/lottie-docs), the player's source (github.com/airbnb/lottie-web, `player/js`: `ExpressionManager`,
+`FontManager`, `imagePreloader`, `AnimationItem`, `HBaseElement`). Where it differs:
+
+- **More carriers than the three of §11.5 are refused:** `segments` (further files of an animation), an asset of the type «data
+  source», an asset's `u` also beside an embedded picture, `tg` (the HTML element of a layer), markup in any text, any other
+  text that is an address or holds `url(`, and an address as a list, which a player joins to one. Only the words of a text layer
+  and the root's `meta` may name an address.
+- **`v` may be missing:** the specification does not have it (its member is `ver`); as anything but a text it is refused.
+- **An embedded picture must be marked as one** (`e` = 1): without it the player reads the text as a file name.
+- **A JSON that the server sniffs as plain text is taken too;** what is stored is always `application/json`. A moved file gets the
+  MIME and the size of its content.
+- An uploaded file that reads as a page is refused before the check, by the folder's own sentence without the reason.

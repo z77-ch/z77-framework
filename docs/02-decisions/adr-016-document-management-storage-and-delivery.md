@@ -381,6 +381,7 @@ the folder in the Drive. That covers neither the choice of kinds nor the folder 
 10. **Editors reach videos through the picker's own actions only;** the Drive's chunk and video actions stay ADMIN.
 11. **A list may name pass-through types** (owner 2026-12-31, DMS-PASS-TYPE-001): a file of a kind from a closed set is stored and
     delivered unchanged. Where a list has a video type every MP4 is judged by it, where it has an image type every still picture.
+    A Lottie animation is in the set and is refused when it carries script or an address.
 
 ## Placement (package layout)
 

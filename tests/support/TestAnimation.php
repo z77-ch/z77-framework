@@ -29,6 +29,27 @@ final class TestAnimation
         return 'RIFF' . pack('V', 4 + strlen($body)) . 'WEBP' . $body;
     }
 
+    /** A Lottie animation: a moving rectangle, the text of a comment and an embedded picture. `$with` replaces members of the root. */
+    public static function lottie(int $width, int $height, array $with = []): string
+    {
+        $still = static fn (mixed $k): array => ['a' => 0, 'k' => $k];
+        $moves = ['a' => 1, 'k' => [['t' => 0, 's' => [0, 0], 'e' => [20, 0], 'i' => ['x' => 0.8, 'y' => 1], 'o' => ['x' => [0.2], 'y' => [0]], 'n' => '0p8_1_0p2_0'], ['t' => 30]]];
+        $shape = [['ty' => 'rc', 's' => $still([10, 10]), 'p' => ['s' => true, 'x' => $still(5), 'y' => $still(5)]], ['ty' => 'fl', 'c' => $still([1, 0, 0, 1]), 'o' => $still(100)]];
+        $words = ['d' => ['k' => [['s' => ['t' => 'https://example.org 1 < 2', 'f' => 'Sans', 's' => 12], 't' => 0]]]];
+
+        return (string) json_encode($with + [
+            'v' => '5.7.4', 'fr' => 30, 'ip' => 0, 'op' => 60, 'w' => $width, 'h' => $height, 'nm' => 'Probe', 'ddd' => 0,
+            'meta'   => ['g' => 'https://example.org/editor'],
+            'assets' => [['id' => 'bild', 'w' => 1, 'h' => 1, 'u' => '', 'p' => 'data:image/png;base64,iVBORw0KGgo=', 'e' => 1]],
+            'fonts'  => ['list' => [['fName' => 'Sans', 'fFamily' => 'Sans', 'fPath' => '', 'origin' => 0]]],
+            'layers' => [
+                ['ty' => 4, 'nm' => 'Form', 'ks' => ['p' => $moves, 'o' => $still(100)], 'shapes' => $shape, 'ip' => 0, 'op' => 60, 'st' => 0],
+                ['ty' => 2, 'refId' => 'bild', 'ks' => ['o' => $still(100)], 'ip' => 0, 'op' => 60, 'st' => 0],
+                ['ty' => 5, 'nm' => 'Text', 't' => $words, 'ip' => 0, 'op' => 60, 'st' => 0],
+            ],
+        ], JSON_UNESCAPED_SLASHES);
+    }
+
     /** One frame, no movement. */
     public static function stillGif(int $width, int $height): string
     {

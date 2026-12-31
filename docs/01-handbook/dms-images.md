@@ -216,7 +216,7 @@ return [
 ### Pass-through types (`passTypesConfig`)
 
 A **pass-through type** takes a file unchanged: no crop, no sizes, nothing computed. For what the other two
-families refuse and a page uses all the same: an animated GIF, a film without configured sizes.
+families refuse and a page uses all the same: an animated GIF, a film without configured sizes, a Lottie animation.
 
 ```php
 <?php
@@ -243,7 +243,7 @@ return [
 
 | Key | Meaning |
 |---|---|
-| `ext` | required: the file kinds, from a fixed set: `gif`, `webp`, `jpg` (= `jpeg`), `png`, `mp4` |
+| `ext` | required: the file kinds, from a fixed set: `gif`, `webp`, `jpg` (= `jpeg`), `png`, `mp4`, `json` (a Lottie animation, nothing else) |
 | `label` | optional: the name on the screen, else the name as words |
 | `maxBytes` | optional: the largest file in bytes; absent = the server's upload limit |
 
@@ -258,6 +258,7 @@ return [
 | animated GIF or WebP | a pass-through type of its kind | passes |
 | still GIF | an image type | refused; upload it as JPG, PNG or WebP |
 | still GIF | no image type, a pass-through type with `gif` | passes |
+| JSON | a pass-through type with `json` | passes when it is a Lottie animation without script and addresses (below) |
 
 - **A list that claims otherwise is a config error** at the first request: a type with `mp4` beside a video type, one with
   `jpg` or `png` beside an image type, two pass-through types of one list with the same kind. That is why the example has two types.
@@ -266,6 +267,24 @@ return [
 - «Unchanged» means the stored file. The public copy of a picture is without metadata (EXIF, comments), as for every picture; frames and loop stay.
 - Moving, replacing: the file must be one the folder takes, as with an upload. «Neu rechnen» and the command below skip these files.
 - Taken out of the list later: the file stays and the page still shows it; the Drive marks it «Typ passt nicht zum Ordner».
+
+**A Lottie animation (`json`)** is a description that a player script draws. It can carry JavaScript and addresses, so the
+server reads the whole file before it stores it. At most 2 MB, whatever `maxBytes` says. Refused, never cleaned:
+
+| In the file | Why |
+|---|---|
+| an expression (`x` with text) | the full player runs it as JavaScript |
+| an address: a font's `fPath`, an asset's `u`, a picture that is not embedded, `segments`, a data source, any other text that is an address or holds `url(` | the player would load it. Pictures must be embedded (PNG, JPG, WebP), fonts converted to shapes («glyphs») |
+| an HTML element (`tg`) or markup in any text | the HTML renderer creates it |
+| a tree deeper than 64 levels, sides above 16384, no Lottie document | |
+
+Sources: the [specification](https://lottie.github.io/lottie-spec/latest/), the [format as exporters write it](https://lottiefiles.github.io/lottie-docs/),
+the source of [lottie-web](https://github.com/airbnb/lottie-web), read 2026-12-31. The framework ships **no player** and vouches for none. The project:
+
+- brings one from its own origin, in a build **without expressions** (lottie-web: a `light` build);
+- keeps `unsafe-eval` out of the page's CSP;
+- gives the form field **no `accept`**: with `image` or `video` a JSON is neither offered nor taken;
+- shows it from `mediaFile()` (section b) with its own script.
 
 ### Which folder takes which types (`folderTypesConfig`)
 
@@ -799,6 +818,8 @@ families asks the three helpers in this order; each answers `null` for what is n
          <?php if ($f['width']): ?>width="<?= e((string) $f['width']) ?>" height="<?= e((string) $f['height']) ?>"<?php endif; ?>>
     <?php elseif ($f['mime'] === 'video/mp4'): ?>
     <video src="<?= e($f['url']) ?>" muted autoplay loop playsinline></video>
+    <?php elseif ($f['mime'] === 'application/json'): ?>
+    <div data-lottie="<?= e($f['url']) ?>" role="img" aria-label="<?= e($f['alt']) ?>"></div> <!-- drawn by the project's player -->
     <?php endif; ?>
 <?php endif; ?>
 ```

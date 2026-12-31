@@ -259,7 +259,7 @@ foreach ([
     'HTML'                          => [['a' => ['ext' => ['HTML']]], "'HTML' (a browser runs it as a page or script)"],
     'JavaScript'                    => [['a' => ['ext' => ['js']]], '(a browser runs it as a page or script)'],
     'PHP'                           => [['a' => ['ext' => ['php']]], "'php' (a web server may run it)"],
-    'PDF'                           => [['a' => ['ext' => ['pdf']]], "cannot name 'pdf' — possible are gif, webp, jpg, png, mp4"],
+    'PDF'                           => [['a' => ['ext' => ['pdf']]], "cannot name 'pdf' — possible are gif, webp, jpg, png, mp4, json"],
     'a zipped animation'            => [['a' => ['ext' => ['lottie']]], "cannot name 'lottie'"],
 ] as $label => [$front, $needle]) {
     $message = refusal(static fn () => $types($front));
@@ -277,6 +277,9 @@ foreach ([
     $message = refusal(static fn () => $listed($both, ['home/teasers' => $names]));
     check("A. a list, {$label}: throws, path and names in it", str_contains($message, "'home/teasers'") && array_filter($needles, static fn (string $n): bool => !str_contains($message, $n)) === [], $message);
 }
+check('A. … allowed: json beside image and video types', refusal(static fn () => $listed(['lottie' => ['ext' => ['json']]] + $both, ['a' => ['kachel-hoch', 'kachel-video', 'lottie']])) === '');
+check('A. … a JSON reads as plain text too, never as a page; other kinds take their own MIME alone', PassType::fitsMime('JSON', 'text/plain') && PassType::fitsMime('json', 'application/json')
+    && !PassType::fitsMime('json', 'text/html') && !PassType::fitsMime('gif', 'text/plain') && !PassType::fitsMime('txt', 'text/plain'));
 check('A. … allowed: webp and gif beside an image type, jpg beside a video type', refusal(static fn () => $listed($both, ['a' => ['kachel-hoch', 'animation'], 'b' => ['kachel-video', 'foto', 'bild']])) === '');
 
 /** Where a file of each kind goes: the pass-through type's name, or null = the image and video types judge it. */
@@ -479,11 +482,13 @@ foreach ([
         'teaser'            => ['hoch', 'film', 'animation'],
         'kontakt'           => ['roh'],
         'bunt'              => ['alles'],
+        'lottie'            => ['hoch', 'film', 'bewegt'],
     ],
     'passTypesConfig'   => [
         'animation' => ['label' => 'Animation', 'ext' => ['gif', 'webp'], 'maxBytes' => 4096],
         'roh'       => ['label' => 'Kontaktfilm', 'ext' => ['mp4']],
         'alles'     => ['ext' => ['gif', 'webp', 'jpg', 'png']],
+        'bewegt'    => ['ext' => ['json']],
     ],
 ] as $name => $front) {
     file_put_contents("{$site}/project-override/src/App/Config/{$name}.inc.php", "<?php\nreturn " . var_export(['front' => $front], true) . ";\n");
@@ -492,7 +497,7 @@ foreach ([
 // 1 Drive › 2 front (key; its slug is another) › 3 projekte › 4 see › 5 kachel › 6 tief, 7 bilder; 8 berg › 9 kachel (empty)
 //   10 archiv; 11 filme; 12 frei › 13 innen (profile alt); 14 alttyp (profile hoch, no list); 15 filmtyp (profile film, listed no more)
 //   16 schon (profile hoch, a list: projekte/see/kachel/schon); 17 intern (another partition) › 18 projekte
-//   19 teaser (image, video and pass-through type); 20 kontakt, 21 bunt (a pass-through type alone)
+//   19 teaser (image, video and pass-through type); 20 kontakt, 21 bunt (a pass-through type alone); 22 lottie (all three)
 $folder = static fn (int $id, ?int $parent, string $name, array $extra = []): array => $extra + ['id' => $id, 'name' => $name, 'active' => true, 'slug' => strtolower($name), 'delivery_mode' => null, 'sort_key' => $id, 'parent_id' => $parent, 'system' => false];
 mkdir($site . '/data/documents', 0777, true);
 file_put_contents($site . '/data/documents/folders.json', json_encode([
@@ -517,6 +522,7 @@ file_put_contents($site . '/data/documents/folders.json', json_encode([
     $folder(19, 2, 'Teaser'),
     $folder(20, 2, 'Kontakt'),
     $folder(21, 2, 'Bunt'),
+    $folder(22, 2, 'Lottie'),
 ], JSON_PRETTY_PRINT));
 $documentsFile = $site . '/data/documents/documents.json';
 file_put_contents($documentsFile, '[]');
@@ -732,6 +738,95 @@ check('P. a picture and an animation of one name do not share a slug', $both ===
 
 $public = (string) file_get_contents((string) $docs()->publicOriginalPath($docs()->get((int) $stored['generated']->getId())));
 check('P. what a visitor gets of a GIF: both frames and the loop, without its comment', substr_count($public, "\x21\xF9\x04") === 2 && str_contains($public, 'NETSCAPE2.0') && !str_contains($public, 'made by the harness') && str_contains($moving, 'made by the harness'));
+
+// Lottie (§11.5, stage 6c): JSON that a player of the project draws. Nothing in it may run or load.
+$takes  = 'Dieser Ordner nimmt: Hoch, Film, Bewegt (JSON)';
+$layer  = static fn (array $with): array => ['layers' => [$with + ['ty' => 4, 'ip' => 0, 'op' => 60]]];
+$asset  = static fn (array $with): array => ['assets' => [$with + ['id' => 'a', 'w' => 1, 'h' => 1]]];
+$deep   = static function (int $levels): array { for ($v = [], $i = 1; $i < $levels; $i++) { $v = [$v]; } return $v; };
+$script = 'Die Animation enthält Skript (Expressions).';
+$loads  = 'Die Animation lädt Dateien von einer Adresse. Bilder müssen in der Datei selbst stehen (PNG, JPG, WebP), Schriften als Formen.';
+$markup = 'Die Animation enthält HTML.';
+$none   = 'Das ist keine Lottie-Animation.';
+$png1   = 'data:image/png;base64,iVBORw0KGgo=';
+$refusedLottie = [
+    'an expression on a property'                 => [$layer(['ks' => ['o' => ['a' => 0, 'k' => 100, 'x' => 'var $bm_rt; $bm_rt = 1;']]]), $script],
+    'an expression in an effect of a precomposition' => [$asset(['layers' => [['ty' => 4, 'ef' => [['ef' => [['v' => ['k' => 0, 'x' => 'alert(1)']]]]]]]]), $script],
+    'an expression in a slot'                     => [['slots' => ['s' => ['p' => ['a' => 0, 'k' => 1, 'x' => 'alert(1)']]]], $script],
+    'an expression inside a list'                 => [$layer(['ks' => ['x' => [['alert(1)']]]]), $script],
+    'an expression inside `meta`'                 => [['meta' => ['x' => 'alert(1)']], $script],
+    'a font with an address'                      => [['fonts' => ['list' => [['fName' => 'A', 'fPath' => 'fonts/a.js', 'origin' => 2]]]], $loads],
+    'a font address as a list'                    => [['fonts' => ['list' => [['fName' => 'A', 'fPath' => ['a.js']]]]], $loads],
+    'a picture beside the file'                   => [$asset(['u' => 'images/', 'p' => 'img_0.png', 'e' => 0]), $loads],
+    'a picture file without a folder'             => [$asset(['u' => '', 'p' => 'img_0.png']), $loads],
+    'a folder with an embedded picture'           => [$asset(['u' => 'images/', 'p' => $png1, 'e' => 1]), $loads],
+    'a picture on another host'                   => [$asset(['u' => '', 'p' => 'https://example.org/a.png', 'e' => 1]), $loads],
+    'an address cut into lists'                   => [$asset(['u' => ['ht'], 'p' => ['tps:example.org/a.png']]), $loads],
+    'a picture address as a list'                 => [$asset(['p' => ['img_0.png']]), $loads],
+    'an embedded picture not marked as one'       => [$asset(['u' => '', 'p' => $png1]), $loads],
+    'an embedded SVG'                             => [$asset(['u' => '', 'p' => 'data:image/svg+xml;base64,PHN2Zz4=', 'e' => 1]), $loads],
+    'an embedded page'                            => [$asset(['u' => '', 'p' => 'data:text/html;base64,PHN2Zz4=', 'e' => 1]), $loads],
+    'an embedded sound'                           => [$asset(['u' => '', 'p' => 'data:audio/mpeg;base64,SUQz', 'e' => 1]), $loads],
+    'a picture that is not base64 to its end'     => [$asset(['u' => '', 'p' => $png1 . '"><script>', 'e' => 1]), $loads],
+    'a data source'                               => [$asset(['t' => 3]), $loads],
+    'segments'                                    => [['segments' => [['time' => 0]]], $loads],
+    'an address in a name'                        => [['nm' => 'https://example.org/x'], $loads],
+    'a script address with a line break in it'    => [$layer(['ln' => " java\nscript:alert(1)"]), $loads],
+    'an address without a scheme'                 => [$layer(['cl' => '//example.org/x']), $loads],
+    'an address of an unknown scheme'             => [$layer(['cl' => 'app+x://example.org']), $loads],
+    'a CSS address'                               => [$layer(['cl' => 'a;background:URL (x)']), $loads],
+    'the HTML element of a layer'                 => [$layer(['tg' => 'iframe']), $markup],
+    'markup in the words of a text'               => [$layer(['t' => ['d' => ['k' => [['s' => ['t' => 'a <img src=x onerror=alert(1)>']]]]]]), $markup],
+    'markup inside `meta`'                        => [['meta' => ['g' => '</script>']], $markup],
+    'too deep a tree'                             => [['markers' => $deep(70)], 'Die Animation ist zu tief verschachtelt.'],
+    'no layers'                                   => [['layers' => null], $none],
+    'layers that are no list'                     => [['layers' => ['a' => ['ty' => 4]]], $none],
+    'a layer without a type'                      => [['layers' => [['nm' => 'x']]], $none],
+    'a width that is no number'                   => [['w' => '64'], $none],
+    'a height of nothing'                         => [['h' => 0], $none],
+    'a side above the limit'                      => [['w' => 16385], $none],
+    'no frame rate'                               => [['fr' => null], $none],
+    'a version that is no text'                   => [['v' => 5], $none],
+];
+foreach ($saves as $path => $put) {
+    $n0    = $path === 'uploaded' ? 1 : 0;
+    $bytes = TestAnimation::lottie(64 + $n0, 36);
+    $doc   = $put("{$path}-tanz.json", 'text/plain', $bytes, 22);
+    check("P. {$path}: a Lottie animation is stored as it came: JSON, its size, no preview", $expected($doc, 'bewegt', 'json', 'application/json', []) && [$doc->getWidth(), $doc->getHeight()] === [64 + $n0, 36] && $sha((int) $doc->getId()) === hash('sha256', $bytes), json_encode($row((int) $doc->getId())));
+    $members = json_decode(TestAnimation::lottie(66 + $n0, 36), true);
+    unset($members['v']);
+    $got = $ends(static fn () => $put("{$path}-anders.json", 'application/json', json_encode(array_reverse($members, true) + ['ver' => 10100, 'segments' => []], JSON_PRETTY_PRINT), 22));
+    check("P. {$path}: … in another order, indented, without `v` (not in the specification)", $got === '', $got);
+    $before = $count();
+    foreach ($refusedLottie as $label => [$with, $why]) {
+        $got = $ends(static fn () => $put("{$path}-x.json", 'application/json', TestAnimation::lottie(64, 40, ['nm' => $path, ...$with]), 22));
+        // An upload whose content reads as a page is refused before that, by what the folder takes.
+        check("P. {$path}: Lottie, {$label}: refused with the reason, nothing stored", ($got === "{$takes}. {$why}" || ($path === 'uploaded' && $why === $markup && $got === $takes)) && $count() === $before, $got);
+    }
+    foreach ([
+        'above 2 MB, although the type has no limit' => [TestAnimation::lottie(64, 41, ['nm' => str_repeat('a', 2 * 1024 * 1024)]), 'Bewegt: grösser als 2 MB.'],
+        'a JSON of something else'                   => ['{"name": "paket", "version": "1.0"}', $none],
+        'a JSON list'                                => ['[' . TestAnimation::lottie(64, 42) . ']', $none],
+        'a cut file'                                 => [substr(TestAnimation::lottie(64, 43), 0, -9), $none],
+        'broken characters'                          => [TestAnimation::lottie(64, 44, ['nm' => 'NAME']), $none],
+        'a name JavaScript does not read alike'      => [str_replace('"nm":"NAME"', '"\u0000x":"alert(1)"', TestAnimation::lottie(64, 45, ['nm' => 'NAME'])), $none],
+    ] as $label => [$bytes, $why]) {
+        $bytes = $label === 'broken characters' ? str_replace('NAME', "\xC3\x28", $bytes) : $bytes;
+        $got   = $ends(static fn () => $put("{$path}-y.json", 'application/json', $bytes, 22));
+        check("P. {$path}: Lottie, {$label}: refused, nothing stored", str_starts_with($got, $takes) && ($path === 'uploaded' || $got === "{$takes}. {$why}") && $count() === $before, $got);
+    }
+    $got = $ends(static fn () => $put("{$path}-z.json", 'application/json', "<html><script>1</script>{$path}</html>", 22));
+    check("P. {$path}: a page named .json: refused", str_starts_with($got, $takes) && $count() === $before, $got);
+    $got = $ends(static fn () => $put("{$path}-tanz.json", 'application/json', TestAnimation::lottie(64, 46), 21));
+    check("P. {$path}: a Lottie animation where no type names `json`: refused", $got === 'Dieser Ordner nimmt: Alles (GIF, WEBP, JPG, PNG)' && $count() === $before, $got);
+}
+$lid = (int) $save('zug.json', 'text/plain', TestAnimation::lottie(70, 40), 12)->getId();
+$bad = (int) $save('skript.json', 'application/json', TestAnimation::lottie(70, 41, $layer(['ks' => ['x' => 'alert(1)']])), 12)->getId();
+check('P. a JSON of a folder without a list, moved: a Lottie animation gets the type, its size and its MIME', $row($lid)['mime_type'] === 'text/plain' && $ends(static fn () => $docs()->move($lid, 22)) === ''
+    && [$row($lid)['profile'], $row($lid)['mime_type'], $row($lid)['width'], $row($lid)['height']] === ['bewegt', 'application/json', 70, 40], json_encode($row($lid)));
+check('P. … one with script stays where it is', $ends(static fn () => $docs()->move($bad, 22)) === "{$takes}. {$script}" && $row($bad)['folder_id'] === 12);
+$file = (new MediaFile($docs()))->of($lid);
+check('P. mediaFile(): address, type, mime, size of a Lottie animation', $file !== null && str_starts_with($file['url'], '/media/webseite/lottie/zug.json?v=') && [$file['type'], $file['mime'], $file['ext'], $file['width'], $file['height']] === ['bewegt', 'application/json', 'json', 70, 40], json_encode($file));
 
 // Replace, rebuild, marks.
 $id     = (int) $stored['generated']->getId();

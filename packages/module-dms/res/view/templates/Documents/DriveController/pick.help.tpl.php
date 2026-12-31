@@ -30,10 +30,11 @@
 </ul>
 
 <h3>Unverändert</h3>
-<p>Steht im Fenster die Zeile «Unverändert», nimmt der Ordner die genannten Dateien, wie sie sind, zum Beispiel ein animiertes GIF. Es gibt dafür weder «Bild anpassen» noch «Video zuordnen»; die Datei muss vorher fertig sein.</p>
+<p>Steht im Fenster die Zeile «Unverändert», nimmt der Ordner die genannten Dateien, wie sie sind, zum Beispiel ein animiertes GIF oder eine Lottie-Animation (JSON). Es gibt dafür weder «Bild anpassen» noch «Video zuordnen»; die Datei muss vorher fertig sein.</p>
 <ul>
     <li>Hat der Ordner auch einen Bildtyp, gilt das nur für Bilder, die sich bewegen. Ein Bild ohne Bewegung (JPG, PNG, WebP) bekommt den Bildtyp. Ein GIF ohne Bewegung wird abgelehnt: als JPG, PNG oder WebP hochladen.</li>
     <li>Hat der Ordner einen Videotyp, wird jedes MP4 von ihm geprüft.</li>
+    <li>Eine Lottie-Animation darf höchstens 2 MB gross sein. Abgelehnt wird sie, wenn sie Skript (Expressions), HTML oder Adressen enthält. Abhilfe beim Exportieren: Expressions umwandeln, Bilder einbetten, Schriften als Formen speichern.</li>
 </ul>
 
 <h3>Aus dem Drive</h3>

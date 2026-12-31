@@ -17,11 +17,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 ### Added
 
 - **module-dms — pass-through types: a listed folder can take a file unchanged.** A fourth file, `passTypesConfig.inc.php`: partition → name →
-  `ext` (from a fixed set: `gif`, `webp`, `jpg`, `png`, `mp4`), `label`, `maxBytes`; the name stands in a folder's list beside image and
-  video types. For an animated GIF, an animated WebP or a film without configured sizes: stored as it came, nothing computed, no crop.
+  `ext` (from a fixed set: `gif`, `webp`, `jpg`, `png`, `mp4`, `json`), `label`, `maxBytes`; the name stands in a folder's list beside image and
+  video types. For an animated GIF, an animated WebP, a film without configured sizes or a Lottie animation: stored as it came, nothing computed, no crop.
   Where a list has a video type every MP4 is still judged by it, where it has an image type every still picture becomes one; a
   list that claims otherwise is a config error at load. The upload rules are not widened: SVG, HTML and every kind outside the set
-  are config errors. New template helper `mediaFile()`. The picker and the Drive's upload
+  are config errors. `json` takes Lottie animations only; one that carries
+  script (expressions), an address or HTML is refused. New template helper `mediaFile()`. The picker and the Drive's upload
   window show a third line, «Unverändert: …»; the kernel's `ImageHint` has a new optional list `skip`. A project without such a type notices nothing. No migration. How to:
   [`dms-images.md`](docs/01-handbook/dms-images.md).
 - **module-dms — the folder of a content area.** `Content\ContentAreas` knows the folder of one slot of a content blueprint,

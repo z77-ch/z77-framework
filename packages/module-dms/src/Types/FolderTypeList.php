@@ -133,7 +133,7 @@ final class FolderTypeList
             return $this->takesName($fileName);
         }
         $ext  = pathinfo($fileName, PATHINFO_EXTENSION);
-        $pass = $this->passTypeNaming($ext) !== null && $mime === PassType::KINDS[(string) PassType::kindOf($ext)];
+        $pass = $this->passTypeNaming($ext) !== null && PassType::fitsMime($ext, $mime);
 
         return $pass || ($this->imageTypes !== [] && ImageTypeRenderer::isEligibleMime($mime));
     }
