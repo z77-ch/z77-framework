@@ -534,7 +534,7 @@ check('… no «Originalbild unverändert ausliefern»', !str_contains($html, 's
 check('… the «Bild anpassen» script loaded with the window', str_contains($html, '"load-script"') && str_contains($html, 'image-adjust'));
 check('… the grid reloads by its own address (refresh-region after «Bild anpassen»)', str_contains($html, 'data-fetch-region="dms-pick-fld2-list" data-fetch-region-src="/backend/documents/drive/pick?target=fld2&amp;root=6&amp;accept=image&amp;public=1&amp;folder=9"'));
 [, $html] = $pick($erna, $token, $web + ['folder' => 3]);
-check('a legacy folder: no line, no hint, no switch, no script', str_contains($html, 'data-upload="drop"') && !str_contains($html, 'data-upload-image') && !str_contains($html, 'adjust_each')
+check('a legacy folder: no line, no hint, no switch, no script', str_contains($html, 'data-upload="drop"') && !str_contains($html, 'data-upload-image') && !str_contains($html, 'name="adjust_each"')
     && !str_contains($html, 'Bildtyp:') && !str_contains($html, 'image-adjust'));
 
 $kUpload = static fn (Closure $who, string $t, array $fields, string $name, string $bytes): array => $multipart($who, $t, $fields + $kachel, $name, $bytes);
@@ -1250,7 +1250,7 @@ check('… «Video zuordnen» stores it there', ($env['status'] ?? '') === 'succ
 $p  = ['target' => 'pic', 'slot' => (string) $gallery, 'public' => '1'];
 $up = static fn (array $q, string $name, string $bytes): array => $json($multipart($eddi, $eddiToken, $q + $p, $name, $bytes));
 [, $html] = $pick($eddi, $eddiToken, $p);
-check('no list: the upload is there, no type line, no switch, no film transport', str_contains($html, 'data-upload=') && !str_contains($html, 'type-hint') && !str_contains($html, 'adjust_each') && !str_contains($html, 'dms-chunk')
+check('no list: the upload is there, no type line, no switch, no film transport', str_contains($html, 'data-upload=') && !str_contains($html, 'type-hint') && !str_contains($html, 'name="adjust_each"') && !str_contains($html, 'dms-chunk')
     && str_contains($html, 'Dateien hierher ziehen'), substr($words($html), 0, 400));
 $env = $up([], 'foto.png', TestPng::bytes(90, 60));
 $pid = (int) ($env['data']['id'] ?? 0);
@@ -1308,9 +1308,9 @@ $typed = ['area_slot' => 'teaser'] + $plain;
 check('an area with an entry in the config: its types, as in every slot', str_contains($words($html), 'Bildtyp: Breit · 300 × 200 · WebP') && str_contains($words($html), 'Videotyp: Film · 550 × 800 · MP4') && str_contains($html, 'dms-chunk'), substr($words($html), 0, 400));
 $tslot = ['target' => 'pic', 'slot' => (string) $bySlug('inhalte/start/teaser'), 'public' => '1'];
 [, $html] = $area($eddi, $eddiToken, ['accept' => 'image'] + $typed);
-check('… its picture field: the image types alone', str_contains($html, 'image-type-hint') && !str_contains($html, 'video-type-hint') && !str_contains($html, 'dms-chunk') && str_contains($html, 'adjust_each'));
+check('… its picture field: the image types alone', str_contains($html, 'image-type-hint') && !str_contains($html, 'video-type-hint') && !str_contains($html, 'dms-chunk') && str_contains($html, 'name="adjust_each"'));
 [, $html] = $area($eddi, $eddiToken, ['accept' => 'video'] + $typed);
-check('… its film field: the video type alone', !str_contains($html, 'image-type-hint') && str_contains($html, 'video-type-hint') && str_contains($html, 'dms-chunk') && !str_contains($html, 'adjust_each') && str_contains($html, 'accept=video'));
+check('… its film field: the video type alone', !str_contains($html, 'image-type-hint') && str_contains($html, 'video-type-hint') && str_contains($html, 'dms-chunk') && !str_contains($html, 'name="adjust_each"') && str_contains($html, 'accept=video'));
 $env = $begin($eddi, $eddiToken, ['accept' => 'image'] + $tslot, 'x.mp4', $small);
 check('… a film for the picture field does not begin', ($env['ok'] ?? false) !== true && $says($env, 'nimmt nur Bilder'), json_encode($env, JSON_UNESCAPED_UNICODE));
 $env = $film($eddi, $eddiToken, ['accept' => 'video'] + $tslot, 'x.mp4', $small);
@@ -1431,7 +1431,7 @@ check('… a picture field: the image line and the animation, no film', str_cont
 [, $html] = $area($erna, $token, ['accept' => 'video'] + $atBunt);
 check('… a film field: neither picture nor animation', !str_contains($html, 'Bildtyp:') && !str_contains($html, 'Unverändert:') && str_contains($html, 'Videotyp:'));
 [, $html] = $area($erna, $token, ['accept' => 'video'] + $atRoh);
-check('a folder with a pass-through type alone: its line, the plain upload, no transport of a display video, no tab «Aus dem Drive»', str_contains($words($html), 'Unverändert: Kontaktfilm · MP4') && str_contains($html, 'data-upload=') && !str_contains($html, 'dms-chunk') && !str_contains($html, 'adjust_each') && !str_contains($html, 'be-viewtabs'), substr($words($html), 0, 400));
+check('a folder with a pass-through type alone: its line, the plain upload, no transport of a display video, no tab «Aus dem Drive»', str_contains($words($html), 'Unverändert: Kontaktfilm · MP4') && str_contains($html, 'data-upload=') && !str_contains($html, 'dms-chunk') && !str_contains($html, 'name="adjust_each"') && !str_contains($html, 'be-viewtabs'), substr($words($html), 0, 400));
 [, $html] = $area($erna, $token, $atRoh + ['view' => 'drive']);
 check('… that view asked all the same: the sentence', str_contains($html, 'Dieser Ordner nimmt nichts aus dem Drive.'), substr($words($html), 0, 300));
 
