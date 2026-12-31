@@ -34,7 +34,8 @@ final class BankTransactionListing
             Column::search('f_payer', 'Zahler · Referenz', 'minmax(9rem, 2fr)', 'payer', Parsers::text()),
             Column::search('f_invoice', 'Rechnung', 'minmax(6.5rem, 2fr)', 'invoice', Parsers::text(), priority: '3'),
             // The column's id is not `state` — that is the filter's extra.
-            Column::plain('Status', '10.4rem', 'state', id: 'status', fixed: true),
+            // «nicht zugeordnet» with its sign needs 9.75rem, the row gap (.6rem) lies inside the track (BANK-ASSIGN-ROW-001).
+            Column::plain('Status', '11rem', 'state', id: 'status', fixed: true),
             Column::plain('Hinweis · Aktion', 'minmax(13rem, 3fr)', id: 'note', fixed: true),
         ], 'position', self::LIMIT, [
             'id'    => '/^[1-9]\d{0,9}$/D',

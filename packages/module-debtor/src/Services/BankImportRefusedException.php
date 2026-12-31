@@ -15,6 +15,8 @@ final class BankImportRefusedException extends DebtorException
     public const TARGET_UNKNOWN     = 'target-unknown';
     public const NOT_FOUND          = 'not-found';
     public const STATE              = 'state';
+    /** «Zuordnen» without a document number — empty, 0, no digits (BANK-ASSIGN-ROW-001). */
+    public const NUMBER_MISSING     = 'number-missing';
     public const INVOICE_UNKNOWN    = 'invoice-unknown';
     public const INVOICE_NOT_FINAL  = 'invoice-not-final';
     public const NOTHING_TO_BOOK    = 'nothing-to-book';

@@ -9,6 +9,10 @@
  * as a hidden field) and the number pre-filled in the manual field; the server re-checks the
  * assignment (a successor still in the Faktura-Journal is refused until «Journal verbuchen»).
  *
+ * The field «Re-Nr.» of a transaction with an invoice carries that invoice's number: nothing looks
+ * unmatched, and overtyping it re-assigns (BANK-ASSIGN-ROW-001). `required` / `pattern` only spare
+ * the round trip; the service checks the number.
+ *
  * A row of a STANDARD LIST ({@see \Z77\Module\Debtor\Ui\BankTransactionListing}): the icon at the
  * start opens the matched invoice's window (empty without one) — the only opener, a click on a
  * cell opens the search of its column; the forms stand in the last column.
@@ -47,6 +51,7 @@ $ignore = $actionBase . '/ignore?' . $query;
 $open   = $open ?? [];
 $show   = $invoice !== null ? $invoiceBase . '/edit?id=' . (int) $invoice->getId() : null;
 $refNo  = $t->getReferenceType() === 'QRR' ? QrReference::format($t->getReference()) : $t->getReference();   // in groups as printed — 27 digits in one piece would not wrap
+$number = ($invoice ?? $t->getSuggestedInvoice())?->getNumber();   // what the field «Re-Nr.» opens with
 $party  = $invoice !== null ? trim($invoice->getAddress()->getFirstName() . ' ' . $invoice->getAddress()->getName()) : '';
 ?>
 <div class="be-list__item" data-entity="bank-transaction:<?= (int) $t->getId() ?>" data-bank-transaction="<?= (int) $t->getId() ?>" data-state="<?= e($stand) ?>">
@@ -99,7 +104,7 @@ $party  = $invoice !== null ? trim($invoice->getAddress()->getFirstName() . ' ' 
             <form method="post" action="<?= e($assign) ?>" data-fetch-post="<?= e($assign) ?>" class="be-list__form">
                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
                 <input type="hidden" name="transaction" value="<?= (int) $t->getId() ?>">
-                <input class="be-input be-input--sm be-input--short" type="text" name="number" inputmode="numeric" placeholder="Re-Nr." aria-label="Rechnungsnummer" value="<?= $t->getSuggestedInvoice()?->getNumber() !== null ? (int) $t->getSuggestedInvoice()->getNumber() : '' ?>">
+                <input class="be-input be-input--sm be-input--short" type="text" name="number" inputmode="numeric" placeholder="Re-Nr." aria-label="Rechnungsnummer" value="<?= $number !== null ? (int) $number : '' ?>" required pattern="\s*[0-9]{1,10}\s*" title="Rechnungsnummer eingeben.">
                 <button type="submit" class="be-btn be-btn--ghost be-btn--sm">Zuordnen</button>
             </form>
             <form method="post" action="<?= e($ignore) ?>" data-fetch-post="<?= e($ignore) ?>" class="be-list__form">
