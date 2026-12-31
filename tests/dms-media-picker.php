@@ -39,7 +39,9 @@
  *       the element the field holds marked, a folder without a list a plain one (M), an unreadable one
  *       like an unknown one; «Aus dem Drive» offers what fits and names nothing the session may not
  *       read — no file, folder or number; «Übernehmen» copies (rights and fit asked again, once per
- *       original, texts carried, the source untouched) and opens «Bild anpassen»; the upload's target
+ *       original, texts carried, the source untouched) and chooses the copy; with «Bilder einzeln anpassen»,
+ *       one switch on both tabs, the dialog opens on the source and only its «Übernehmen» stores the copy
+ *       (DMS-DRIVE-TAKE-001): closed, forged, stale or sent twice, nothing is stored; the upload's target
  *       is the slot whatever the request names; the choice is judged by the slot;
  *       a picture uploaded again (popup-stack-bauplan stage 5): the existing one is chosen, with the
  *       switch after «Bild anpassen», which says that the change shows wherever it is used; not a type of
@@ -559,7 +561,8 @@ $apply = static function (Closure $who, string $t, string $html, int $id, ?strin
     preg_match('/name="seen_at" value="([^"]*)"/', $html, $sa);
     $body = $crop + ['id' => $id, 'entity_csrf' => $ec[1] ?? '', 'seen_at' => html_entity_decode($sa[1] ?? '', ENT_QUOTES), 'ids' => (string) $id,
         'crop_x' => '', 'crop_y' => '', 'crop_w' => '', 'crop_h' => '', 'format' => '', 'quality' => '', 'sharpen' => ''] + ($region !== null ? ['region' => $region] : []);
-    return $json($who('/backend/documents/drive/adjust-apply', (string) json_encode($body), array_merge($fetchHeaders($t), ['Content-Type: application/json'])));
+    preg_match('/data-fetch-post="([^"]+)"/', $html, $to); // its own address: a picture of the Drive carries the picker's state there
+    return $json($who(html_entity_decode($to[1] ?? '/backend/documents/drive/adjust-apply', ENT_QUOTES), (string) json_encode($body), array_merge($fetchHeaders($t), ['Content-Type: application/json'])));
 };
 $env = $apply($erna, $token, $html, $kid, 'dms-pick-fld2-list');
 check('«Übernehmen» from the picker: the grid reloads, only the dialog of this picture closes — no Drive panes', array_column($env['commands'] ?? [], 'action') === ['refresh-region', 'dms-adjust-close', 'dms-adjusted']
@@ -666,25 +669,98 @@ check('… nothing stored by any of them', count($storeDocs()) === $count);
 [$s] = $erna('/backend/documents/drive/pick-copy', $slot + ['doc' => '200'], ['Sec-Fetch-Mode: cors', 'X-Requested-With: XMLHttpRequest']);
 check('… nor without the CSRF token', count($storeDocs()) === $count, (string) $s);
 
+$says0 = static fn (array $env, string $word): bool => str_contains((string) json_encode($env, JSON_UNESCAPED_UNICODE), $word);
+$region   = 'dms-pick-tile-list';
+$sentence = 'Dieses Bild war schon im Ordner. Was du hier änderst, gilt überall, wo es verwendet wird.';
 $env = $copy($erna, $token, 203);
 $cid = (int) ($env['data']['id'] ?? 0);
 $row = $rowOf($cid);
-$cmd = array_column($env['commands'] ?? [], null, 'action');
-check('«Übernehmen»: a new element in the slot, of the type its shape gives', ($env['status'] ?? '') === 'success' && $cid > 214 && (int) ($row['folder_id'] ?? 0) === 21 && ($row['profile'] ?? '') === 'tile-quer' && array_key_exists('t300', $row['variants'] ?? []), json_encode($env));
-check('… «Bild anpassen» over the picker, the picker waits for it', ($cmd['dms-adjust']['url'] ?? '') === '/backend/documents/drive/adjust?region=dms-pick-tile-list' && ($cmd['dms-pick-fresh'] ?? null) == ['action' => 'dms-pick-fresh', 'region' => 'dms-pick-tile-list', 'id' => $cid, 'adjust' => true]
-    && !isset($cmd['close-modal']), json_encode($env['commands'] ?? []));
+check('«Übernehmen», switch off: a new element in the slot, computed as the type its shape gives', ($env['status'] ?? '') === 'success' && $cid > 214 && (int) ($row['folder_id'] ?? 0) === 21 && ($row['profile'] ?? '') === 'tile-quer' && array_key_exists('t300', $row['variants'] ?? []), json_encode($env));
+check('… chosen at once: the field is filled, the picker closes, nobody is asked', $actions($env) === ['close-modal', 'set-value', 'replace-html', 'focus'] && ($env['commands'][1]['value'] ?? '') === (string) $cid, json_encode($env['commands'] ?? []));
 check('… owned by the person, the source named and untouched', (int) ($row['owner_id'] ?? 0) === 7 && (int) ($row['created_by'] ?? 0) === 7 && (int) ($row['meta']['copiedFrom'] ?? 0) === 203 && $rowOf(203) === $before);
-[, $html] = $adjustDialog($erna, $token, 'ids=' . $cid . '&region=dms-pick-tile-list');
-check('… the dialog says that a protected original becomes public', str_contains($html, 'Das Original ist geschützt. Die Kopie wird öffentlich ausgeliefert.'));
+$env = $copy($erna, $token, 203);
+check('the same original again, switch off: the same element, chosen', (int) ($env['data']['id'] ?? 0) === $cid && in_array('set-value', $actions($env), true) && count($storeDocs()) === $count + 1, json_encode($env));
+$env = $copy($erna, $token, 203, ['adjust_each' => '1']);
+$cmd = array_column($env['commands'] ?? [], null, 'action');
+check('… switch on: «Bild anpassen» for the existing one, told that it was there', ($cmd['dms-adjust'] ?? null) == ['action' => 'dms-adjust', 'id' => $cid, 'url' => '/backend/documents/drive/adjust?region=' . $region, 'known' => true]
+    && ($cmd['dms-pick-fresh'] ?? null) == ['action' => 'dms-pick-fresh', 'region' => $region, 'id' => $cid, 'adjust' => true] && !isset($cmd['close-modal']) && count($storeDocs()) === $count + 1, json_encode($env));
+[, $html] = $adjustDialog($erna, $token, "ids={$cid}&region={$region}&known={$cid}");
+check('… the dialog says that the change shows everywhere, and that a protected original is public here', str_contains($html, $sentence) && str_contains($html, 'Das Original ist geschützt. Die Kopie wird öffentlich ausgeliefert.'));
 [, $h] = $adjustDialog($erna, $token, 'ids=' . $cid);
 check('… only there, not in the Drive', !str_contains($h, 'Das Original ist geschützt'));
-$env = $apply($erna, $token, $html, $cid, 'dms-pick-tile-list', ['crop_x' => '4', 'crop_y' => '4', 'crop_w' => '300', 'crop_h' => '200']);
-check('… applied: the picker hears which picture', $actions($env) === ['refresh-region', 'dms-adjust-close', 'dms-adjusted'] && ($env['commands'][1]['id'] ?? null) === $cid && ($env['commands'][2]['region'] ?? '') === 'dms-pick-tile-list' && (int) ($env['commands'][2]['id'] ?? 0) === $cid, json_encode($env));
-$env = $copy($erna, $token, 203);
-check('the same original again: the same element', (int) ($env['data']['id'] ?? 0) === $cid && count($storeDocs()) === $count + 1, json_encode($env));
-$env = $copy($erna, $token, 200);
-[, $html] = $adjustDialog($erna, $token, 'ids=' . (int) ($env['data']['id'] ?? 0) . '&region=dms-pick-tile-list');
-check('a public original: no such sentence', str_contains($html, 'data-dms-adjust') && !str_contains($html, 'Das Original ist geschützt'));
+$env = $apply($erna, $token, $html, $cid, $region, ['crop_x' => '4', 'crop_y' => '4', 'crop_w' => '300', 'crop_h' => '200']);
+check('… applied: the picker hears which picture', $actions($env) === ['refresh-region', 'dms-adjust-close', 'dms-adjusted'] && ($env['commands'][1]['id'] ?? null) === $cid && ($env['commands'][2]['region'] ?? '') === $region && (int) ($env['commands'][2]['id'] ?? 0) === $cid, json_encode($env));
+$env = $copy($eddi, $eddiToken, 212, ['adjust_each' => '1']);
+check('… a colleague without `manage` on the existing one: chosen as it is, no dialog', $actions($env) === ['close-modal', 'set-value', 'replace-html', 'focus'] && ($env['commands'][1]['value'] ?? '') === '212' && count($storeDocs()) === $count + 1, json_encode($env, JSON_UNESCAPED_UNICODE));
+
+// The switch on, a picture that is not in the folder: nothing is stored before «Übernehmen» of the dialog.
+$stored = $storeDocs();
+/** The dialog a `dms-adjust` command opens, as the script asks for it. */
+$opened = static function (Closure $who, string $t, array $env) use ($adjustDialog, $actions): string {
+    $c = array_column($env['commands'] ?? [], null, 'action')['dms-adjust'] ?? null;
+    return $c === null ? '' : $adjustDialog($who, $t, substr((string) strstr($c['url'], '?'), 1) . '&ids=' . $c['id'])[1];
+};
+$island = static fn (string $html): array => preg_match('#<script type="application/json" data-adjust-data>(.*?)</script>#s', $html, $m) === 1 ? (array) json_decode($m[1], true) : [];
+$jsonTo = static fn (Closure $who, string $t, string $url, array $body): array => $json($who($url, (string) json_encode($body), array_merge($fetchHeaders($t), ['Content-Type: application/json'])));
+$env  = $copy($erna, $token, 200, ['adjust_each' => '1']);
+$cmd  = array_column($env['commands'] ?? [], null, 'action');
+check('switch on, a new picture: the dialog for the SOURCE, the picker waits for its copy', ($env['status'] ?? '') === 'success' && $actions($env) === ['dms-pick-fresh', 'dms-adjust']
+    && ($cmd['dms-pick-fresh'] ?? null) == ['action' => 'dms-pick-fresh', 'region' => $region, 'id' => 200, 'adjust' => true, 'take' => true]
+    && ($cmd['dms-adjust']['id'] ?? 0) === 200 && str_contains($cmd['dms-adjust']['url'] ?? '', "region={$region}&take=1&") && str_contains($cmd['dms-adjust']['url'] ?? '', 'slot=21'), json_encode($env));
+$html = $opened($erna, $token, $env);
+$cfg  = $island($html);
+check('… it has the types of the field\'s folder, the frame of the one its shape gives, no wrong sentence', str_contains($html, 'data-dms-adjust') && str_contains($html, 'data-adjust-type') && ($cfg['target'] ?? null) == ['w' => 300, 'h' => 200]
+    && !str_contains($html, 'Das Original ist geschützt') && !str_contains($html, $sentence), substr(strip_tags($html), 0, 400));
+[, $h] = $adjustDialog($erna, $token, substr((string) strstr($cfg['urls']['type'] ?? '', '?'), 1) . 'tile-hoch');
+check('… another «Bildtyp» of that folder', ($island($h)['target'] ?? null) == ['w' => 200, 'h' => 300], substr(strip_tags($h), 0, 300));
+preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $ec);
+$values = ['id' => 200, 'entity_csrf' => $ec[1] ?? '', 'image_type' => 'tile-quer', 'crop_x' => '10', 'crop_y' => '5', 'crop_w' => '300', 'crop_h' => '200', 'format' => '', 'quality' => '', 'sharpen' => ''];
+$env    = $jsonTo($erna, $token, $cfg['urls']['preview'] ?? '/', $values);
+[$s, $bytes] = $erna((string) ($env['data']['ours']['url'] ?? '/'), null, []);
+check('… its preview, and the files behind it', ($env['status'] ?? '') === 'success' && $s === 200 && strlen($bytes) === ($env['data']['ours']['bytes'] ?? -1), json_encode($env));
+preg_match('/<img src="([^"]+)"[^>]*data-adjust-stage-img/', $html, $im);
+[$s] = $erna(html_entity_decode($im[1] ?? '/', ENT_QUOTES), null, []);
+check('… its large picture', $s === 200, (string) $s);
+[, $h] = $adjustDialog($eddi, $eddiToken, substr((string) strstr($cmd['dms-adjust']['url'] ?? '', '?'), 1) . '&ids=202');
+check('… not for a source the person may not read', !str_contains($h, 'data-dms-adjust') && str_contains($h, 'gibt es hier nicht'), substr($h, 0, 300));
+foreach ([
+    ['without `write` on the folder', $leo, $leoToken, 'ids=200&take=1&target=tile&slot=21&public=1', 'nichts hochladen'],
+    ['a sealed source', $chef, $chefToken, 'ids=204&take=1&target=tile&slot=21&public=1', 'passt nicht'],
+    ['one too small for the folder', $erna, $token, 'ids=210&take=1&target=tile&slot=21&public=1', 'passt nicht'],
+    ['an unreadable folder', $erna, $token, 'ids=200&take=1&target=tile&slot=5', 'Ablageort nicht gefunden'],
+    ['no folder at all', $erna, $token, 'ids=200&take=1', 'Ablageort nicht gefunden'],
+    ['a folder that does not deliver publicly', $erna, $token, 'ids=200&take=1&target=tile&slot=25&public=1', 'liefert nicht öffentlich aus'],
+] as [$label, $who, $t, $q, $word]) {
+    [, $h] = $adjustDialog($who, $t, $q);
+    check("… a forged address, {$label}: no dialog, the reason", !str_contains($h, 'data-dms-adjust') && $says0((array) json_decode($h, true), $word), substr($h, 0, 300));
+    if ($who === $erna && str_starts_with($q, 'ids=200')) { // her token and stamp for picture 200 are right: the address alone is judged
+        $env = $jsonTo($erna, $token, '/backend/documents/drive/adjust-apply?' . $q, ['region' => $region, 'seen_at' => $rowOf(200)['checksum']] + $values);
+        check('… «Übernehmen» sent there: refused with it', ($env['status'] ?? '') !== 'success' && $says0($env, $word) && $storeDocs() === $stored, json_encode($env, JSON_UNESCAPED_UNICODE));
+    }
+}
+$env = $jsonTo($erna, $token, $cfg['urls']['discard'] ?? '/', ['id' => 200, 'entity_csrf' => $ec[1] ?? '']);
+check('… closed without «Übernehmen»: nothing was stored, no record touched', ($env['status'] ?? '') === 'success' && $storeDocs() === $stored, json_encode($env));
+$env = $apply($erna, $token, preg_replace('/name="seen_at" value="[^"]*"/', 'name="seen_at" value="x"', $html), 200, $region, ['crop_x' => '10', 'crop_y' => '5', 'crop_w' => '300', 'crop_h' => '200']);
+check('… the source got other bytes meanwhile: refused', ($env['status'] ?? '') === 'stale' && $storeDocs() === $stored, json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $apply($erna, $token, $html, 200, $region, ['crop_x' => '10', 'crop_y' => '5', 'crop_w' => '300', 'crop_h' => '200']);
+$new = (int) ($env['data']['id'] ?? 0);
+$row = $rowOf($new);
+check('«Übernehmen» of the dialog makes the copy, with this crop and set by a person', count($storeDocs()) === count($stored) + 1 && (int) ($row['folder_id'] ?? 0) === 21 && (int) ($row['meta']['copiedFrom'] ?? 0) === 200 && (int) ($row['owner_id'] ?? 0) === 7
+    && ($row['image']['crop'] ?? null) == ['x' => 10, 'y' => 5, 'w' => 300, 'h' => 200] && ($row['image']['cropAuto'] ?? null) === false && ($row['profile'] ?? '') === 'tile-quer' && isset($row['variants']['t300'], $row['variants']['t150']), json_encode($row));
+check('… its dialog closes, the picker hears of the copy by its source; the source is as it was', $actions($env) === ['refresh-region', 'dms-adjust-close', 'dms-adjusted'] && ($env['commands'][1]['id'] ?? 0) === 200
+    && $env['commands'][2] == ['action' => 'dms-adjusted', 'region' => $region, 'id' => $new, 'take' => 200] && $rowOf(200) == (array_column($stored, null, 'id')[200] ?? null), json_encode($env));
+$env = $apply($erna, $token, $html, 200, $region, ['crop_x' => '0', 'crop_y' => '0', 'crop_w' => '300', 'crop_h' => '200']);
+check('… once more from the same dialog: refused, no second copy, the first keeps its crop', $says0($env, 'inzwischen in diesem Ordner') && count($storeDocs()) === count($stored) + 1 && $rowOf($new) === $row, json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $json($choose($erna, $token, $slot + ['doc' => (string) $new]));
+check('… its choice fills the field', in_array('set-value', $actions($env), true), json_encode($env));
+
+[, $html] = $pick($erna, $token, $slot);
+$tabs2 = static fn (string $html): array => preg_match_all('#<a class="be-viewtabs__tab[^"]*" href="([^"]*)"#', $html, $m) ? array_map(static fn (string $u): bool => str_contains($u, 'adjust_each=1'), $m[1]) : [];
+$on    = static fn (string $html): ?bool => preg_match('#<input type="checkbox"[^>]*name="adjust_each"[^>]*>#', $html, $m) === 1 ? str_contains($m[0], ' checked') : null;
+check('the switch: off when the picker opens, on both tabs', $on($html) === false && $on($drive($erna, $token)) === false && $tabs2($html) === [false, false]);
+check('… on one tab, on the other', $on($pick($erna, $token, $slot + ['adjust_each' => '1'])[1]) === true && $on($h = $drive($erna, $token, ['adjust_each' => '1'])) === true && $tabs2($h) === [true, true]);
+check('… inside the copy form', preg_match('#<form method="post" action="[^"]*pick-copy".*?name="adjust_each".*?</form>#s', $h) === 1);
+check('… not where the folder has no image type', $on($drive($erna, $token, ['slot' => '22'])) === null);
 [$s] = $chef('/backend/documents/drive/pick-copy', $slot + ['doc' => '201', 'csrf_token' => $chefToken]);
 check('without the script: copied, back to the picker with the number', $s === 303 && count(array_filter($storeDocs(), static fn (array $r): bool => (int) ($r['meta']['copiedFrom'] ?? 0) === 201)) === 1, (string) $s);
 
@@ -711,7 +787,6 @@ check('… a folder without a type takes it as it is', ($env['status'] ?? '') ==
 $count  = count($storeDocs());
 $before = $storeDocs();
 $fresh  = $docNamed('neu.png', 21);
-$region = 'dms-pick-tile-list';
 $again  = static fn (Closure $who, string $t, array $q, string $name, string $bytes): array => $json($multipart($who, $t, $q + $slot, $name, $bytes));
 $env = $again($erna, $token, [], 'neu.png', TestPng::bytes(340, 220));
 $cmd = array_column($env['commands'] ?? [], null, 'action');
@@ -722,7 +797,6 @@ $env = $again($erna, $token, ['adjust_each' => '1'], 'neu.png', TestPng::bytes(3
 $cmd = array_column($env['commands'] ?? [], null, 'action');
 check('… switch on: «Bild anpassen» for the existing one, the choice waits for it', ($env['status'] ?? '') === 'duplicate' && ($cmd['dms-pick-fresh']['adjust'] ?? null) === true && ($cmd['dms-pick-fresh']['id'] ?? 0) === $fresh
     && ($cmd['dms-adjust'] ?? null) == ['action' => 'dms-adjust', 'id' => $fresh, 'url' => '/backend/documents/drive/adjust?region=' . $region, 'known' => true], json_encode($env));
-$sentence = 'Dieses Bild war schon im Ordner. Was du hier änderst, gilt überall, wo es verwendet wird.';
 [, $html] = $adjustDialog($erna, $token, "ids={$fresh}&region={$region}&known={$fresh}");
 check('… the dialog says before «Übernehmen» that the change shows wherever the picture is used', str_contains($html, 'data-dms-adjust') && str_contains($html, $sentence) && str_contains($html, '<input type="hidden" name="known" value="' . $fresh . '">'), substr(strip_tags($html), 0, 300));
 [, $h] = $adjustDialog($erna, $token, "ids={$fresh}&region={$region}");
@@ -1157,9 +1231,12 @@ $env = $json($choose($eddi, $eddiToken, $atGallery + ['doc' => '212']));
 check('… not with a picture of another folder', !in_array('set-value', $actions($env), true), json_encode($env));
 [, $html] = $area($eddi, $eddiToken, $plain + ['value' => (string) $first]);
 check('the window again, on the folder that is there now', $onArea($html, 'start', 'galerie') && str_contains($item($html, $first), 'aria-current') && str_contains($html, '<strong>galerie</strong>') && count($storeFolders()) === $before + 3, substr($words($html), 0, 300));
-$env = $json($erna('/backend/documents/drive/pick-copy', $atTeaser + ['doc' => '200'], $fetchHeaders($token)));
+$env  = $json($erna('/backend/documents/drive/pick-copy', $atTeaser + ['doc' => '200', 'adjust_each' => '1'], $fetchHeaders($token)));
+$html = $opened($erna, $token, $env);
+check('«Übernehmen» with the switch on: the dialog by the area, still no folder', in_array('dms-adjust', $actions($env), true) && $says($env, 'area_slot=teaser') && str_contains($html, 'data-dms-adjust') && count($storeFolders()) === $before + 3, json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $apply($erna, $token, $html, 200, 'dms-pick-pic-list', ['crop_x' => '10', 'crop_y' => '5', 'crop_w' => '300', 'crop_h' => '200']);
 $cp  = (int) ($env['data']['id'] ?? 0);
-check('«Übernehmen» makes the area\'s folder and puts the copy there', $cp > 0 && (int) ($rowOf($cp)['folder_id'] ?? 0) === $bySlug('inhalte/start/teaser') && ($rowOf($cp)['profile'] ?? '') === 'breit' && count($storeFolders()) === $before + 4 && in_array('dms-adjust', $actions($env), true), json_encode($env, JSON_UNESCAPED_UNICODE));
+check('… «Übernehmen» of the dialog makes the area\'s folder and puts the copy there', $cp > 0 && (int) ($rowOf($cp)['folder_id'] ?? 0) === $bySlug('inhalte/start/teaser') && ($rowOf($cp)['profile'] ?? '') === 'breit' && count($storeFolders()) === $before + 4 && in_array('dms-adjusted', $actions($env), true), json_encode($env, JSON_UNESCAPED_UNICODE));
 $env = $json($choose($erna, $token, $atTeaser + ['doc' => (string) $cp]));
 check('… the choice after «Bild anpassen» fills the field', in_array('set-value', $actions($env), true), json_encode($env, JSON_UNESCAPED_UNICODE));
 $atClip = ['area_slot' => 'clip', 'accept' => 'video'] + $atTeaser;
@@ -1530,6 +1607,7 @@ check('copyFrom: name, alt and caption carried, the source named, public', $made
 check('… its original is the source\'s, byte for byte; the public one is a copy without metadata', $made->getChecksum() === $docs->get(200)->getChecksum()
     && count(glob($site . '/data/blobs/0/' . $made->getId() . '/orig-*') ?: []) === 1, json_encode(array_map(basename(...), glob($site . '/data/blobs/0/' . $made->getId() . '/*') ?: [])));
 $e = PickerActivityHook::$events;
+check('… computed around the centre, marked as automatic', ($made->getImage()['cropAuto'] ?? null) === true);
 check('… one activity, `document.copied`, with target and source', count($e) === 1 && $e[0]->action === 'document.copied' && $e[0]->documentId === $made->getId() && $e[0]->folderId === 24 && $e[0]->sourceDocumentId === 200, json_encode($e));
 check('… once more: the same document, no activity', $copyOf(200, 24)->getId() === $made->getId() && count(PickerActivityHook::$events) === 1);
 $chefUser   = new AuthUser(['id' => 9, 'user_name' => 'chef', 'roles' => ['superUser'], 'realm' => AuthUser::REALM_BACKEND]);

@@ -294,7 +294,7 @@ for (const name of ['image-adjust', 'media-pick', 'media-field', 'video-assign',
 }
 FILES['/dms/pic.svg'] = ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1600"><rect width="1100" height="1600" fill="#777"/></svg>'];
 FILES['/dms/grid'] = (u) => ['text/html; charset=utf-8', '<div class="dms-pick__list" data-fetch-region="' + u.searchParams.get('region') + '" data-fetch-region-src="/dms/grid?region=' + u.searchParams.get('region') + '" data-dms-pick-grid><p>Einträge neu</p></div>'];
-const dms = { id: 100, stored: 0, applyNext: [], windowFails: false, wait: {}, log: [] };
+const dms = { id: 100, stored: 0, there: 0, copies: 0, applyNext: [], windowFails: false, wait: {}, log: [] };
 function dmsTpl(input) {
     const run = spawnSync('php', [join(ROOT, 'tests/support/dms-dialogs.php')], { input: JSON.stringify(input), encoding: 'utf8' });
     if (run.status !== 0) throw new Error('dms-dialogs.php: ' + (run.error || run.stderr || run.stdout));
@@ -305,6 +305,12 @@ const dmsLoad = (name, more = {}) => ({ action: 'load-script', src: '/assets/dms
 const dmsBehind = (target, id, video) => {
     const region = 'dms-pick-' + target + '-list';
     return [{ action: 'refresh-region', name: region }, ...(video ? [] : [{ action: 'dms-adjust-close', id }]), { action: 'dms-adjusted', region, id, ...(video ? { video: true } : {}) }];
+};
+/* The answer of a choice. */
+const dmsChosen = (target, id, origin) => {
+    const f = '#' + target;
+    return [{ action: 'close-modal' }, { action: 'set-value', target: f + ' [data-media-field-input]', value: String(id), origin },
+        { action: 'replace-html', target: f + ' [data-media-field-thumb]', html: '<span class="dms-media-field__thumb is-doc" data-media-field-thumb>Nr. ' + id + '</span>', origin }, { action: 'focus', target: f + ' [data-media-field-pick]', origin }];
 };
 function dmsRoute(req, res, u) {
     const action = u.pathname.replace('/backend/documents/drive/', ''), q = u.searchParams;
@@ -321,24 +327,28 @@ function dmsRoute(req, res, u) {
         const field = (name) => { const m = new RegExp('name="' + name + '"\\r\\n\\r\\n([^\\r]*)').exec(raw); return m ? m[1] : null; };
         const body = raw[0] === '{' ? JSON.parse(raw) : {};
         if (action === 'pick' && req.method === 'GET') {
-            html(dmsHtml(dmsTpl({ tpl: 'pick', target, origin: q.get('_origin') || '', drive: q.get('view') === 'drive' }), [...['image-adjust', 'media-pick', 'chunk-upload', 'video-assign'].map((n) => dmsLoad(n)), { action: 'bind-upload', selector: '#dms-pick-' + target }]));
+            html(dmsHtml(dmsTpl({ tpl: 'pick', target, origin: q.get('_origin') || '', drive: q.get('view') === 'drive', each: q.get('adjust_each') === '1' }), [...['image-adjust', 'media-pick', 'chunk-upload', 'video-assign'].map((n) => dmsLoad(n)), { action: 'bind-upload', selector: '#dms-pick-' + target }]));
         } else if (action === 'pick') {
-            const f = '#' + field('target'), origin = field('_origin');
-            json({ commands: [{ action: 'close-modal' }, { action: 'set-value', target: f + ' [data-media-field-input]', value: field('doc'), origin },
-                { action: 'replace-html', target: f + ' [data-media-field-thumb]', html: '<span class="dms-media-field__thumb is-doc" data-media-field-thumb>Nr. ' + field('doc') + '</span>', origin }, { action: 'focus', target: f + ' [data-media-field-pick]', origin }] });
+            json({ commands: dmsChosen(field('target'), field('doc'), field('_origin')) });
         } else if (action === 'pick-upload') {
             const id = ++dms.id, region = 'dms-pick-' + field('target') + '-list', adjust = field('adjust_each') === '1';
             json({ commands: [{ action: 'dms-pick-fresh', region, id, adjust }, ...(adjust ? [{ action: 'dms-adjust', id, url: '/backend/documents/drive/adjust?region=' + region }] : [])] });
         } else if (action === 'pick-copy') {
-            const id = ++dms.id, region = 'dms-pick-' + field('target') + '-list';
-            json({ commands: [{ action: 'dms-pick-fresh', region, id, adjust: true }, { action: 'dms-adjust', id, url: '/backend/documents/drive/adjust?region=' + region }] });
+            const source = Number(field('doc')), region = 'dms-pick-' + field('target') + '-list', url = '/backend/documents/drive/adjust?region=' + region;
+            if (field('adjust_each') !== '1') json({ commands: dmsChosen(field('target'), dms.there || (dms.copies++, ++dms.id), field('_origin')) });
+            else if (dms.there) json({ commands: [{ action: 'refresh-region', name: region }, { action: 'dms-pick-fresh', region, id: dms.there, adjust: true }, { action: 'dms-adjust', id: dms.there, url, known: true }] });
+            else json({ commands: [{ action: 'dms-pick-fresh', region, id: source, adjust: true, take: true }, { action: 'dms-adjust', id: source, url: url + '&take=1' }] });
         } else if (action === 'adjust') {
-            html(dmsHtml(dmsTpl({ tpl: 'adjust', ids: q.get('ids').split(','), pos: Number(q.get('pos') || 0), region: q.get('region') }), [dmsLoad('image-adjust', { init: 'dms-image-adjust', scope: '[data-z77-popup-body]' })]));
+            html(dmsHtml(dmsTpl({ tpl: 'adjust', ids: q.get('ids').split(','), pos: Number(q.get('pos') || 0), region: q.get('region'), known: q.get('known') || '', take: q.get('take') === '1' }), [dmsLoad('image-adjust', { init: 'dms-image-adjust', scope: '[data-z77-popup-body]' })]));
         } else if (action === 'adjust-preview') {
             json({ data: { original: { url: '/dms/pic.svg', bytes: 900000, cropped: true }, ours: { url: '/dms/pic.svg', bytes: 90000, w: 1100, h: 1600 } } });
         } else if (action === 'adjust-apply') {
             const ids = body.ids.split(','), next = ids.indexOf(String(body.id)) + 1;
-            if (next < ids.length) json({ commands: [{ action: 'dms-adjust-next', id: body.id, url: '/backend/documents/drive/adjust?ids=' + body.ids + (body.region ? '&region=' + body.region : '') + '&pos=' + next }] });
+            if (q.get('take') === '1') {   // only now the copy is stored
+                const region = body.region, id = ++dms.id;
+                dms.copies++;
+                json({ commands: [{ action: 'refresh-region', name: region }, { action: 'dms-adjust-close', id: Number(body.id) }, { action: 'dms-adjusted', region, id, take: Number(body.id) }] });
+            } else if (next < ids.length) json({ commands: [{ action: 'dms-adjust-next', id: body.id, url: '/backend/documents/drive/adjust?ids=' + body.ids + (body.region ? '&region=' + body.region : '') + '&pos=' + next }] });
             else if (!body.region) json({ commands: [{ action: 'close-modal' }] });   // the Drive: its panes follow, the dialog closes
             else json({ commands: dmsBehind(body.region.replace(/^dms-pick-(.*)-list$/, '$1'), Number(body.id)) });
         } else if (action === 'pick-chunk-begin') {
@@ -1331,6 +1341,10 @@ try {
         await click('#dms-pick-' + id + ' .dms-pick__tabs a:last-child');
         await until(`!!document.querySelector('#dms-pick-${id} [data-dms-pick-source]')`);
     };
+    const uploadTab = async (id) => {
+        await click('#dms-pick-' + id + ' .dms-pick__tabs a:first-child');
+        await until(`!!document.querySelector('#dms-pick-${id} form.is-scripted')`);
+    };
     const take = async (id, source) => {
         const zoom = '#dms-pick-' + id + '-zoom-' + source;
         await click('[data-dms-pick-tile="' + zoom.slice(1) + '"] .dms-pick__take');
@@ -1338,7 +1352,7 @@ try {
         await click(zoom + ' [name=doc]');
     };
     const formOpen = async () => {
-        Object.assign(dms, { stored: 0, applyNext: [], windowFails: false, wait: {}, log: [] });
+        Object.assign(dms, { stored: 0, there: 0, copies: 0, applyNext: [], windowFails: false, wait: {}, log: [] });
         await send('Page.navigate', { url: BASE + '/dms.html' });
         await until(`!!(window._Z77 && _Z77.upload && _Z77.dmsMediaField && document.readyState === 'complete' && document.getElementById('ptile'))`);
         await ev(`window.__asked = []; window.__answer = true; window.confirm = function (m) { window.__asked.push(m); return window.__answer; }; _Z77.core.popup.show(${JSON.stringify(DMS_FORM)}, '/x'); window.__form = document.getElementById('dform'); true`);
@@ -1399,6 +1413,62 @@ try {
     check('«Aus dem Drive» → «Übernehmen», standing on that tab: the dialog in front', await isLayers('2/1/1/0') && await until(READY), await layers());
     await click('[data-adjust-apply]');
     check('… applied: that picture is in the field', await until(`${VALUE('tile')} === '${dms.id}'`, 1500) && await isLayers('1/0/0/0') && await ev(DFORM_KEPT), [await ev(VALUE('tile')), await layers()]);
+
+    // One file per field: whatever way it came in, it is chosen and the picker closes (owner 2026-12-31).
+    const SWITCH = (id) => `document.querySelector('#dms-pick-${id} input[name="adjust_each"]').checked`;
+    await formOpen();
+    await pickOpen('tile', false);
+    await choose('#dms-pick-tile', ['eins.jpg']);
+    check('upload, switch off: chosen at once, the picker closes, no dialog', await isLayers('1/0/0/0') && await until(`${VALUE('tile')} !== ''`, 1500) && await ev(VALUE('tile')) === String(dms.id) && !dms.log.includes('adjust') && await ev(DFORM_KEPT), [await ev(VALUE('tile')), await layers(), dms.log]);
+    await pickOpen('tile', false);
+    await driveTab('tile');
+    check('«Aus dem Drive»: the switch is there, off', await ev(SWITCH('tile')) === false);
+    await take('tile', 11);
+    check('… switch off: the copy is chosen, the picker closes, no dialog', await isLayers('1/0/0/0') && await until(`${VALUE('tile')} === '${dms.id}'`, 1500) && dms.copies === 1 && !dms.log.includes('adjust') && await ev(DFORM_KEPT), [await ev(VALUE('tile')), await layers(), dms.copies, dms.log]);
+
+    await formOpen();
+    await pickOpen('tile');
+    await driveTab('tile');
+    check('the switch set on the first tab stands on «Aus dem Drive» too, no question asked', await ev(SWITCH('tile')) === true && await ev(ASKED) === 0, [await ev(SWITCH('tile')), await ev(ASKED)]);
+    await click('#dms-pick-tile .be-switch__track');
+    await uploadTab('tile');
+    check('… switched off there, off on the first', await ev(SWITCH('tile')) === false);
+    await driveTab('tile');
+    await click('#dms-pick-tile .be-switch__track');
+    await take('tile', 11);
+    check('… on: «Bild anpassen» for the picture of the Drive, nothing stored yet', await isLayers('2/1/1/0') && await until(READY) && dms.copies === 0, [await layers(), dms.copies]);
+    await esc();
+    check('… closed without «Übernehmen»: no copy, the field empty, the picker stays on its tab', await isLayers('1/1/0/0') && await steady('1/1/0/0') && dms.copies === 0 && !dms.log.includes('adjust-apply') && await ev(VALUE('tile')) === ''
+        && await ev(`!!document.querySelector('#dms-pick-tile [data-dms-pick-source]')`) && await ev(SWITCH('tile')) === true, [await layers(), dms.copies, dms.log]);
+    await take('tile', 12);
+    await isLayers('2/1/1/0');
+    await until(READY);
+    await click('[data-adjust-apply]');
+    check('… another one, «Übernehmen»: ONE copy, in the field, dialog and picker gone', await isLayers('1/0/0/0') && await until(`${VALUE('tile')} === '${dms.id}'`, 1500) && dms.copies === 1 && await ev(DFORM_KEPT), [await ev(VALUE('tile')), await layers(), dms.copies]);
+
+    await formOpen();
+    dms.there = 88;
+    await pickOpen('tile');
+    await driveTab('tile');
+    await take('tile', 11);
+    check('a picture that is in the folder already: its own dialog, told so', await isLayers('2/1/1/0') && await until(READY) && await ev(`document.querySelector('dialog[open] [data-dms-adjust] input[name="known"]').value`) === '88', await layers());
+    await click('[data-adjust-apply]');
+    check('… applied: that one is in the field, no copy', await until(`${VALUE('tile')} === '88'`, 1500) && await isLayers('1/0/0/0') && dms.copies === 0, [await ev(VALUE('tile')), dms.copies]);
+    await pickOpen('tile2', false);
+    await driveTab('tile2');
+    await take('tile2', 11);
+    check('… switch off: chosen as it is', await until(`${VALUE('tile2')} === '88'`, 1500) && await isLayers('1/0/0/0') && dms.copies === 0, [await ev(VALUE('tile2')), dms.copies]);
+
+    await formOpen();
+    await pickOpen('tile');
+    await driveTab('tile');
+    dms.wait = { adjust: 900 };
+    await take('tile', 11);
+    for (let i = 0; i < 60 && !dms.log.includes('adjust'); i++) await sleep(50);
+    await esc();
+    await sleep(1200);
+    check('the picker closed before the dialog arrives: nothing opens, nothing is stored', dms.log.includes('adjust') && await layers() === '1/0/0/0' && dms.copies === 0 && await ev(VALUE('tile')) === '' && await ev(DFORM_KEPT), [await layers(), dms.copies]);
+    dms.wait = {};
 
     await formOpen();
     await pickOpen('tile');
@@ -1677,7 +1747,7 @@ try {
     const SLOT_KEPT = `(function(){var f=document.getElementById('slotform'), t=document.getElementById('slottext'); return !!f && f===window.__form && t.value.length===7 && t.value.indexOf('x')>=0;})()`;
     const editorOpen = async () => {
         inFrame = false;
-        Object.assign(dms, { stored: 0, applyNext: [], windowFails: false, wait: {}, log: [] });
+        Object.assign(dms, { stored: 0, there: 0, copies: 0, applyNext: [], windowFails: false, wait: {}, log: [] });
         await send('Page.navigate', { url: BASE + '/site.html' });
         await until(`document.readyState === 'complete' && !!document.querySelector('.z77-ce-btn')`);
         await click('.z77-ce-btn');
@@ -1712,9 +1782,18 @@ try {
     check('… × closes it only, the picker stays', await isLayers('0/1/0/0') && await editorIs(1) && await ev(SLOT_KEPT), await state());
     await driveTab('tile2');
     await take('tile2', 11);
-    check('«Aus dem Drive» → «Übernehmen», standing on that tab: the dialog in front', await isLayers('1/1/1/0') && await until(READY) && await ev(SLOT_KEPT), await state());
+    check('«Aus dem Drive» → «Übernehmen», standing on that tab: the dialog in front', await isLayers('1/1/1/0') && await until(READY) && await ev(SLOT_KEPT) && dms.copies === 0, await state());
+    await esc();
+    check('… closed without «Übernehmen»: nothing stored, the picker stays', await isLayers('0/1/0/0') && await steady('0/1/0/0') && dms.copies === 0 && await editorIs(1) && await ev(SLOT_KEPT), [await state(), dms.copies]);
+    await take('tile2', 12);
+    await isLayers('1/1/1/0');
+    await until(READY);
     await click('[data-adjust-apply]');
     check('… applied: that picture is in the field, the first field keeps its own', await until(`!!document.querySelector('#tile2') && ${VALUE('tile2')} === '${dms.id}'`, 1500) && await isLayers('0/0/0/0') && await ev(`!!${VALUE('tile')}`) && await ev(SLOT_KEPT), await state());
+    await pickOpen('tile', false);
+    await driveTab('tile');
+    await take('tile', 11);
+    check('… switch off: chosen at once, the picker closes, the editor stays', await isLayers('0/0/0/0') && await until(`${VALUE('tile')} === '${dms.id}'`, 1500) && dms.copies === 2 && await editorIs(1) && await ev(SLOT_KEPT), [await state(), dms.copies]);
 
     await editorOpen();
     await pickOpen('tile');

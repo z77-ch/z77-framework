@@ -10,6 +10,9 @@
  * be taken the second is not there, and the first stands without a tab bar. A folder without a
  * configured type has no type lines, a slot that cannot open shows the sentence and nothing else.
  *
+ * «Bilder einzeln anpassen» stands on both tabs and is one state: the tab links carry it (`adjust_each=1`),
+ * `media-pick.js` keeps them in step with the switch. It belongs to the open picker, nothing stores it.
+ *
  * `data-dms-pick` + `data-dms-pick-take`: `media-pick.js` sends the choice form for an element that
  * has just come into the folder — the same request as the click on its tile.
  *
@@ -23,10 +26,11 @@
  * @var string      $title
  * @var string|null $refusal     why there is no picker here: shown alone
  * @var bool        $drive       the tab «Aus dem Drive»
+ * @var bool        $adjustEach  the switch «Bilder einzeln anpassen» stands on
  * @var bool        $sourceTab   whether there is that tab
  * @var string|null $uploadNote  why nothing can come into the folder
  * @var array{name: string, up: list<string>, mode: string} $folder  tab «In diesem Ordner», as all below
- * @var list<string> $imageLine  «Kachel hoch · 1100 × 1600 · WebP», one per image type
+ * @var list<string> $imageLine  «Kachel hoch · 1100 × 1600 · WebP», one per image type; on both tabs, [] = no switch
  * @var list<string> $videoLine  one per video type
  * @var list<string> $passLine   one per pass-through type
  * @var string|null $videoNote   the field holds a video: new films add to it, or why they cannot
@@ -44,6 +48,8 @@ $winAttr = !empty($window)
     : '';
 $modeLabel = ['public' => 'öffentlich', 'protected' => 'geschützt', 'sealed' => 'versiegelt'];
 $modeBadge = ['public' => 'badge--success', 'protected' => 'badge--muted', 'sealed' => 'badge--warning'];
+$switch = ['part' => 'switch', 'typeLine' => $imageLine ?? [], 'checked' => !empty($adjustEach)];
+$each   = !empty($adjustEach) ? ['adjust_each' => '1'] : [];
 $tab = static fn (string $text, string $href, bool $active): string => '<a class="be-viewtabs__tab' . ($active ? ' is-active' : '') . '" href="' . e($href) . '" data-window-link'
     . ($active ? ' aria-current="page"' : '') . '>' . e($text) . '</a>';
 ?>
@@ -53,8 +59,8 @@ $tab = static fn (string $text, string $href, bool $active): string => '<a class
     <?php else: ?>
     <?php if ($sourceTab): ?>
     <nav class="be-viewtabs dms-pick__tabs" aria-label="Woher">
-        <?= $tab('In diesem Ordner', MediaField::url($pickUrl, $keep), !$drive) ?>
-        <?= $tab('Aus dem Drive', MediaField::url($pickUrl, $keep + ['view' => 'drive']), $drive) ?>
+        <?= $tab('In diesem Ordner', MediaField::url($pickUrl, $keep + $each), !$drive) ?>
+        <?= $tab('Aus dem Drive', MediaField::url($pickUrl, $keep + ['view' => 'drive'] + $each), $drive) ?>
     </nav>
     <?php endif; ?>
     <section class="dms-pick__main" aria-label="<?= $drive ? 'Aus dem Drive' : 'In diesem Ordner' ?>">
@@ -67,6 +73,11 @@ $tab = static fn (string $text, string $href, bool $active): string => '<a class
             <?php foreach ($keep as $name => $value): ?>
             <input type="hidden" name="<?= e($name) ?>" value="<?= e((string) $value) ?>">
             <?php endforeach; ?>
+            <?php if ($switch['typeLine'] !== []): ?>
+            <div class="be-form__grid be-form__grid--single">
+                <?= $this->partial('partials/uploadImageType', $switch, MediaField::NS) ?>
+            </div>
+            <?php endif; ?>
         </form>
         <?= $this->partial('Documents/DriveController/_pickSource', $sources, MediaField::NS) ?>
         <?php endif; ?>
@@ -85,7 +96,7 @@ $tab = static fn (string $text, string $href, bool $active): string => '<a class
             <?php if ($videoNote !== null): ?>
             <p class="be-form__hint" data-dms-pick-video><?= e($videoNote) ?></p>
             <?php endif; ?>
-            <?= $this->partial('partials/uploadImageType', ['part' => 'switch', 'typeLine' => $imageLine], MediaField::NS) ?>
+            <?= $this->partial('partials/uploadImageType', $switch, MediaField::NS) ?>
         </div>
         <?php $uploadFields = (string) ob_get_clean(); ?>
         <?= $this->partial('partials/upload', ['policy' => $uploadPolicy, 'fields' => $uploadFields] + ($videoTransport !== null

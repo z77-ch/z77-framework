@@ -6,8 +6,8 @@
  * for and not a copy of it. Reads one JSON object from stdin, writes the HTML:
  *
  *   {tpl: 'field', id, slot}                        partials/mediaField
- *   {tpl: 'pick', target, origin, drive}            _pickSlot, its grid a stand-in with the same hooks; `drive` = the tab «Aus dem Drive» with two tiles
- *   {tpl: 'adjust', ids, pos, region, known, notice}  _adjust of the picture `ids[pos]`; the last two may be left out
+ *   {tpl: 'pick', target, origin, drive, each}      _pickSlot, its grid a stand-in with the same hooks; `drive` = the tab «Aus dem Drive» with two tiles, `each` = the switch on
+ *   {tpl: 'adjust', ids, pos, region, known, notice, take}  _adjust of the picture `ids[pos]`; the last three may be left out; `take` = not copied yet
  *   {tpl: 'video', uploads, doc, url, name}         _video; `doc` = a stored video that plays `url`
  *   {tpl: 'video-parts', uploads, name}             the three parts of _videoPart as a JSON list
  *   {tpl: 'bare', main, head, jsFooter}             module-backend's html-bare-skeleton around `main` (section 19)
@@ -73,7 +73,7 @@ if ($in['tpl'] === 'bare') {
     $find   = (new ListDefinition('dms-pick-source', [Column::search('f_name', 'Dateiname', '1fr', 'newest', Parsers::text())], 'newest', 200))->read([]);
     echo $renderer->partial('Documents/DriveController/_pickSlot', [
         'target' => $target, 'keep' => $keep, 'pickUrl' => DRIVE . '/pick', 'rootDomId' => 'dms-pick-' . $target, 'region' => 'dms-pick-' . $target . '-list',
-        'formId' => 'dms-pick-' . $target . '-form', 'window' => true, 'title' => 'Bild auswählen', 'refusal' => null, 'drive' => !empty($in['drive']), 'sourceTab' => true, 'uploadNote' => null,
+        'formId' => 'dms-pick-' . $target . '-form', 'window' => true, 'title' => 'Bild auswählen', 'refusal' => null, 'drive' => !empty($in['drive']), 'adjustEach' => !empty($in['each']), 'sourceTab' => true, 'uploadNote' => null,
         'folder' => ['id' => 21, 'name' => 'Kachel', 'up' => [], 'mode' => 'public'], 'imageLine' => ['Kachel · 1100 × 1600 · JPG'], 'videoLine' => ['Kachel Video'], 'videoNote' => null,
         'uploadPolicy' => new UploadPolicy(endpoint: DRIVE . '/pick-upload', field: 'files', multiple: true), 'videoTransport' => $chunks($target, false),
         'grid' => ['region' => 'dms-pick-' . $target . '-list'], 'csrfToken' => 'x',
@@ -95,7 +95,7 @@ if ($in['tpl'] === 'bare') {
         'defaults' => ['format' => 'jpg', 'quality' => ['jpg' => 60, 'webp' => 75], 'sharpen' => 'medium'], 'formats' => ['jpg', 'webp', 'png'], 'qualities' => [60, 75, 90],
         'seenAt' => 's', 'typeLabel' => 'Kachel', 'counter' => count($ids) > 1 ? ($pos + 1) . ' von ' . count($ids) : '', 'file' => 'Bild ' . $ids[$pos], 'idsCsv' => implode(',', $ids),
         'nextUrl' => $pos + 1 < count($ids) ? $url . ($pos + 1) : null, 'typeOptions' => [], 'typeChosen' => false, 'typeUrl' => $url . $pos . '&type=', 'region' => $region, 'known' => (string) ($in['known'] ?? ''), 'notice' => $in['notice'] ?? null,
-        'stageUrl' => '/dms/pic.svg', 'applyUrl' => DRIVE . '/adjust-apply', 'previewUrl' => DRIVE . '/adjust-preview', 'discardUrl' => DRIVE . '/adjust-discard', 'entityCsrf' => 'x',
+        'stageUrl' => '/dms/pic.svg', 'applyUrl' => DRIVE . '/adjust-apply' . (!empty($in['take']) ? '?take=1' : ''), 'previewUrl' => DRIVE . '/adjust-preview', 'discardUrl' => DRIVE . '/adjust-discard', 'entityCsrf' => 'x',
     ]]);
 } else {
     $target  = (string) ($in['target'] ?? 'tile');
