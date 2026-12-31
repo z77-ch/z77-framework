@@ -352,7 +352,7 @@ $roleAce = static fn (string $role): ?string => (array_values(array_filter($aces
     && (int) ($a['resource_id'] ?? 0) === $cid && ($a['subject_type'] ?? '') === 'role' && ($a['subject_id'] ?? '') === $role))[0] ?? [])['rights'] ?? null;
 check('… granted: `editor` write, `admin` manage on the new partition', $roleAce('editor') === 'write' && $roleAce('admin') === 'manage', json_encode($aces));
 [, $html] = $click($reto, $retoToken, 'start', 'slider');
-check('start › slider: the window names <content>/start/slider before it is there, two tabs, no folder tree', $bySlug('start') === -1 && str_contains($html, 'Inhalte › start › </span><strong>slider</strong>') && str_contains($html, '>In diesem Ordner</a>') && str_contains($html, '>Aus dem Drive</a>')
+check('start › slider: the window names <content>/start/slider before it is there, two tabs, no folder tree', $bySlug('start') === -1 && str_contains($html, 'Inhalte › start › </span><strong>slider</strong>') && str_contains($html, '>Hochladen</a>') && str_contains($html, '>Aus dem Drive</a>')
     && !str_contains($html, 'dms-pick__tree'), substr($html, 0, 400));
 $up      = $upload('start', 'slider', 'Redaktor.png', TestPng::bytes(80, 50));
 $slider  = $bySlug('start/slider');

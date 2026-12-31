@@ -5,7 +5,7 @@
  * ({@see _pick.tpl.php}: same mask, same choice form, same grid), without a tree: the folder is the
  * field's, the head only says where one is.
  *
- * Two tabs, links that load this window again: «In diesem Ordner» (the upload into the folder and its
+ * Two tabs, links that load this window again: «Hochladen» (the upload into the folder and its
  * elements, a click chooses; a content area's folder may be still to come, `folder` is then its place) and «Aus dem Drive» ({@see _pickSource.tpl.php}). Where no picture can
  * be taken the second is not there, and the first stands without a tab bar. A folder without a
  * configured type has no type lines, a slot that cannot open shows the sentence and nothing else.
@@ -29,7 +29,7 @@
  * @var bool        $adjustEach  the switch «Bilder einzeln anpassen» stands on
  * @var bool        $sourceTab   whether there is that tab
  * @var string|null $uploadNote  why nothing can come into the folder
- * @var array{name: string, up: list<string>, mode: string} $folder  tab «In diesem Ordner», as all below
+ * @var array{name: string, up: list<string>, mode: string} $folder  tab «Hochladen», as all below
  * @var list<string> $imageLine  «Kachel hoch · 1100 × 1600 · WebP», one per image type; on both tabs, [] = no switch
  * @var list<string> $videoLine  one per video type
  * @var list<string> $passLine   one per pass-through type
@@ -59,11 +59,11 @@ $tab = static fn (string $text, string $href, bool $active): string => '<a class
     <?php else: ?>
     <?php if ($sourceTab): ?>
     <nav class="be-viewtabs dms-pick__tabs" aria-label="Woher">
-        <?= $tab('In diesem Ordner', MediaField::url($pickUrl, $keep + $each), !$drive) ?>
+        <?= $tab('Hochladen', MediaField::url($pickUrl, $keep + $each), !$drive) ?>
         <?= $tab('Aus dem Drive', MediaField::url($pickUrl, $keep + ['view' => 'drive'] + $each), $drive) ?>
     </nav>
     <?php endif; ?>
-    <section class="dms-pick__main" aria-label="<?= $drive ? 'Aus dem Drive' : 'In diesem Ordner' ?>">
+    <section class="dms-pick__main" aria-label="<?= $drive ? 'Aus dem Drive' : 'Hochladen' ?>">
         <?php if ($drive): ?>
         <?php if ($sources === null): ?>
         <p class="be-form__hint dms-pick__note"><?= e((string) $uploadNote) ?></p>

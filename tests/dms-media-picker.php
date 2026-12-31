@@ -604,7 +604,7 @@ $docNamed = static fn (string $name, int $folder): int => (int) (array_values(ar
 check('the window: named after the field, mask and entity as without a slot', $s === 200 && str_contains($html, 'data-window="dms-pick"')
     && str_contains($html, 'data-window-entity="media-field:tile"') && str_contains($html, 'data-window-title="Kachel auswählen"'), "{$s} " . substr($html, 0, 400));
 check('… no tree; the path leads to the folder, with its delivery', !str_contains($html, 'dms-pick__tree') && str_contains($html, '<span class="dms-pick__up">Elemente › Haus › </span><strong>Kachel</strong>') && str_contains($html, '>öffentlich<'));
-check('… two tabs, «In diesem Ordner» first and active', preg_match('#<nav class="be-viewtabs[^>]*>\s*<a class="be-viewtabs__tab is-active"[^>]*data-window-link aria-current="page">In diesem Ordner</a>\s*<a class="be-viewtabs__tab" href="[^"]*view=drive"[^>]*>Aus dem Drive</a>#', $html) === 1);
+check('… two tabs, «Hochladen» first and active', preg_match('#<nav class="be-viewtabs[^>]*>\s*<a class="be-viewtabs__tab is-active"[^>]*data-window-link aria-current="page">Hochladen</a>\s*<a class="be-viewtabs__tab" href="[^"]*view=drive"[^>]*>Aus dem Drive</a>#', $html) === 1);
 check('… the type lines: a label from the config, else the name as words; the video\'s sizes in the order of the config', str_contains(strip_tags($html), 'Bildtypen: Tile hoch · 200 × 300 · WebP, Breite Kachel · 300 × 200 · WebP')
     && str_contains(strip_tags($html), 'Videotyp: Kachel Video · 550 × 800, 1100 × 1600 · MP4'), substr(strip_tags($html), 0, 600));
 check('… the hint asks for the least of both types, not opaque', str_contains(html_entity_decode($html, ENT_QUOTES | ENT_HTML5), 'data-upload-image="{"width":200,"height":200}"'));
@@ -1130,7 +1130,7 @@ $gone = static fn (): bool => count($storeFolders()) === $before && $bySlug('inh
 check('«Auswählen …» on a new installation: the window stands, no folder is made, not even the partition', $s === 200 && $onArea($html, 'start', 'galerie') && $gone(), "{$s} " . count($storeFolders()) . ' ' . substr($words($html), 0, 300));
 check('… a folder the request names changes nothing', !str_contains($html, 'value="21"') && !str_contains($html, 'name="root"') && !str_contains($html, 'name="folder"'));
 check('… the picker\'s window: name, both tabs, no tree, the place it will have', str_contains($html, 'data-window="dms-pick"') && str_contains($html, 'data-window-entity="media-field:pic"') && str_contains($html, 'data-window-title="Bild auswählen"')
-    && str_contains($html, '>In diesem Ordner</a>') && str_contains($html, '>Aus dem Drive</a>') && !str_contains($html, 'dms-pick__tree') && str_contains($html, 'Inhalte › start › </span><strong>galerie</strong>') && str_contains($html, '>öffentlich<'), substr($html, 0, 600));
+    && str_contains($html, '>Hochladen</a>') && str_contains($html, '>Aus dem Drive</a>') && !str_contains($html, 'dms-pick__tree') && str_contains($html, 'Inhalte › start › </span><strong>galerie</strong>') && str_contains($html, '>öffentlich<'), substr($html, 0, 600));
 check('… the upload zone, an empty folder', str_contains($html, 'data-upload=') && str_contains($html, 'In diesem Ordner liegt noch keine Datei.') && !str_contains($html, 'type-hint'), substr($words($html), 0, 400));
 [$s, $html] = $eddi('/backend/documents/drive/pick-area?' . http_build_query($plain), null, ['Sec-Fetch-Mode: navigate']);
 check('… without the script: a page with the same picker', $s === 200 && str_contains($html, 'data-dms-pick=') && str_contains($html, '<html') && $gone(), "{$s} " . substr($html, 0, 200));
@@ -1158,7 +1158,7 @@ foreach ([
     ['a video field of a folder without a list', $plain + ['accept' => 'video'], 'Dieses Feld nimmt nur Videos.'],
 ] as [$label, $q, $sentence]) {
     [$s, $html] = $pick($erna, $token, $q);
-    check("no picture possible — {$label}: «In diesem Ordner» alone, no tab bar", $s === 200 && $tabs($html) === [false, false] && str_contains($html, 'aria-label="In diesem Ordner"') && str_contains($html, 'data-dms-pick-grid'), json_encode($tabs($html)) . ' ' . substr($words($html), 0, 300));
+    check("no picture possible — {$label}: «Hochladen» alone, no tab bar", $s === 200 && $tabs($html) === [false, false] && str_contains($html, 'aria-label="Hochladen"') && str_contains($html, 'data-dms-pick-grid'), json_encode($tabs($html)) . ' ' . substr($words($html), 0, 300));
     [$s, $html] = $pick($erna, $token, $q + ['view' => 'drive', 'f_name' => 'scheune']);
     check('… asked for all the same: refused with the reason', $s === 200 && $noDrive($html, $sentence), substr($words($html), 0, 300));
     $env = $json($erna('/backend/documents/drive/pick-copy', $q + ['doc' => '200'], $fetchHeaders($token)));

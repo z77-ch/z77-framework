@@ -38,7 +38,7 @@ use Z77\Core\DI,
  * judged again every time ({@see pickSlotFolder()}).
  *
  * Two tabs, each a load of the same window:
- *   - «In diesem Ordner» — the folder's elements (a click chooses, as in the picker without a slot)
+ *   - «Hochladen» — the folder's elements (a click chooses, as in the picker without a slot)
  *     and the upload into it, films through {@see MediaVideoTrait};
  *   - «Aus dem Drive» (`view=drive`) — the pictures of the whole readable Drive that fit
  *     ({@see MediaSources}), as tiles with an enlargement; only its «Übernehmen» takes one. Not there,
@@ -451,7 +451,7 @@ trait MediaSlotTrait
     }
 
     /**
-     * The tab «In diesem Ordner».
+     * The tab «Hochladen».
      *
      * @param array<string, mixed>  $state
      * @param array<string, string> $keep
