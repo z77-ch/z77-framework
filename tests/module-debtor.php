@@ -8827,6 +8827,52 @@ $biCommands = $biAnswer instanceof \Z77\Core\Http\Response\FetchResponse ? (fn()
 check('BI12 … fetched, only the row and the bar are replaced, and the new row\'s forms carry the same list address; the bar still says that the hidden ones are included',
     count($biCommands) === 2 && str_contains($biCommands[0]['html'] ?? '', 'data-fetch-post="' . $biUrl[1] . '"') && str_contains($biCommands[1]['html'] ?? '', '>Alle 2 verbuchen<'));
 
+// BANK-ASSIGN-ROW-001: a matched row names its invoice in the field, and a number that is none is refused as such.
+$biTxA    = (int) $db->fetchOne('SELECT id FROM bank_transaction WHERE message_id = ? AND position = 1', [$biMsg]);
+$biStored = fn(int $id): array => $db->fetchAssociative('SELECT state, invoice_id, note FROM bank_transaction WHERE id = ?', [$id]);
+$biField  = function (string $html): ?string {   // the value of the VISIBLE number field
+    return preg_match('~<input class="be-input[^>]*name="number"[^>]*>~', $html, $tag) === 1 && preg_match('~ value="([^"]*)"~', $tag[0], $value) === 1 ? $value[1] : null;
+};
+$biAssign = function (int $id, mixed $number, bool $fetch = false) use ($useRequest, $bankHost, $biMsg): array {
+    $body = ['transaction' => $id, 'number' => $number];
+    $GLOBALS['z77TestFetch'] = $fetch;
+    $GLOBALS['z77TestJson']  = $fetch ? $body : [];
+    $useRequest(['id' => (string) $biMsg], $fetch ? [] : $body);
+    $host = $bankHost();
+    $host->assignAction();
+    $GLOBALS['z77TestFetch'] = false;
+    $GLOBALS['z77TestJson']  = [];
+    return array_slice($host->messageService->flashes[0] ?? [], 0, 2);
+};
+$biRowA = $biMain($biDetail(['f_nr' => '1']));
+$biRowT = $biMain($biDetail(['f_nr' => '2']));
+check('BI12b the field «Re-Nr.»: a matched row carries the number of its invoice, an unmatched one is empty with the placeholder; both offer «Zuordnen», and the browser does not send an empty field',
+    $biField($biRowA) === (string) $biA->getNumber() && $biField($biRowT) === '' && str_contains($biRowT, 'placeholder="Re-Nr."')
+    && substr_count($biRowA, '>Zuordnen</button>') === 1 && substr_count($biRowT, '>Zuordnen</button>') === 1
+    && preg_match('~name="number"[^>]* required~', $biRowA) === 1 && preg_match('~name="number"[^>]* required~', $biRowT) === 1,
+    json_encode([$biField($biRowA), $biField($biRowT)]));
+$biBefore = $biStored($biTx);
+$biWrong  = [];
+foreach (['', '   ', '0', '000', 'abc', '12abc', '-5', '1.5', '99999999999999999999', ['7'], null] as $number) {
+    foreach ([false, true] as $fetch) {
+        if ($biAssign($biTx, $number, $fetch) !== ['error', 'Rechnungsnummer eingeben.']) { $biWrong[] = [$number, $fetch]; }
+    }
+}
+if ($biAssign($biTx, 0, true) !== ['error', 'Rechnungsnummer eingeben.']) { $biWrong[] = [0, true]; }
+check('BI12c «Zuordnen» with no number (empty, blanks, 0, letters, negative, a fraction, absurdly long, no string at all), page POST and fetched: the server refuses with «Rechnungsnummer eingeben.», nothing changes; a real number nobody has keeps «Rechnung … gibt es nicht.»',
+    $biWrong === [] && $biStored($biTx) === $biBefore && $biAssign($biTx, '999999') === ['error', 'Rechnung 999999 gibt es nicht.'], json_encode($biWrong));
+$biKeptA = $biStored($biTxA);
+$biSame  = $biAssign($biTxA, (string) $biA->getNumber());
+$biSameA = $biStored($biTxA);
+$biMoved = $biAssign($biTxA, ' ' . $biB->getNumber() . ' ', true);
+$biMoveA = $biStored($biTxA);
+$biBackA = $biAssign($biTxA, (string) $biA->getNumber());
+check('BI12d a matched row: «Zuordnen» with the unchanged number changes nothing (the import\'s note stays), another number re-assigns it — and back',
+    ($biSame[0] ?? '') === 'success' && $biSameA === $biKeptA && ($biMoved[0] ?? '') === 'success' && (int) $biMoveA['invoice_id'] === (int) $biB->getId() && $biMoveA['state'] === 'matched'
+    && ($biBackA[0] ?? '') === 'success' && (int) $biStored($biTxA)['invoice_id'] === (int) $biA->getId(), json_encode([$biKeptA, $biSameA, $biMoveA], JSON_UNESCAPED_UNICODE));
+preg_match('~ ([\d.]+)rem minmax\([^)]*\)$~', \Z77\Module\Debtor\Ui\BankTransactionListing::definition('CHF')->tracks()[0], $biStatus);   // the last but one track
+check('BI12e «Status» holds «nicht zugeordnet» with its sign: 155.7px + the row gap .6rem inside the track (measured in Chrome, Instrument Sans 600 at 16px) — at least 11rem, a reserve of about 10px', (float) ($biStatus[1] ?? 0) >= 11.0, json_encode($biStatus));
+
 // The booking itself, with a search in the address that shows only ONE of the two.
 $useRequest(['id' => (string) $biMsg, 'f_payer' => 'ahorn', 'state' => 'matched', 'page' => '2'], []);
 $biBook = $bankHost();

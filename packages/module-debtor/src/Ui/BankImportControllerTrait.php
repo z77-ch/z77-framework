@@ -492,9 +492,11 @@ trait BankImportControllerTrait
         if ($message === null || !DI::getRequest()->isPost()) {
             return $this->bankMessageNotFound();
         }
-        $post = $this->bankRowPost();
+        $post   = $this->bankRowPost();
+        $number = $post['number'] ?? '';
         try {
-            $transaction = $this->bankImportService()->assign((int) ($post['transaction'] ?? 0), (int) ($post['number'] ?? 0));
+            // As typed, no cast: the service refuses what is no number (BANK-ASSIGN-ROW-001).
+            $transaction = $this->bankImportService()->assign((int) ($post['transaction'] ?? 0), is_string($number) || is_int($number) ? $number : '');
 
             return $this->bankRowAnswer($message, $transaction, 'Transaktion ' . $transaction->getPosition() . ' zugeordnet: ' . $transaction->getInvoice()?->documentName());
         } catch (DebtorException $e) {

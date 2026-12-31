@@ -211,12 +211,20 @@ final class BankImportService
 
     /**
      * The office names the invoice (by document number) for a transaction
-     * that is not booked.
+     * that is not booked. $documentNumber may be what a person typed: the
+     * check that it IS a number stands here, for every caller
+     * (BANK-ASSIGN-ROW-001). A transaction already matched to that invoice
+     * stays as it is, its note included.
      *
-     * @throws BankImportRefusedException NOT_FOUND | STATE | INVOICE_UNKNOWN | INVOICE_NOT_FINAL
+     * @throws BankImportRefusedException NUMBER_MISSING | NOT_FOUND | STATE | INVOICE_UNKNOWN | INVOICE_NOT_FINAL
      */
-    public function assign(int $transactionId, int $documentNumber): BankTransaction
+    public function assign(int $transactionId, int|string $documentNumber): BankTransaction
     {
+        $typed          = trim((string) $documentNumber);
+        $documentNumber = preg_match('/^\d{1,10}$/D', $typed) === 1 ? (int) $typed : 0;   // 10 digits: what a QR reference holds
+        if ($documentNumber === 0) {
+            throw new BankImportRefusedException(BankImportRefusedException::NUMBER_MISSING, 'Rechnungsnummer eingeben.');
+        }
         $invoice = $this->invoices()->findPayableByNumber($documentNumber);
         if ($invoice === null) {
             throw new BankImportRefusedException(BankImportRefusedException::INVOICE_UNKNOWN, "Rechnung {$documentNumber} gibt es nicht.");
@@ -241,6 +249,9 @@ final class BankImportService
         return $this->em->getTransaction(BankMessage::class)->run(function () use ($transactionId, $messageId, $invoice): BankTransaction {
             $this->messages()->lockRow($messageId);   // the FIRST lock — see the class docblock
             $transaction = $this->openTransaction($transactionId);
+            if ($transaction->state() === TransactionState::Matched && $transaction->getInvoice()?->getId() === $invoice->getId()) {
+                return $transaction;   // the pre-filled number sent unchanged — how the import matched it stays readable
+            }
             // What the import found on an unmatched credit stays readable — a duplicate delivery above all
             // (BANK-IMPORT-DUP-002); the office's act is appended. A re-assignment of a matched one starts afresh.
             $assigned = 'Manuell zugeordnet.';
