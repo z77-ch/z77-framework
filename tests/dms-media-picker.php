@@ -1494,10 +1494,17 @@ $js = (string) file_get_contents($repo . '/packages/module-dms/res/assets/js/doc
 check('… drive.js follows the target for the third line and counts it as a type', str_contains($js, "typeLines(option, 'pass')") && str_contains($js, "showTypeLines(form, 'pass', 'Unverändert', 'Unverändert', passes)") && str_contains($js, 'images.length + videos.length + passes.length > 0'));
 
 $atLottie = ['area_slot' => 'lottie'] + $atBunt;
+$again = static fn (array $env, int $id): bool => ($env['status'] ?? '') === 'duplicate' && ($env['data']['id'] ?? 0) === $id && $id > 0 && in_array('dms-pick-fresh', $actions($env), true) && !in_array('dms-adjust', $actions($env), true);
+$env = $drop($atBunt + ['adjust_each' => '1'], 'tanz.gif', TestAnimation::gif(48, 27));
+check('the same GIF again: the one that is there is chosen', $again($env, $gid), json_encode($env, JSON_UNESCAPED_UNICODE));
+$env = $drop(['accept' => 'video'] + $atRoh, 'kontakt.mp4', TestMp4::bytes(320, 180, 'kontakt'));
+check('… the same passed-through film', $again($env, $fid), json_encode($env, JSON_UNESCAPED_UNICODE));
 $env = $drop($atLottie + ['adjust_each' => '1'], 'tanz.json', TestAnimation::lottie(64, 36));
 $lid = (int) ($env['data']['id'] ?? 0);
 $cmd = array_column($env['commands'] ?? [], null, 'action');
 check('a Lottie animation: stored under its type, chosen at once, no window', ($env['status'] ?? '') === 'success' && ($rowOf($lid)['profile'] ?? '') === 'lottie' && ($cmd['dms-pick-fresh']['adjust'] ?? null) === false && !isset($cmd['dms-adjust']), json_encode($env));
+$env = $drop($atLottie, 'tanz.json', TestAnimation::lottie(64, 36));
+check('… the same one again: chosen too', $again($env, $lid), json_encode($env, JSON_UNESCAPED_UNICODE));
 [, $html] = $area($erna, $token, $atLottie);
 check('… the line and the tile «JSON», a choice', str_contains($words($html), 'Unverändert: Lottie · JSON') && ($b = $item($html, $lid)) !== '' && !str_contains($b, 'disabled') && preg_match('/dms-pick__ext"[^>]*>json</i', $b) === 1, substr($words($html), 0, 300));
 $env = $json($choose($erna, $token, $atLottie + ['doc' => (string) $lid]));

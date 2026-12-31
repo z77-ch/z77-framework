@@ -55,7 +55,7 @@ use Z77\Core\DI,
  *   any other ({@see MediaPickerTrait::pickChoose()}). The same picture already in the folder is taken
  *   itself, as for an upload.
  *
- * A picture uploaded again (same name, same bytes) is not stored twice: the one that is there is chosen
+ * A file uploaded again (same name, same bytes) is not stored twice: the one that is there is chosen
  * like a fresh one, with «Bilder einzeln anpassen» after «Bild anpassen» for it (owner 2026-12-30: «es
  * sollte ja überschrieben werden können») — if the person may ({@see pickExistingRefusal()}).
  *
@@ -547,8 +547,8 @@ trait MediaSlotTrait
     }
 
     /**
-     * The answer for a picture that is already in the slot: the commands of a fresh upload, or why the
-     * person cannot use it here; null = no picture (a film has its own window), nothing to add. The mark
+     * The answer for a file that is already in the slot — a picture, or one that passes through unchanged: the
+     * commands of a fresh upload, or why the person cannot use it here; null = a film, which has its own window. The mark
      * `known` lets «Bild anpassen» say that a change shows wherever the picture is used.
      * Not {@see DriveControllerTrait::adjustCommand()}: that one asks what the SAVE noted, and nothing was saved.
      *
@@ -562,7 +562,7 @@ trait MediaSlotTrait
             return $why;
         }
         $doc = $this->readableDoc($id);
-        if ($doc === null || !MediaField::accepts('image', $doc->getKind())) {
+        if ($doc === null || $doc->isDisplayVideo()) {
             return null;
         }
         $region   = $this->pickRegion($state['target']);
@@ -588,14 +588,14 @@ trait MediaSlotTrait
         if ($doc === null) {
             return 'Die vorhandene Datei darfst du nicht verwenden.';
         }
-        if (!MediaField::accepts('image', $doc->getKind())) {
+        if ($doc->isDisplayVideo()) {
             return null;
         }
         if (MediaField::refusal($id, ['slot' => $state['slot'], 'accept' => $state['accept'] ?? '', 'public' => $state['public']]) !== null) {
             $why = MediaField::typeRefusal($doc, FolderRules::create()->of((int) $state['slot'])->list)
                 ?? ($state['public'] ? MediaField::publicRefusal($doc, $this->docService()) : null);
 
-            return 'Das vorhandene Bild ist hier nicht wählbar' . ($why !== null ? ': ' . $why : '') . '.';
+            return (MediaField::accepts('image', $doc->getKind()) ? 'Das vorhandene Bild' : 'Die vorhandene Datei') . ' ist hier nicht wählbar' . ($why !== null ? ': ' . $why : '') . '.';
         }
         $service = ImageAdjustService::create();
 
