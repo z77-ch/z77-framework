@@ -485,7 +485,7 @@ check('H. a moving GIF taken over: marked; where no type passes it the choice is
 $passTypes = static function (array $front, array $content, array $slider) use ($site): void {
     $dir = $site . '/project-override/src/App/Config/';
     file_put_contents($dir . 'passTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => $front, 'content' => $content], true) . ";\n");
-    file_put_contents($dir . 'folderTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => ['kachel' => ['kachel'], 'nurda' => ['nurda'], 'archiv' => ['animation']], 'content' => ['start/slider' => $slider]], true) . ";\n");
+    file_put_contents($dir . 'folderTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => ['kachel' => ['kachel'], 'nurda' => ['nurda']] + ($front !== [] ? ['archiv' => ['animation']] : []), 'content' => ['start/slider' => $slider]], true) . ";\n");
     removeTree($site . '/var/cache');
     boot();
 };
@@ -500,6 +500,13 @@ $passTypes($anim, $anim, ['breit', 'animation']);
 $state = $blobs($passed);
 check('H. … with it: taken over as it is, marked «Alter Stand»', $refused(fn () => ContentAreas::create()->adopt($passed, 'start', 'slider')) === '' && $blobs($passed) === $state && $row($passed)['profile'] === 'animation'
     && DocumentService::create()->passMarks(DocumentService::create()->get($passed)) === [ImageMarks::KEPT => 'Alter Stand']);
+// The type gone from the config, the file overwritten meanwhile, the type back: the new bytes were never judged.
+$swapped = $store('tausch.gif', 7, TestAnimation::gif(47, 33), 'image/gif');
+$passTypes([], $anim, ['breit', 'animation']);
+\Z77\Module\Dms\Services\SaveService::create()->replace(DocumentService::create()->get($swapped), $photo, new \Z77\Module\Dms\Services\SaveRequest(originalName: 'tausch.gif', mimeType: 'image/gif', folderId: 7));
+$passTypes($anim, $anim, ['breit', 'animation']);
+$why = $refused(fn () => ContentAreas::create()->adopt($swapped, 'start', 'slider'));
+check('H. overwritten while its type was not in the config, then taken over: no pass-through file', $why === '' && DocumentService::create()->passTypeOf(DocumentService::create()->get($swapped)) === null, $why . json_encode($row($swapped)));
 check('H. the kept GIF, now that a type of the folder passes it: chosen without a computation, its bytes untouched, the mark gone',
     $compute($kept, $sliderId) === '' && $row($kept)['profile'] === 'animation' && ($row($kept)['kept'] ?? null) === null && $blobs($kept) === $bytes, json_encode($row($kept)));
 

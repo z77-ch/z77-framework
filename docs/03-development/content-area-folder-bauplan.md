@@ -1254,3 +1254,10 @@ The sources were read 2026-12-31: the specification (lottie.github.io/lottie-spe
 - **A JSON that the server sniffs as plain text is taken too;** what is stored is always `application/json`. A moved file gets the
   MIME and the size of its content.
 - An uploaded file that reads as a page is refused before the check, by the folder's own sentence without the reason.
+
+#### After the review — 2026-12-31
+
+- **An overwrite in a folder WITHOUT a list was not judged,** although the entry kept its type and `mediaFile()` its answer. Now the
+  entry's type reads the new file on both byte paths and refuses what it does not take. Where the partition does not know the
+  recorded name (another partition, a type gone from the config), the file is stored and the name goes. A move into a
+  folder with a list judges the file as before; `adopt()` takes a file whose name no type knows as a plain file.

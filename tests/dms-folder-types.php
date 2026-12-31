@@ -848,6 +848,61 @@ foreach ([['--apply'], ['--apply', '--reencode'], ['--apply', '--reencode', "--i
     check('P. the rebuild ' . implode(' ', $args) . ' skips it, nothing written', preg_match("/^\s*{$id}\s+skipped\s.*passed through/m", $out) === 1 && [$row($id), $files($id)] === $state, $out);
 }
 
+// An overwrite in a folder WITHOUT a list: the entry came there with its type, which judges the new bytes.
+$evil   = TestAnimation::lottie(64, 50, $layer(['ks' => ['x' => 'alert(1)']]));
+$write  = [
+    'uploaded'  => static fn (int $id, string $name, string $mime, string $bytes): Document => $over($id, $name, $mime, $bytes, 12),
+    'generated' => static fn (int $id, string $name, string $mime, string $bytes): Document => SaveService::create()->replace($docs()->get($id), $bytes, new SaveRequest(originalName: $name, mimeType: $mime, folderId: 12)),
+];
+$k = 0;
+foreach ($write as $path => $put) {
+    foreach ([
+        // first bytes, its folder, the type, bytes it takes, bytes it does not, why
+        'json' => ['application/json', TestAnimation::lottie(81 + $k, 50), 22, 'bewegt', TestAnimation::lottie(83 + $k, 50), $evil, 'Bewegt', $script],
+        'gif'  => ['image/gif', TestAnimation::gif(56 + $k, 31), 19, 'animation', TestAnimation::gif(58 + $k, 31), $jpeg(41 + $k, 30), 'Animation', 'Das ist kein lesbares Bild im Format GIF.'],
+        'mp4'  => ['video/mp4', TestMp4::bytes(320, 180, "fl{$k}"), 20, 'roh', TestMp4::bytes(322, 180, "fm{$k}"), "nothing of a film {$k}", 'Kontaktfilm', 'Das ist kein MP4-Video.'],
+    ] as $ext => [$mime, $first, $home, $type, $good, $bad, $label, $why]) {
+        $name = "frei-{$path}.{$ext}";
+        $fid  = (int) $save($name, $mime, $first, $home)->getId();
+        $docs()->move($fid, 12);
+        $was = [$row($fid), $files($fid)];
+        $got = $ends(static fn () => $put($fid, $name, $mime, $bad));
+        check("P. {$path}, {$ext} overwritten in a folder without a list by bytes its type does not take: refused with the reason, nothing changed",
+            $got === "Der Eintrag behält seinen Typ «{$label}», und dieser nimmt die neue Datei nicht. {$why}" && [$row($fid), $files($fid)] === $was && $row($fid)['profile'] === $type, $got . json_encode($row($fid)));
+        $got = $ends(static fn () => $put($fid, $name, $mime, $good));
+        check("P. … {$path}, {$ext}: by such a file it is replaced and keeps its type", $got === '' && $row($fid)['profile'] === $type && $row($fid)['mime_type'] === $mime && $sha($fid) === hash('sha256', $good) && (new MediaFile($docs()))->of($fid)['type'] === $type, $got . json_encode($row($fid)));
+    }
+    $k += 5;
+}
+$got = $ends(static fn () => $write['uploaded']((int) $row($fid)['id'] - 1, 'frei-generated.gif', 'image/gif', TestAnimation::gif(60, 32) . str_repeat("\0", 5000)));
+check('P. … above the limit of the type: refused too', str_ends_with($got, 'Animation: grösser als 4 KB.'), $got);
+
+// Where the recorded name is no type (another partition, a config without it), nobody judges: the name goes with the bytes.
+$gone = (int) $save('weg.json', 'application/json', TestAnimation::lottie(90, 50), 22)->getId();
+$docs()->move($gone, 18);
+$held = (int) $save('bleibt.json', 'application/json', TestAnimation::lottie(91, 50), 22)->getId();
+$docs()->move($held, 18);
+check('P. a passed file in a partition without its type: no pass-through file there, the name stays', $row($gone)['profile'] === 'bewegt' && (new MediaFile($docs()))->of($gone) === null);
+foreach (['uploaded' => static fn () => $over($gone, 'weg.json', 'application/json', $evil, 18),
+    'generated' => static fn () => SaveService::create()->replace($docs()->get($gone), $evil, new SaveRequest(originalName: 'weg.json', mimeType: 'application/json', folderId: 18))] as $path => $work) {
+    $record = json_decode((string) file_get_contents($documentsFile), true);
+    foreach ($record as &$one) { if ($one['id'] === $gone) { $one['profile'] = 'bewegt'; $one['checksum'] = str_repeat('0', 64); } }
+    unset($one);
+    file_put_contents($documentsFile, json_encode($record));
+    removeTree($site . '/var/cache');
+    bootTypes();
+    $got = $ends($work);
+    check("P. … overwritten there ({$path}) by a file no type judged: stored, without the name", $got === '' && $sha($gone) === hash('sha256', $evil) && $row($gone)['profile'] === null, $got . json_encode($row($gone)));
+}
+$docs()->move($gone, 12);
+$docs()->move($held, 12);
+check('P. … and back where the type is: the replaced one is a plain file, the other still passed through', (new MediaFile($docs()))->of($gone) === null && $docs()->passTypeOf($docs()->get($gone)) === null && $docs()->passTypeOf($docs()->get($held))?->name === 'bewegt');
+check('P. … into the folder that has it: judged, refused', $ends(static fn () => $docs()->move($gone, 22)) === "{$takes}. {$script}");
+$legacy = (int) $save('alt.jpg', 'image/jpeg', $jpeg(66, 50), 13)->getId();
+$docs()->move($legacy, 12, false);
+$over($legacy, 'alt.jpg', 'image/jpeg', $jpeg(67, 50), 12);
+check('P. … a picture of an ordinary profile keeps its name when it is overwritten', $row($legacy)['profile'] === 'alt');
+
 // Moves: judged as an upload into the target would be.
 $animation = $save('zug.gif', 'image/gif', TestAnimation::gif(50, 33), 12);
 $aid       = (int) $animation->getId();

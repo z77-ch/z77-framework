@@ -265,7 +265,9 @@ return [
 - **The upload rules stay in force.** The set of kinds is the framework's; `svg`, `html`, `js`, `pdf` and every other extension in `ext`
   is a config error. The file must be what its extension says: text named `.mp4` is refused.
 - «Unchanged» means the stored file. The public copy of a picture is without metadata (EXIF, comments), as for every picture; frames and loop stay.
-- Moving, replacing: the file must be one the folder takes, as with an upload. «Neu rechnen» and the command below skip these files.
+- Moving, replacing: the file must be one the folder takes, as with an upload. In a folder without types an entry that was passed through keeps its type, and a new file must be one of it.
+- Give a new pass-through type a name that no image profile had before: stored files are recognised by the name.
+- «Neu rechnen» and the command below skip these files.
 - Taken out of the list later: the file stays and the page still shows it; the Drive marks it «Typ passt nicht zum Ordner».
 
 **A Lottie animation (`json`)** is a description that a player script draws. It can carry JavaScript and addresses, so the

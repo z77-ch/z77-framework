@@ -444,6 +444,9 @@ final class SaveService
             return $this->typed($file->tmpPath, $type, $req->imageChoice ?? $this->storedChoice($doc), $req->adjustEach,
                 fn (?array $typed): Document => $this->replaceUpload($doc, $file, $req, $checksum, $isHttpUpload, $ext, DocumentKind::Image, $type, $typed));
         }
+        if (($passed = $this->passedAgain($doc, $rule, $file->tmpPath, $req->profile)) !== null) {
+            return $this->replaceUpload($doc, $file, $req->passedThrough($passed->mime), $checksum, $isHttpUpload, $ext, $passed->kind, null, null, $passed);
+        }
 
         $kind = $this->types->kindFor($req->mimeType, $ext);
         if ($kind === null) {
@@ -507,6 +510,9 @@ final class SaveService
         }
 
         $this->endKept($doc, $profile, $typed !== null);
+        if ($typed === null && $passed === null) {
+            $this->endUnknownName($doc, $profile);
+        }
         $this->recordPassed($doc, $passed);
         $doc->setMimeType($req->mimeType);
         $doc->setKind($kind->value);
@@ -629,6 +635,16 @@ final class SaveService
                 @unlink($copy);
             }
         }
+        if ($rule->passTypeOf($doc) !== null) {
+            $copy = $this->tempCopy($bytes);
+            try {
+                $passed = $this->passedAgain($doc, $rule, $copy, $req->profile);
+            } finally {
+                @unlink($copy);
+            }
+
+            return $this->replaceBytes($doc, $bytes, $req->passedThrough($passed->mime), $ext, $passed->kind, null, null, $passed);
+        }
 
         $kind = $this->types->kindFor($req->mimeType, $ext);
         if ($kind === null) {
@@ -688,6 +704,9 @@ final class SaveService
         }
 
         $this->endKept($doc, $profile, $typed !== null);
+        if ($typed === null && $passed === null) {
+            $this->endUnknownName($doc, $profile);
+        }
         $this->recordPassed($doc, $passed);
         $doc->setMimeType($req->mimeType);
         $doc->setKind($kind->value);
@@ -1155,6 +1174,43 @@ final class SaveService
             return PassContent::read($type, $ext, $path, $this->types);
         } catch (\RuntimeException $e) {
             throw new \RuntimeException($list->refusal($e->getMessage()), 0, $e);
+        }
+    }
+
+    /**
+     * The new file of an entry that was passed through, in a folder WITHOUT a list: the type it came with
+     * judges it, or null = it was not passed through. An entry never carries a type that has not read its bytes.
+     *
+     * @param string|null $asked the type trusted code names; another one is refused
+     * @throws \RuntimeException the type does not take the file, with its reason
+     */
+    private function passedAgain(Document $doc, FolderRule $rule, string $path, ?string $asked): ?PassContent
+    {
+        $type = $rule->passTypeOf($doc);
+        if ($type === null) {
+            return null;
+        }
+        $refusal = "Der Eintrag behält seinen Typ «{$type->label()}», und dieser nimmt die neue Datei nicht.";
+        if (!$type->names($doc->getExt()) || ($asked !== null && $asked !== $type->name)) {
+            throw new \RuntimeException($refusal);
+        }
+        try {
+            return PassContent::read($type, $doc->getExt(), $path, $this->types);
+        } catch (\RuntimeException $e) {
+            throw new \RuntimeException("{$refusal} {$e->getMessage()}", 0, $e);
+        }
+    }
+
+    /**
+     * New bytes that no type judged: a recorded name the partition does not know as an image profile goes. It
+     * may be a pass-through type of another partition, or of a config that had it before and has it again later.
+     */
+    private function endUnknownName(Document $doc, ?ImageProfile $profile): void
+    {
+        $ident = $this->folderRules()->of($doc->getFolderId())->ident;
+        $name  = $doc->getProfile();
+        if ($name !== null && $doc->getImage() === [] && ($ident === null || !$this->profiles->has($ident, $name))) {
+            $doc->setProfile($profile?->name);
         }
     }
 
