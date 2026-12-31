@@ -911,7 +911,8 @@ $scoped   = static fn(string $code): array => array_map(static fn($e): string =>
     $protocol->protocolPage(new \Z77\Module\Financial\Repositories\CloseProtocolSearch($yearId($code), $code . '-01-01', $code . '-12-31'), 0, 50));
 $p2028 = $scoped('2028');
 check('S17 C-D: the protocol «Abschlüsse und MWST» of the fiscal year 2028 holds the two storings as «Jahresübersicht abgelegt» (tax year 2028, newest first) beside the four «MWST gebucht» of 2028; the fiscal year 2027 holds none of them (the year filter by the tax year)',
-    array_slice($p2028, 0, 2) === ['vat-year-stored 2028#' . $rows[1]['id'], 'vat-year-stored 2028#' . $rows[0]['id']] && count(array_filter($p2028, static fn(string $k): bool => $k === 'vat-posted')) === 4
+    // The storings among themselves, not the first two rows: a «MWST gebucht» of the same second sorts before a storing (acted_at, source, id), TEST-FLAKY-2026-12-22.
+    array_values(array_filter($p2028, static fn(string $k): bool => str_starts_with($k, 'vat-year-stored'))) === ['vat-year-stored 2028#' . $rows[1]['id'], 'vat-year-stored 2028#' . $rows[0]['id']] && count(array_filter($p2028, static fn(string $k): bool => $k === 'vat-posted')) === 4
     && array_filter($scoped('2027'), static fn(string $k): bool => str_starts_with($k, 'vat-year-stored')) === [],
     json_encode([$p2028, $scoped('2027')]));
 $sources = $codeOf((string) file_get_contents($fin . '/src/VatReturn/YearOverviewStore.php')) . $codeOf((string) file_get_contents($fin . '/src/Ui/VatYearControllerTrait.php'));
