@@ -1,7 +1,8 @@
 # Bauplan — the folder of a content area (a block's media field has a fixed target)
 
-**Status:** building was approved by the owner 2026-12-30; the questions of §8 are answered there (Q2 stays
-open, stage 6 is not built). What is built stands in §10. Recorded in
+**Status:** building was approved by the owner 2026-12-30; the questions of §8 are answered there. Q2 was
+decided by the owner 2026-12-31: the pass-through type is built. Its plan is §11 (stages 6a, 6b, 6c; not
+built; one question open, §11.13). What is built stands in §10. Recorded in
 [`content.md`](../topics/content.md) → `## known issues` → CONTENT-AREA-FOLDER-001 and
 [`documents.md`](../topics/documents.md) → `## pending`.
 **Extends** (does not overturn): [`folder-key-bauplan.md`](folder-key-bauplan.md) («the folder is the
@@ -238,7 +239,7 @@ field descriptor (`$field + ['area' => …]`), the store resolves it.
   field is dropped once the area's videos are display videos (the template reads the poster from
   `mediaVideo()`), and stays as a picture of the folder as long as they are not.
 - **The limit:** all fields of one block share one list. An area whose video is a plain MP4 (no sizes)
-  beside typed pictures cannot be described today — the open question on a pass-through type (§8 Q2).
+  beside typed pictures cannot be described today — decided 2026-12-31: the pass-through type (§11).
 
 ### d. Does the public address change when a document moves?
 
@@ -462,7 +463,7 @@ are the last recorded runs.
 | **3** (built 2026-12-30, §10) | **The editor and the save.** `documentScope` in the block editor; the save by area | `kernel/shared` `partials/blockEditor.tpl.php`, `Content/BlockSchemaValidator.php`, `Content/DocumentReferences.php` (doc), `Validators/ContentValidator.php`; `module-backend` `ContentController.php`, `edit.tpl.php`; `module-dms` `Content/ContentDocuments.php` | 1, 2; Q1, Q6 | `content-media-editor` (4 s), `content-editor-template`, `content-page-editor`, `content-blueprints`, `content-media-blocks` (each < 1 s), `module-newsletter` (80 s: the other user of the partial and of the validator) | the content form in the popup and the page editor in its frame: «+ Eintrag», «Auswählen …», the field filled, a refused save shown at the field |
 | **4** (done 2026-12-30, §10) | **Kept stock.** `Document::$kept`; `ContentAreas::adopt()`; the readers of §3 a; the choice that computes | `Entities/Document.php`, `Content/ContentAreas.php` (`adopt()`), `Services/DocumentService.php` (`needsImageRecompute()`, `waitsForImages()`, a slot-gated recompute), `Services/SaveService.php` (`rebuildVariants()`), `Services/VariantRebuild.php`, `Images/ImageMarks.php`, `Videos/VideoMarks.php`, `bin/dms-rebuild-variants.php`; in `Ui/MediaPickerTrait.php` only `pickChoose()` and `pickItems()` | 2; Q3, Q4, Q7 | `dms-image-adjust` (4 s), `dms-image-types` (6 s), `dms-media-picker` (22 s), `dms-media-invalidate` (4 s), `dms-activity` (9 s), `content-area-folder` (adopt: address, slug, variants byte-identical, the mark, refused targets) | a kept picture clicked in the picker: the note, the new crop, «Bild anpassen» |
 | **5** | **Docs.** `dms-images.md` (a section «The pictures of a content page», the migration, the upgrade notes of §6), the rules of `content.md` and `documents.md`, an ADR-044 addendum (the area and its folder, PROPOSED) and a line in the ADR-016 addendum 2026-12-29 (the slot without a list, `accept` in a slot), `CHANGELOG.md`; the health check's list of stored ids outside their area | docs | 2, 3, 4 | groups `content` (7 harnesses, seconds) and `dms` (29 harnesses, minutes side by side) once; `npm run docs:check` | the list of §7 on a real installation |
-| **6** (only with Q2 = «jetzt») | A pass-through type | see §8 Q2 | 2 | `dms-folder-types`, `dms-upload-types`, `dms-media-picker` | — |
+| **6a, 6b, 6c** (decided 2026-12-31, not built) | **The pass-through type**: the type, the list and the bytes (6a); what a person sees (6b); Lottie (6c, with §11.13) | see §11.11 | 1 to 4 | see §11.11 | see §11.11 |
 
 **Side by side:** 1 alone. Then 2. Then **3 ‖ 4** — their files do not overlap (`ContentDocuments`
 belongs to 3; of `MediaPickerTrait` stage 4 takes `pickChoose()` and `pickItems()` only, after 2 is
@@ -537,7 +538,7 @@ of his decisions, and that he judges the result at the hand check. **These five 
 | Question | Answer | Whose |
 |---|---|---|
 | Q1 a free content document gets `<content partition>/<slug>` | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed |
-| Q2 a pass-through type for GIF, Lottie, a plain MP4 | **open** | with the owner; stage 6 is not built |
+| Q2 a pass-through type for GIF, Lottie, a plain MP4 | **jetzt** — it is built; an MP4 is either checked (a video type) or unchecked (a pass-through type), never both in one folder | **the owner's own decision** 2026-12-31, confirmed on two cases (§11.1). The plan is §11; the text of Q2 below is the question as it was put, and two of its statements are corrected in §11.1 |
 | Q3 a kept picture is computed to the folder's type at the click in the picker, not at the save | yes, the click | **the owner's own word** 2026-12-30: «erst bei auswahl mit dem picker soll die neue berechnung durchgeführt werden» |
 | Q4 `write` on the area's folder is enough for that computation | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed |
 | Q5 `accept` is read inside an area, with the new value `video` | yes | taken on the plan's recommendation 2026-12-30, owner informed, owner's look owed |
@@ -625,7 +626,8 @@ the Drive.
 
 ## 9. Later — not in this plan
 
-A «used by» check before a picture is deleted (§3 h); redirects for moved `/media` addresses; a
+A pieces transport in the picker for a film that passes through (§11.9); a pass-through kind beyond
+the closed set — dotLottie, SVG, AVIF (§11.5); an `accept` value of its own for animations (§11.8). A «used by» check before a picture is deleted (§3 h); redirects for moved `/media` addresses; a
 target of its own for newsletter pictures; a framework migration command (decision 6: none); the area
 of a block inside a future container block; cardinality per area (folder-key plan Q3 B).
 
@@ -764,3 +766,439 @@ what it means:
   `ModuleDrive::saveGenerated()` — computed new, not kept ([`dms-images.md`](../01-handbook/dms-images.md)).
 - **Files beyond the table of §5:** `MediaSlotTrait`, `MediaField`, `_pickGrid`, `DriveControllerTrait` (a kept picture
   shows no «Bildtyp» and «Fassungen» in the details), `drive.js` (the label of the status `kept`).
+
+---
+
+## 11. Stage 6 — the pass-through type (plan of 2026-12-31, not built)
+
+Recorded as DMS-PASS-TYPE-001 in [`documents.md`](../topics/documents.md) → `## pending`.
+
+Read in the code for this section (main at `4ceff072`): `module-dms/src/Types/*`, `Videos/*`,
+`Images/ImageProfileRegistry`, `ImageTypeRenderer`, `UploadTypes`, `DocumentKind`, `MediaSrcset`,
+`Images/Metadata/*`, `Services/SaveService`, `UploadService`, `ChunkedUploadService`, `DocumentService`,
+`Ui/MediaField`, `MediaPickerTrait`, `MediaSlotTrait`, `MediaVideoTrait`, `MediaSources`,
+`ImageAdjustTrait`, the `_pick*` templates, `partials/uploadImageType`, `helpers.php`,
+`Content/Renderer/MediaBlockRenderer`, `kernel/core/src/Http/Response/DeliveryPolicy.php`,
+`kernel/shared/src/Upload/ImageHint.php`, the harnesses `dms-upload-types`, `dms-active-content`,
+`file-delivery-policy`. Paths are relative to `packages/module-dms/src/` unless they name a package.
+
+### 11.1 The owner's decisions (2026-12-31) — binding
+
+1. **The pass-through type is built.** A type in the config that takes a file unchanged: no crop, no
+   sizes, stored and delivered as it is. The developer names it in a folder's list beside image and
+   video types: `'home/teasers' => ['teaser-bild', 'teaser-video', 'animation']`. Why: since the fixed
+   rule `<content partition>/<page>/<area>` (§1, decision 2) every media field has exactly one folder,
+   so a file that a list refuses and a project uses as a real element has no other place: an animated
+   GIF, a Lottie animation (JSON), a plain MP4 without configured sizes.
+2. **Video types stay exactly as they are:** a wrong format refused, HEVC refused, one file per size.
+3. **An MP4 enters a folder either checked (a video type) or unchecked (a pass-through type), never
+   both in one folder.** Where a folder's list has a video type, an MP4 there is always judged by the
+   video type; a pass-through type of that list holds only for the other files. Confirmed by the owner
+   on two cases: «teasers of the start page: a list with a video type and a pass-through type — films
+   are checked strictly, GIF and Lottie pass through»; «contact film: a list with a pass-through type
+   only — the film comes in unchecked».
+4. **Which image type a picture gets where a folder allows several** (same day, context, unchanged):
+   the server proposes by shape, the person changes it in «Bild anpassen» (select «Bildtyp»); with the
+   switch «Bilder einzeln anpassen» off nobody is asked. The owner: «das genügt so».
+
+Everything below is the technical consequence of these four. It is **settled by the plan, owner's look
+owed**, except the one question of §11.13.
+
+**Two statements of §8 Q2 that the code does not bear out** (corrected here):
+
+- «JSON is not in the upload allowlist» is wrong. `application/json`, and a `.json` sniffed as
+  `text/plain`, is the kind `json` (`Images/DocumentKind.php:70`, `:82`; `tests/dms-upload-types.php:66-68`).
+  A Lottie file can be uploaded into a folder WITHOUT a list today. What refuses it is the list: a
+  folder with a list stores pictures and display videos only (`Services/SaveService.php:164-177`).
+- A fourth `accept` value `file` is not needed (§11.8).
+
+### 11.2 The model
+
+1. **A third family of types.** A folder's list names image types, video types and pass-through types.
+   A name is unique across the three config files of a partition; a document records one name
+   (`Document.profile`).
+2. **A pass-through type is a set of file kinds and a size limit.** Nothing else: no sizes, no format,
+   no fit.
+3. **The file kinds are a closed set of the framework,** each one a kind that an installation accepts
+   anyway and that the delivery layer hands out inert (§11.5). A project cannot add to the set.
+4. **The server sorts each file by its content, in this order** (one place, §11.4):
+   an MP4 → the video types, when the list has one; a still JPEG / PNG / WebP → the image types, when
+   the list has one; everything else, and both of these where the list has no such family → the
+   pass-through type that names the file's kind; else refused.
+5. **A passed-through document is an ordinary document of its kind** (`image`, `video`, `json`) with
+   the type's name in `profile`. It has no image-type record and no video record. Nothing is ever
+   computed for it.
+
+### 11.3 The config
+
+**Where a pass-through type is defined: a third file,** `App/Config/passTypesConfig.inc.php` of
+module-dms, provided by the project through the override tree, partition → name → definition. Not a
+key in `imageProfilesConfig` or `videoTypesConfig`: each of the two is named for one family and holds
+what a type of that family IS (`Types/FolderTypeRegistry.php:13-17`); a pass-through type in either
+would be a setting parked in a file whose name announces something else (Key Rule 2). The framework
+ships no such file; a missing file = no pass-through types.
+
+```php
+// override/z77/module/dms/src/App/Config/passTypesConfig.inc.php
+return [
+    'content' => [
+        'animation' => ['label' => 'Animation', 'ext' => ['gif', 'json'], 'maxBytes' => 3 * 1024 * 1024],
+        'film'      => ['label' => 'Film',      'ext' => ['mp4'],         'maxBytes' => 40 * 1024 * 1024],
+    ],
+];
+
+// override/z77/module/dms/src/App/Config/folderTypesConfig.inc.php — the two confirmed cases
+return [
+    'content' => [
+        'home/teasers' => ['teaser-bild', 'teaser-video', 'animation'], // films checked, GIF and Lottie pass
+        'kontakt/film' => ['film'],                                     // the film comes in unchecked
+    ],
+];
+```
+
+| Key | Meaning |
+|---|---|
+| the name | `[a-z0-9_-]+` (as a video type, `Videos/VideoType.php:36-39`); not `admin`, not `default` |
+| `ext` | required: a list of file kinds by extension, at least one, from the closed set of §11.5 |
+| `label` | optional: what a person reads; else the name as words (`ImageProfile::labelOf()`) |
+| `maxBytes` | optional: the largest file in bytes, a positive integer. Absent = the transport's limit. A Lottie file is never taken above 2 MiB, whatever this says (§11.5) |
+
+**Config errors.** Each throws `\InvalidArgumentException` when the config is read, in the wording of the
+two existing registries, and names its key. New class `Passes\PassTypeRegistry::fromConfig()`
+(`passTypesConfig (<partition>): …`), and `Types\FolderTypeRegistry::fromConfig()` for the list.
+
+| Error | Message names |
+|---|---|
+| a partition is no array; a type is no array | the partition, the type |
+| the name is `admin` / `default`, or has other characters | the name |
+| the name is already an image profile or a video type of the partition | the name and the other file — «a document records one name» (the check `Videos/VideoTypeRegistry.php:52-54` makes for videos) |
+| a key other than `ext`, `label`, `maxBytes` | the key: «unknown key 'sizes' — a pass-through type has 'ext', 'label' and 'maxBytes'; sizes belong to an image or a video type» |
+| `ext` missing, empty, no list of strings, a kind named twice (`jpg` and `jpeg` are one kind) | `ext` |
+| an extension outside the closed set | the extension and the set; for `svg`, `html`, `js` and their kin the reason «a browser runs it as a page or script», for a server-executable one (`UploadTypes::EXECUTABLE`) «a web server may run it» |
+| `label` empty; `maxBytes` no positive integer | the key |
+| **a list with a video type whose pass-through type names `mp4`** | path, both names: «'film' takes mp4, and the list has the video type 'teaser-video': an MP4 in this folder is always judged by the video type. Name a pass-through type without 'mp4' here.» |
+| **a list with an image type whose pass-through type names `jpg` or `png`** | path, both names, the same sentence for a still picture |
+| two pass-through types of one list name the same kind | path, both names, the kind |
+| a name of a list that none of the three files defines | path, the name, the three files (today's message, `Types/FolderTypeRegistry.php:165-167`, extended) |
+
+**Decision 3 as a config ERROR, not as a silent «checked».** Both readings give the owner's sentence
+(«MP4 files there are always judged by the video type»). The error is recommended and planned because
+it cannot surprise a developer: with the silent reading `['teaser-video', 'film']` loads, and the
+developer who expects a film that fits no size to fall through to `film` learns otherwise from an
+editor's refused upload. With the error the config says at the first request which of the two holds.
+The cost is a second name where one type would have served two folders (`animation` without `mp4` for
+the teasers, `film` for the contact page) — the example above.
+
+`webp` is NOT an error beside an image type: a still WebP becomes an image type, an animated one can
+only pass (§11.4). `gif` never is: no image type computes a GIF (`Images/ImageTypeRenderer.php:40`).
+
+### 11.4 Which file goes where — the one rule
+
+Today a folder with a list knows two ways (`Services/SaveService.php:164-177`, `:290-298`): an `.mp4`
+name with a video type in the list → the video path; everything else → `listedImageType()`
+(`:1077-1090`), which takes a still JPEG / PNG / WebP (`ImageTypeRenderer::isEligibleMime()`,
+`Images/ImageTypeRenderer.php:70-73`; an animated one is no source, `SaveService.php:1638-1640`) and
+refuses the rest. A GIF, an animated WebP and a JSON are therefore refused by every list today.
+
+New, in one method that every byte path asks (proposed `FolderTypeList::routeFor()`; the callers are
+`save()`, `saveFromUpload()`, `replace()`, `replaceFromUpload()`, `moveRefusal()`):
+
+| The file, by content | The list has… | Result |
+|---|---|---|
+| name ends in `.mp4` | a video type | the video type judges it, as today. A pass-through type is not asked |
+| name ends in `.mp4` | no video type, a pass-through type with `mp4` | passes (§11.5: it must be an MP4 film) |
+| a still JPEG / PNG / WebP | an image type | an image type, by shape, as today. A pass-through type is not asked |
+| a still JPEG / PNG / WebP | no image type, a pass-through type with its kind | passes unchanged |
+| a GIF (still or animated), an animated WebP | a pass-through type with its kind | passes, whatever else the list has |
+| a JSON | a pass-through type with `json` | passes when it is a Lottie document (§11.5, stage 6c) |
+| anything else, or no type takes it | — | refused with the list's sentence (§11.9) |
+
+**The rule for films, one sentence (decision 3):** where a folder has a video type, every MP4 is judged
+by it; a pass-through type takes an MP4 only in a folder without a video type.
+
+**The rule for pictures, one sentence (its mirror, for the owner to confirm at the hand check):** where
+a folder has image types, every still picture (JPG, PNG, WebP) becomes an image type; a pass-through
+type there takes only what an image type cannot compute — a GIF and an animated WebP.
+
+So in `home/teasers` an animated GIF passes although the folder has image types, and a still JPG there
+becomes `teaser-bild`. A still GIF passes too (unchanged); no image type would take it.
+
+`FolderTypeList` gains `passTypes` (name ⇒ `PassType`), and `has()`, `same()`, `takesName()`, `takes()`,
+`label()`, `refusal()` learn the third family (`Types/FolderTypeList.php:51-54`, `:57-64`, `:73-85`,
+`:104-120`). `UploadService::store()` asks `takes()` before anything else (`Services/UploadService.php:313-316`)
+and `ChunkedUploadService::begin()` asks `takesName()` (`Services/ChunkedUploadService.php:211-214`); both follow
+without a change of their own.
+
+### 11.5 Security — what may pass at all
+
+**The rule that wins: the upload-type rules.** A pass-through type narrows; it never widens. It is asked
+only after the installation's allowlist has taken the file (`UploadTypes::kindFor()`,
+`Images/UploadTypes.php:85-92`: not executable, storable, a known kind), and it can name only kinds of the
+closed set below. Nothing can enter through a pass-through type that the same installation refuses in a
+folder without a list. An extension a project added with `dmsConfig['extraUploadTypes']` cannot be named
+(it is outside the set: a config error). Where the two disagree, the file is refused.
+
+**The closed set** (`Passes\PassType::KINDS`, extension ⇒ what the content must be):
+
+| `ext` | Content check before anything is stored | Stored as | Delivered |
+|---|---|---|---|
+| `gif` | sniffed `image/gif`; `Imaging\Probe` reads it; within the pixel limits | kind `image`, `image/gif` | publicly: the copy without metadata, frames and loop kept (`Images/Metadata/GifStripper.php:11-16`), static copy allowed (`UploadTypes::STATIC_SAFE`, `Images/UploadTypes.php:46-50`) |
+| `webp`, `jpg` / `jpeg`, `png` | sniffed MIME of the kind; `Probe` reads it; pixel limits | kind `image`, the sniffed MIME | the same |
+| `mp4` | `Videos\Mp4Probe`: an MP4 container with a picture track (below) | kind `video`, `video/mp4` | as any plain video: static copy allowed |
+| `json` (stage 6c) | a Lottie document (below), at most 2 MiB | kind `json`, `application/json` | through PHP on every hit, never a static copy (`Services/DocumentService.php:2301-2305`); `Content-Type: application/json`, `nosniff`, `Content-Security-Policy: sandbox` (`DeliveryPolicy`, kernel `Http/Response/DeliveryPolicy.php:15-23`) |
+
+The extension and the content must agree: a `.gif` that sniffs as anything else is refused, never stored
+under the other kind. The MIME stored is the server's, never the client's.
+
+**«Unchanged» has one exception that already exists:** the PUBLIC original of a raster picture is always
+its copy without metadata (`DocumentService::publicOriginalPath()`, `Services/DocumentService.php:625-670`;
+the rule in [`documents.md`](../topics/documents.md) `## rules`). A passed-through GIF, WebP, JPG or PNG is
+no exception: its bytes are stored as they came, the visitor gets them without EXIF / XMP / comments. A
+JPG with an EXIF turn is delivered turned. Pixels, frames, timing and loop are untouched.
+
+**An MP4 through a pass-through type** (decision 3, «unchecked»): not judged for size, codec, profile,
+duration or bitrate; an HEVC film is taken (some browsers will not play it; that is what unchecked
+means). It IS probed, for two reasons: the width and height for the record, and that the file is a film
+at all — a `.mp4` name on other bytes must not be stored as `video/mp4`. Refused: unreadable, no MP4
+container, QuickTime, truncated, malformed, too complex, no header, compressed header, encrypted, no
+picture track, the platform limit (`Videos/VideoRefusal.php:13-40`, `:58`). Taken although a video type
+would refuse them: `Codec`, `CodecProfile`, `Matrix`, `SeveralVideoTracks`, `NoDimensions` (`:43-55`);
+width and height are stored where the probe gives them, else null.
+
+**Lottie** is the one text format in the set and the one that can carry script. The file is a JSON that a
+player script of the PROJECT turns into drawing; the framework ships no player (Key Rule 7). The known
+carriers, by the format as the common players read it — the builder verifies each against the Lottie
+specification and the player's source before coding the check, and adds what he finds:
+
+| Carrier | What it does in a player | The check |
+|---|---|---|
+| an expression: a member `x` holding a STRING in a property | the full player evaluates it as JavaScript | refused: «enthält Skript (Expressions)» |
+| a font with a `fPath` address | a player loads it from there, for one font origin as a `<script>` | refused: any non-empty `fPath` |
+| an asset with an address (`u` / `p`) outside the file | the player fetches a foreign file | refused: an asset's `p` must be `data:image/png|jpeg|webp;base64,…` or absent |
+
+The check (`Passes\LottieDocument::inspect()`), on the bytes before anything is stored: at most 2 MiB (a
+fixed ceiling: `json_decode` needs a multiple of the file in memory); valid UTF-8; `json_decode` with depth
+64 and `JSON_THROW_ON_ERROR`; the root is an object with `v` (string), `w`, `h` (integers 1 to 16384),
+`fr`, `ip`, `op` (numbers) and `layers` (a list); none of the three carriers anywhere in the tree. The
+bytes are stored as they came (not re-encoded). A JSON that is no Lottie document is refused in such a
+folder: «Das ist keine Lottie-Animation.» dotLottie (`.lottie`, a ZIP) is not in the set.
+
+What the check cannot give: a guarantee for a player the framework does not know. The delivery does not
+depend on it — the file is never a page (`nosniff`, `sandbox`, `application/json`), and it is public only
+in a folder that delivers publicly. The remaining risk lives in the page that plays it: the project uses a
+player build without expressions and a page CSP without `unsafe-eval`. This is the trade-off of §11.13.
+
+**SVG.** Today an SVG can be uploaded into a folder WITHOUT a list as kind `image`
+(`Images/DocumentKind.php:49-51`; `tests/dms-active-content.php:222`), is delivered through PHP with the
+SVG sandbox CSP and never as a static copy (`DeliveryPolicy::SVG_CSP`; `tests/dms-active-content.php:210`),
+and is never accepted by extension (`Images/UploadTypes.php:53`). Every list refuses it. **It stays excluded
+here:** `svg` in `ext` is a config error. An SVG is a document with its own script and styles; «unchanged
+into the page» is exactly what the active-content rules forbid.
+
+**HTML, XHTML, XML, JS, CSS, plain text, PDF, archives, office files:** never in the set. HTML never.
+
+### 11.6 Storage and record
+
+| Field | A passed-through document |
+|---|---|
+| `profile` | the type's name (`animation`) |
+| `kind`, `mimeType` | by content, the table of §11.5 |
+| `width`, `height` | GIF, WebP, JPG, PNG: read by the probe, in display orientation; MP4: the probe's, where it reads them; Lottie: its `w` / `h` |
+| `image` (the image-type record) | empty. That is what makes `MediaSrcset` and `ImageMarks` read it as «no image type» |
+| `video` (the display-video record) | empty: `isDisplayVideo()` is false, an overwrite is an ordinary byte replace |
+| `variants` | a picture: the Drive's own `s` and `m` previews only (`SaveService::adminPreviewSpecs()`, `Services/SaveService.php:1986-1998`) — a still of the first frame, for the Drive and the picker, never a size of the page. An MP4: a poster only where the browser sent one, as for any plain film (the Drive's upload does, the picker's does not). Lottie: none |
+| `showOriginal`, `transparent`, `kept` | not set by this path |
+| the slug | the rule of a folder with a list, unchanged: unique regardless of the extension (`FolderRule::slugIgnoresExt()`, `Types/FolderRule.php:62-65`). `see.gif` beside `see.jpg` becomes `see-2` |
+
+So the Drive and the picker always show something: the `s` preview for a picture, the poster or the
+tile «MP4» for a film, the tile «JSON» for a Lottie file (`_pickGrid.tpl.php:70-76` renders the
+extension where there is no preview).
+
+**A replaced file** (`replace()`, `replaceFromUpload()`, `Services/SaveService.php:416-426`, `:587-600`):
+the entry keeps its type; the new file must be one that this type takes, else the list's refusal.
+
+### 11.7 Delivery for the template
+
+A new helper beside `mediaSrcset()` and `mediaVideo()` (`helpers.php:84`, `:116`), backed by
+`Passes\MediaFile::of()`:
+
+```php
+/**
+ * @return array{url: string, type: string, mime: string, ext: string, width: ?int, height: ?int,
+ *               bytes: int, alt: string, caption: string}|null
+ */
+function mediaFile(int|string $document): ?array
+```
+
+`$document` is the id (int) or the slug path (string), the one resolver `DocumentService::named()`. `url`
+is the public address of the original with its `?v=` token (`DocumentService::publicUrl()`), `type` the
+pass-through type's name, `mime` the stored MIME, `alt` / `caption` in the request's language. Null for:
+an unknown, deleted or inactive document; one that `/media` does not hand to anybody; one whose `profile`
+names no pass-through type of the partition it lies in.
+
+| Document | `mediaSrcset()` | `mediaVideo()` | `mediaFile()` |
+|---|---|---|---|
+| an image type, a legacy picture | the bundle, as today | null | null |
+| a display video | null | the bundle, as today | null |
+| passed through | **null** (new: without this a passed GIF would get a `srcset` of its still previews, `Images/MediaSrcset.php:72-97`) | null (no video record, `Videos/MediaVideo.php:38-43`) | the bundle |
+| a plain file in a folder without a list | as today | null | null |
+
+A project template for a field that may hold any of the three:
+
+```php
+<?php if ($img = mediaSrcset($id)): ?>          <img …>
+<?php elseif ($v = mediaVideo($id)): ?>         <video …><source …></video>
+<?php elseif ($f = mediaFile($id)): ?>
+    <?php if (str_starts_with($f['mime'], 'image/')): ?><img src="<?= e($f['url']) ?>" width="…" height="…" alt="<?= e($f['alt']) ?>">
+    <?php elseif ($f['mime'] === 'video/mp4'): ?><video src="<?= e($f['url']) ?>" muted autoplay loop playsinline></video>
+    <?php else: ?><div data-lottie="<?= e($f['url']) ?>"></div><?php endif; ?>
+<?php endif; ?>
+```
+
+The content block `media-image` shows a passed picture as its original alone, with width and height:
+`MediaSrcset::candidates()` answers `[]` for it, the branch `MediaBlockRenderer::img()` already has
+(`Content/Renderer/MediaBlockRenderer.php:82-91`).
+
+### 11.8 The save check of a media field, and `accept`
+
+`MediaField::typeRefusal()` asks `FolderTypeList::has()` (`Ui/MediaField.php:179-182`); with the third
+family in `has()` a passed-through document in its folder is accepted. `MediaField::refusal()` and the
+content area check (`ContentDocuments::refusal()`) need no change of their own.
+
+`accept` stays a filter by document KIND (`Ui/MediaField.php:27-31`, `:65-73`), with the three values it has:
+
+| `accept` | Takes of the passed-through files |
+|---|---|
+| `image` | a GIF, a WebP, a JPG, a PNG — an animated GIF IS an image for `accept: image` |
+| `video` | an MP4 — a passed-through film IS a video for `accept: video` |
+| `''` | everything the folder's list takes, a Lottie file included |
+
+A Lottie file (kind `json`) is therefore offered and taken only by a field without `accept`. No fourth
+value is added: a field that shall hold «an animation» is a field without `accept` in an area whose list
+says what an animation is. A template must then expect any of the three families (§11.7).
+
+### 11.9 The picker and the Drive
+
+Nothing new is drawn: no control, no window, no tab. Three texts gain a third part. **No board delta**:
+the type line is the existing line of `partials/uploadImageType` with a third content, a tile is the
+existing tile. The owner sees them at the hand check (§11.12).
+
+| Place | Today | With a pass-through type |
+|---|---|---|
+| the type lines above the upload (`ImageAdjustTrait::folderTypeLines()`, `Ui/ImageAdjustTrait.php:439-450`; `partials/uploadImageType.tpl.php:33-38`; the slot window `Ui/MediaSlotTrait.php:379-390`; the Drive's upload window) | «Bildtyp: Teaser Bild · 1100 × 1600 · WebP», «Videotyp: Teaser Video · … · MP4» | a third line of the same look: «Unverändert: Animation · GIF, JSON · bis 3 MB». Shown in the slot window only when the field's `accept` lets one of its kinds through |
+| the refusal (`FolderTypeList::refusal()`, `Types/FolderTypeList.php:115-120`) | «Dieser Ordner nimmt: Teaser Bild, Teaser Video» | «Dieser Ordner nimmt: Teaser Bild, Teaser Video, Animation (GIF, JSON)», then the reason: «Animation: grösser als 3 MB.», «Das ist keine Lottie-Animation.», «Die Animation enthält Skript (Expressions).», «Das ist kein MP4-Video.» |
+| a tile in the picker (`pickItems()`, `Ui/MediaPickerTrait.php:439-462`; `_pickGrid.tpl.php:65-83`) | preview or extension, name, size | the same: the still preview for a picture, «MP4» / «JSON» for the others, the name, «480 × 270». No mark |
+| after an upload | «Bild anpassen» for an image type, «Video zuordnen» for a video type | neither: the file is stored, and when it came alone it is chosen at once (`dms-pick-fresh` without `dms-adjust`, `Ui/MediaPickerTrait.php:190-203`; `withAdjustCommand()` finds nothing to adjust, `Ui/DriveControllerTrait.php:320-330`) |
+| the switch «Bilder einzeln anpassen» with a mixed drop | opens «Bild anpassen» for each picture of the run | holds for the files that become an image type only; a passed file never opens a window. The switch stands only where the folder has an image type, as today |
+| «Aus dem Drive» | still pictures that fit an image type of the list (`UploadService::isCopySource()`, `Services/UploadService.php:274-280`) | **unchanged.** Passed-through files are not offered there; an animation or a plain film comes by upload — as existing films do (folder-key plan Q4). In a folder whose list has no image type the tab stays empty |
+| a row in the Drive | icon and name by kind | the same. The details show no select «Bildtyp» and no «Fassungen» (nothing to choose) |
+| the Drive's upload window | follows the target select (`drive.js`) | the third line follows it too: one more hook, `data-dms-pass-type-hint` / `-text` |
+
+**The upload component's picture hint** (`kernel/shared/src/Upload/ImageHint.php:9-13`) is asked of every
+picture today: a small GIF would get the warning «kleiner als …» of an image type that never sees it,
+and an animated WebP with transparency would be held back before a JPG type. `ImageHint` gains `skip` (a
+list of extensions the hint is not asked of), which `imageHintOf()` fills with the kinds the list's
+pass-through types take; `upload.js` reads it. The server decides as before.
+
+**A film through a pass-through type in the picker goes in ONE request** (`pick-upload`), up to the
+server's upload limit — as a film in a folder without a list does since stage 2 (§10). The picker's
+pieces transport exists for video types only (`Ui/MediaVideoTrait.php:205-215`) and ends in «Video
+zuordnen». In the Drive a large film goes in pieces as any file (`chunk-finish`). A pieces transport for
+a passed film in the picker is not in this stage (§9).
+
+### 11.10 Kept stock, moves, «Neu rechnen», the rebuild, the marks
+
+| Path | What it does with a passed-through document |
+|---|---|
+| `FolderRule::imageProfileFor()` (`Types/FolderRule.php:38-51`) | null as soon as the document's `profile` names a pass-through type of the folder's list — asked FIRST. Without it an animated WebP beside image types would be given an image type by its shape and wait for a computation that can never succeed |
+| `DocumentService::needsImageRecompute()` / `waitsForImages()` (`Services/DocumentService.php:1931-1942`, `:1895`), the Drive's bar, «Neu rechnen» | false: nothing waits |
+| `SaveService::rebuildVariants()` (`Services/SaveService.php:752`), `bin/dms-rebuild-variants.php` | `skipped`, reason «passed through: nothing to compute», before any profile is resolved. Nothing written, also with `--reencode` and `--id=N` |
+| a move into a folder WITHOUT a list | goes as it is; `profile` stays and names what it was stored as. `mediaFile()` keeps answering while the partition defines the type |
+| a move into a folder WITH a list (`SaveService::moveRefusal()`, `Services/SaveService.php:1117-1129`) | judged by the rule of §11.4 on the stored file, as an upload would be: taken when the list has a pass-through type for it (its own name first, else the one that names its kind; `profile` is then set to that name — one field, no bytes), else REFUSED with the list's sentence. The same holds for a plain GIF or Lottie file that lay in a folder without a list |
+| the mark «Typ passt nicht zum Ordner» | new `Passes\PassMarks::of()`, beside `ImageMarks` and `VideoMarks`: for a document whose `profile` names a pass-through type that the list of its folder does not (or no longer) have. Nothing is rewritten. **It cannot arise by a move** — a move the list does not take is refused, as for a display video (`:1123-1125`) — only when the developer changes the list or the type under stored documents |
+| kept stock (`ContentAreas::adopt()`, stage 4) | taken over as it is and marked «Alter Stand», like everything else. A document that already carries a pass-through type is refused while the content partition defines no type of that name that takes its kind — the rule stage 4 built for image and video types (§10), for the same reason: `mediaFile()` reads the type from the partition the document lies in |
+| a kept picture clicked in the picker (stage 4) | unchanged: computed to an image type when it is a still picture; a kept GIF is chosen as it is when the list has a pass-through type for it, else it stays not choosable |
+| `FolderRules::changeRefusal()` (`Types/FolderRules.php:65`) | `FolderTypeList::same()` compares the pass-through types too: a populated folder is not renamed or moved into another list |
+
+### 11.11 The stages
+
+Three builder-sized stages. Every stage: ask the owner before each test run (which harnesses, why, how
+long); one git worktree per builder with its own `composer install`; the durations are the last recorded
+runs.
+
+| Stage | Deliverable | Files it owns | Depends on | Harnesses | Not coverable without a browser |
+|---|---|---|---|---|---|
+| **6a** | **The type, the list, the bytes, the helper.** No screen. `passTypesConfig`, the registry and its errors; the third family in the list and its config errors; the rule of §11.4 on every byte path for `gif`, `webp`, `jpg`, `png`, `mp4`; the record of §11.6; moves, rebuild, marks (§11.10); `mediaFile()`, `MediaSrcset` for a passed picture; `adopt()` | new `Passes/PassType.php`, `PassTypeRegistry.php`, `PassContent.php`, `PassMarks.php`, `MediaFile.php`; `Types/FolderTypeRegistry.php`, `FolderTypeList.php`, `FolderRule.php`, `FolderRules.php` (`ofMissing()` only if the registry's signature moves); `Services/SaveService.php` (`save()`, `saveFromUpload()`, `replace()`, `replaceFromUpload()`, `moveRefusal()`, `rebuildVariants()`), `Services/DocumentService.php` (`move()`: the one field), `Images/MediaSrcset.php`, `helpers.php`, `Content/ContentAreas.php` (`adopt()`), `Ui/DriveControllerTrait.php` (the marks of a row only), `bin/dms-rebuild-variants.php` (the reason) | stages 1 to 4 | `dms-folder-types` (0.8 s: the config errors, the routing table), `dms-upload-types` (0.2 s: a pass-through type never widens the allowlist), `dms-video-types` (2.5 s: an MP4 beside a video type is judged; alone it passes; HEVC passes; a non-film is refused), `content-area-folder` (5 s: `adopt()`). **Further, with the reason:** `dms-image-types` (5.3 s: the list rule for pictures and the rebuild live in the paths it covers — a still JPG beside a pass-through type becomes the image type, a GIF and an animated WebP pass, the rebuild skips), `dms-image-metadata` (0.6 s: the public copy of a passed GIF keeps frames and loop), `dms-active-content` (0.6 s: the static-copy gates are untouched for passed files), `content-media-blocks` (0.2 s: `mediaFile()`, the three helpers' nulls, the block's original), `dms-chunked-upload` (0.4 s: a name a pass-through type takes may begin), `dms-media-invalidate` (4.1 s: the move) | an animated GIF moving on the page; a film playing |
+| **6b** | **What a person sees.** The third type line, the refusal with its reasons, the tiles, no window after an upload, the mixed drop, `ImageHint::skip`, the Drive's upload window | `Ui/ImageAdjustTrait.php` (`folderTypeLines()`, `imageHintOf()`), `Ui/MediaSlotTrait.php` (`pickSlotVm()`), `Ui/MediaPickerTrait.php` (`pickItems()` only if a tile needs it), `res/view/templates/partials/uploadImageType.tpl.php`, `Documents/DriveController/_pickSlot.tpl.php`, `_upload.tpl.php`, `res/assets/js/documents/drive.js` (+ min); kernel `shared/src/Upload/ImageHint.php`, `shared/res/assets/js/upload.js` (+ min) | 6a. **`upload.js` is being changed by a parallel builder on 2026-12-31: start after that is merged** | `dms-media-picker` (23 s, a new section: the line, a GIF and a film chosen at once, a still JPG still opens «Bild anpassen», the refusal, `accept`), `upload-component` (0.2 s: `skip`), `js-min-markers` (0.2 s). A kernel file changes: name the harnesses, never `--changed` (TEST-RUN-001) | the three lines in the slot window and in the Drive's window when the target changes; a mixed drop of a JPG, a GIF and an MP4 with the switch on; the warning that no longer appears for a small GIF |
+| **6c** (only with §11.13 = `ja`) | **Lottie.** `json` in the closed set; `Passes\LottieDocument`; kind `json` through a list; width and height from the file; the security rule in the docs | new `Passes/LottieDocument.php`; `Passes/PassType.php` (the set), `Passes/PassContent.php` | 6a. Side by side with 6b: no file in common | `dms-folder-types` (0.8 s: the document check — each carrier, depth, size, no Lottie, a re-ordered valid file), `dms-upload-types` (0.2 s), `dms-active-content` (0.6 s) and `dms-active-content-flow` (1.8 s: a public Lottie file never becomes a static copy and is answered through PHP), `file-delivery-policy` (7.3 s: the JSON row of the table, unchanged, proven once more), `dms-media-picker` (23 s: the tile «JSON», only for a field without `accept`) | a Lottie animation playing through the project's player under the page CSP |
+| **docs** (with each stage; closed with the last) | [`dms-images.md`](../01-handbook/dms-images.md): a section «Pass-through types (`passTypesConfig`)», `mediaFile()`, the upgrade notes of §11.12; [`documents.md`](../topics/documents.md) `## rules` (the one routing rule, the closed set, `mediaFile()`), [`security.md`](../topics/security.md) (the rule «a pass-through type never widens the allowlist», Lottie), a line in the ADR-016 addendum 2026-12-29 (PROPOSED), `CHANGELOG.md` | docs | — | the groups `dms`, `content` and `js` ONCE on the merged tree; `npm run docs:check` | the list of §11.12 on a real installation |
+
+**Side by side:** 6a alone. Then 6b ‖ 6c.
+
+**What stage 6a must not do:** change what a list WITHOUT a pass-through type does (every existing
+assertion of `dms-folder-types`, `dms-image-types`, `dms-video-types` stays as it is), touch
+`DeliveryPolicy`, `UploadTypes::STATIC_SAFE` or `materialize()` (the delivery needs no change), or let a
+pass-through type be read from the request.
+
+### 11.12 Upgrade notes and the manual check list
+
+**What a project has to do.** Nothing, as long as it defines no pass-through type: every list behaves as
+before. To use one:
+
+1. Write `passTypesConfig.inc.php` in the override tree (§11.3) and name the type in the area's list.
+   A name must not exist in `imageProfilesConfig` or `videoTypesConfig` of the partition.
+2. Beside a video type the pass-through type must not name `mp4`, beside an image type not `jpg` / `png`;
+   the config says so at the first request.
+3. A template that renders a field of such an area asks `mediaSrcset()`, then `mediaVideo()`, then
+   `mediaFile()` (§11.7). A field that shall take a Lottie file has no `accept`.
+4. For Lottie: the project brings its own player script from its own origin, in a build without
+   expressions, and keeps the page CSP free of `unsafe-eval`.
+5. A plain film in the picker is limited by the server's upload limit (`upload_max_filesize`,
+   `post_max_size`); a larger one is uploaded in the Drive.
+6. Files that lie in the area's folder from before keep their record; a GIF stored there as kept stock is
+   chosen as it is once the list has a type for it.
+
+| What | Where to click | What to expect |
+|---|---|---|
+| The type line | «home» › Teasers › a field without `accept` › «Auswählen …» | Three lines: «Bildtyp: …», «Videotyp: …», «Unverändert: Animation · GIF, JSON · bis 3 MB» |
+| A GIF passes | Drop an animated GIF there | Stored, the window closes, the field shows it. No «Bild anpassen». On the page it moves |
+| A still picture is still typed | Drop a JPG there | «Bild anpassen» (or stored at once with the switch off), type «Teaser Bild» |
+| A film is still checked | Drop an MP4 that fits no size of «Teaser Video» | Refused with the video type's reasons; it does NOT pass as an animation |
+| The contact film | «kontakt» › Film › «Auswählen …», drop an MP4 of any size, also an HEVC one | The line «Unverändert: Film · MP4 · bis 40 MB». Stored and chosen at once, no «Video zuordnen» |
+| Not a film | Rename a text file to `.mp4`, drop it there | «Das ist kein MP4-Video.» |
+| Too large | A GIF above the type's limit | «Animation: grösser als 3 MB.» |
+| Lottie (stage 6c) | Drop a Lottie JSON into the teasers field without `accept`; then one with an expression | The first is stored, tile «JSON»; the second: «Die Animation enthält Skript (Expressions).» |
+| The image field | The teasers' image field (`accept: image`) › «Auswählen …» | Pictures and the GIF; no film, no JSON |
+| The Drive | Drive › `Inhalte › home › teasers` | The GIF with its preview, no bar «… warten auf neue Fassungen», no mark |
+| A changed config | Remove `animation` from the list, reload the Drive | The GIF carries «Typ passt nicht zum Ordner»; the page still shows it |
+| The config error | Write `'home/teasers' => ['teaser-video', 'film']` | An error page that names the path, both types and the sentence of §11.3 |
+
+Invisible, with the harnesses: the routing table, every config error, the Lottie check, that no static
+copy of a JSON is written, the rebuild that skips, the three helpers' nulls.
+
+### 11.13 The one question for the owner
+
+**Lottie through a pass-through type: `ja` or `später`?**
+A Lottie file is not a picture but a description that a script of the project draws. The framework can
+check the three known ways such a file makes a player run or load foreign code (§11.5) and delivers it so
+that it is never a page. It cannot vouch for the player a project chooses.
+`ja` = stage 6c is built with these checks; the project is told to use a player without expressions.
+`später` = stages 6a and 6b only: GIF, animated WebP and a plain MP4 pass; a Lottie file stays possible
+only in a folder without a list, as today.
+Recommendation **ja**: the check is strict and small, the file is inert in delivery, and without it the
+one area that needs a Lottie file would have to give up its list — and with it the types of its pictures.
+
+### 11.14 Read this way — say if wrong
+
+- A pass-through type names file kinds from a fixed set; a project cannot let anything else pass.
+- A still JPG, PNG or WebP never passes in a folder that has an image type; a film never passes in a
+  folder that has a video type. The config refuses a list that claims otherwise.
+- «Unchanged» means the stored bytes. The public copy of a picture is without metadata, as for every
+  picture.
+- An HEVC film passes through a pass-through type. A file that is no film does not.
+- A GIF is a picture for `accept: image`, a passed film a video for `accept: video`; a Lottie file needs
+  a field without `accept`.
+- «Aus dem Drive» does not offer animations or plain films.
+- A plain film in the picker is one request; a pieces transport for it is later.
+- The mark «Typ passt nicht zum Ordner» on a passed file comes from a changed config, never from a move:
+  a move the list does not take is refused.
