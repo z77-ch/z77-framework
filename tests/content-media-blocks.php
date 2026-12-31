@@ -51,6 +51,9 @@ use Z77\Module\Dms\Entities\Folder;
 use Z77\Module\Dms\Images\ImageProfile;
 use Z77\Module\Dms\Images\ImageProfileRegistry;
 use Z77\Module\Dms\Images\MediaSrcset;
+use Z77\Module\Dms\Passes\MediaFile;
+use Z77\Module\Dms\Passes\PassType;
+use Z77\Module\Dms\Passes\PassTypeRegistry;
 use Z77\Module\Dms\Repositories\DocumentRepository;
 use Z77\Module\Dms\Repositories\FolderRepository;
 use Z77\Module\Dms\Services\DocumentService;
@@ -261,7 +264,22 @@ $registry = new ImageProfileRegistry(['bilder' => [
     'legacy'  => ImageProfile::fromConfig('legacy', ['thumb' => ['w' => 300, 'h' => 300, 'fit' => 'cover'], 'wide' => ['w' => 1600]]),
 ]]);
 
+// Passed through unchanged (DMS-PASS-TYPE-001): the name is the type, no image record.
+$stills = ['s' => ['w' => 160, 'h' => 90, 'ext' => 'gif'], 'm' => ['w' => 480, 'h' => 270, 'ext' => 'gif']];
+foreach ([
+    $doc(50, 6, 'wirbel', ['profile' => 'animation', 'ext' => 'gif', 'mime' => 'image/gif', 'w' => 960, 'h' => 540, 'variants' => $stills, 'alt' => ['de' => 'Der Wirbel'], 'caption' => ['de' => 'Im <See>']]),
+    $doc(51, 6, 'kurzfilm', ['profile' => 'film', 'ext' => 'mp4', 'mime' => 'video/mp4', 'kind' => 'video', 'w' => 320, 'h' => 180]),
+    $doc(52, 3, 'geheimwirbel', ['profile' => 'animation', 'ext' => 'gif', 'mime' => 'image/gif', 'variants' => $previews]),
+    $doc(54, 6, 'aus', ['profile' => 'animation', 'ext' => 'gif', 'mime' => 'image/gif', 'active' => false]),
+    $doc(53, 6, 'fremd', ['profile' => 'anderswo', 'ext' => 'gif', 'mime' => 'image/gif', 'variants' => $previews]),
+] as $d) {
+    $documents->rows[$d->getId()] = $d;
+}
+$passTypes = new PassTypeRegistry(['bilder' => ['animation' => PassType::fromConfig('animation', ['ext' => ['gif']]), 'film' => PassType::fromConfig('film', ['ext' => ['mp4']])],
+    'intern' => ['anderswo' => PassType::fromConfig('anderswo', ['ext' => ['gif']])]]);
+
 $svc = (new ReflectionClass(DocumentService::class))->newInstanceWithoutConstructor();
+(new ReflectionProperty(DocumentService::class, 'passes'))->setValue($svc, $passTypes);
 (new ReflectionProperty(DocumentService::class, 'folders'))->setValue($svc, $folders);
 (new ReflectionProperty(DocumentService::class, 'documents'))->setValue($svc, $documents);
 (new ReflectionProperty(DocumentService::class, 'cache'))->setValue($svc, new class extends DataCache {
@@ -437,6 +455,11 @@ check('candidates(): null for «Fassungen fehlen», [] for an SVG, a list otherw
 $noRegistry = new MediaSrcset($svc);
 check('a document without a profile never reads the profile config', $noRegistry->candidates($documents->rows[10]) !== null);
 
+$cleanToken = DocumentService::publicOriginalToken(str_repeat('0', 64), 'image');
+$html = $image->render(['documentId' => 50, 'alt' => 'W'], $md);
+check('a passed-through GIF: its original alone with its size, never a still preview',
+    $html === '<figure class="media-image"><img class="media-image__img" src="/media/bilder/kacheln/wirbel.gif?v=' . $cleanToken . '" width="960" height="540" alt="W" loading="lazy" decoding="async"></figure>', $html);
+
 // ── (I) the mediaSrcset() helper ────────────────────────────────────────────────────────
 
 echo "(I) mediaSrcset() — MediaSrcset::of()\n";
@@ -487,9 +510,20 @@ foreach (['«Fassungen fehlen»' => 31, 'a protected folder' => 11, 'its own mod
     'a deleted document' => 12, 'not an image (PDF)' => 13, 'an unknown id' => 404, 'id 0' => 0, 'digits as a string are a path' => '30'] as $label => $id) {
     check("by id, {$label} → null", $srcsets->of($id) === null, json_encode($srcsets->of($id)));
 }
+$files = new MediaFile($svc);
+$file  = $files->of(50);
+check('mediaFile(): address with the clean-copy token, type, mime, size, raw texts', $file === ['url' => '/media/bilder/kacheln/wirbel.gif?v=' . $cleanToken, 'type' => 'animation', 'mime' => 'image/gif', 'ext' => 'gif',
+    'width' => 960, 'height' => 540, 'bytes' => $documents->rows[50]->getSizeBytes(), 'alt' => 'Der Wirbel', 'caption' => 'Im <See>'], json_encode($file));
+check('mediaFile(): by its path the same, a film too', $files->of('bilder/kacheln/wirbel.gif') === $file && ($files->of(51)['mime'] ?? '') === 'video/mp4');
+foreach (['an image type' => 30, 'a legacy picture' => 10, 'an SVG' => 17, 'a PDF' => 13, 'a passed file in a protected folder' => 52, 'an inactive one' => 54, 'one whose type only another partition has' => 53, 'an unknown id' => 404] as $label => $id) {
+    check("mediaFile(): {$label} → null", $files->of($id) === null, json_encode($files->of($id)));
+}
+check('mediaSrcset(): a passed-through picture → null, not a set of its still previews', $srcsets->of(50) === null && $srcsets->of('bilder/kacheln/wirbel.gif') === null);
 $helpers = (string) file_get_contents(__DIR__ . '/../packages/module-dms/src/helpers.php');
 check('helpers.php: mediaSrcset(int|string $document): ?array delegates to MediaSrcset::of()',
     str_contains($helpers, 'function mediaSrcset(int|string $document): ?array') && str_contains($helpers, '->of($document)'));
+check('helpers.php: mediaFile(int|string $document): ?array delegates to MediaFile::of()',
+    str_contains($helpers, 'function mediaFile(int|string $document): ?array') && str_contains($helpers, '$files->of($document)'));
 check('no <picture>: one image has one format (§11)', !str_contains((string) file_get_contents(__DIR__ . '/../packages/module-dms/src/Images/MediaSrcset.php'), '<picture'));
 
 echo "\n{$pass} passed, {$fail} failed\n";

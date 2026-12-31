@@ -33,12 +33,15 @@ if (!is_file($autoload)) {
     exit(2);
 }
 require $autoload;
+require_once __DIR__ . '/support/TestMp4.php';
 
 use Z77\Core\Http\Response\FileResponse;
 use Z77\Module\Dms\Blob\BlobStorage;
 use Z77\Module\Dms\Entities\Document;
 use Z77\Module\Dms\Images\DocumentKind;
 use Z77\Module\Dms\Images\UploadTypes;
+use Z77\Module\Dms\Passes\PassContent;
+use Z77\Module\Dms\Passes\PassType;
 use Z77\Module\Dms\Services\DocumentService;
 use Z77\Module\Dms\Services\SaveService;
 use Z77\Module\Dms\Services\UploadService;
@@ -96,6 +99,23 @@ check('unlisted known types unchanged (jpg, pdf, txt)',
 check('a page type on the list keeps its normal classification (html → html), an executable stays refused (php)',
     $types->kindFor('text/x-php', 'php') === null && $types->kindFor('text/html', 'html') === DocumentKind::Html);
 check('no extension → fromMime', $types->kindFor('application/octet-stream', null) === null);
+
+// A pass-through type (DMS-PASS-TYPE-001) is asked after the allowlist and never widens it.
+foreach (PassType::KINDS as $ext => $mime) {
+    check("a pass-through type's kind '{$ext}' is one every installation takes anyway, storable, never a page or a program",
+        $empty->kindFor($mime, $ext) !== null && $empty->kindFor($mime, $ext) !== DocumentKind::File && UploadTypes::isStorable($ext) && !UploadTypes::isExecutable($ext) && !in_array($ext, UploadTypes::PAGE, true));
+}
+$film  = tempnam(sys_get_temp_dir(), 'z77ft');
+file_put_contents($film, TestMp4::bytes(320, 180));
+$reads = static function (UploadTypes $allowed) use ($film): string {
+    try {
+        return PassContent::read(PassType::fromConfig('film', ['ext' => ['mp4']]), 'mp4', $film, $allowed)->mime;
+    } catch (\RuntimeException $e) {
+        return $e->getMessage();
+    }
+};
+check('an installation that stores .mp4 as an unknown file passes no film: its rule wins', $reads($empty) === 'video/mp4' && $reads(new UploadTypes(['mp4'])) === 'Dieser Dateityp geht hier nicht unverändert durch.', $reads(new UploadTypes(['mp4'])));
+@unlink($film);
 
 echo "(D) kind file\n";
 $f = DocumentKind::File;

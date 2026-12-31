@@ -769,9 +769,10 @@ what it means:
 
 ---
 
-## 11. Stage 6 — the pass-through type (plan of 2026-12-31, not built)
+## 11. Stage 6 — the pass-through type (plan of 2026-12-31, built the same day: §11.15)
 
-Recorded as DMS-PASS-TYPE-001 in [`documents.md`](../topics/documents.md) → `## pending`.
+Recorded as DMS-PASS-TYPE-001 in [`documents.md`](../topics/documents.md). The text below is the plan; where the
+code differs, §11.15 says so.
 
 Read in the code for this section (main at `4ceff072`): `module-dms/src/Types/*`, `Videos/*`,
 `Images/ImageProfileRegistry`, `ImageTypeRenderer`, `UploadTypes`, `DocumentKind`, `MediaSrcset`,
@@ -802,7 +803,7 @@ Read in the code for this section (main at `4ceff072`): `module-dms/src/Types/*`
    switch «Bilder einzeln anpassen» off nobody is asked. The owner: «das genügt so».
 
 Everything below is the technical consequence of these four. It is **settled by the plan, owner's look
-owed**, except the one question of §11.13.
+owed**; the one question of §11.13 is answered.
 
 **Two statements of §8 Q2 that the code does not bear out** (corrected here):
 
@@ -909,19 +910,20 @@ New, in one method that every byte path asks (proposed `FolderTypeList::routeFor
 | name ends in `.mp4` | no video type, a pass-through type with `mp4` | passes (§11.5: it must be an MP4 film) |
 | a still JPEG / PNG / WebP | an image type | an image type, by shape, as today. A pass-through type is not asked |
 | a still JPEG / PNG / WebP | no image type, a pass-through type with its kind | passes unchanged |
-| a GIF (still or animated), an animated WebP | a pass-through type with its kind | passes, whatever else the list has |
+| an animated GIF or WebP | a pass-through type with its kind | passes, whatever else the list has |
 | a JSON | a pass-through type with `json` | passes when it is a Lottie document (§11.5, stage 6c) |
 | anything else, or no type takes it | — | refused with the list's sentence (§11.9) |
 
 **The rule for films, one sentence (decision 3):** where a folder has a video type, every MP4 is judged
 by it; a pass-through type takes an MP4 only in a folder without a video type.
 
-**The rule for pictures, one sentence (its mirror, for the owner to confirm at the hand check):** where
+**The rule for pictures, one sentence (its mirror, settled 2026-12-31 on this recommendation, the owner's look owed):** where
 a folder has image types, every still picture (JPG, PNG, WebP) becomes an image type; a pass-through
 type there takes only what an image type cannot compute — a GIF and an animated WebP.
 
 So in `home/teasers` an animated GIF passes although the folder has image types, and a still JPG there
-becomes `teaser-bild`. A still GIF passes too (unchanged); no image type would take it.
+becomes `teaser-bild`. A still GIF does NOT pass there (settled 2026-12-31, the stricter reading; the plan had let it
+pass): it is refused with the hint to upload it as JPG, PNG or WebP. In a folder without image types it passes.
 
 `FolderTypeList` gains `passTypes` (name ⇒ `PassType`), and `has()`, `same()`, `takesName()`, `takes()`,
 `label()`, `refusal()` learn the third family (`Types/FolderTypeList.php:51-54`, `:57-64`, `:73-85`,
@@ -1176,7 +1178,7 @@ before. To use one:
 Invisible, with the harnesses: the routing table, every config error, the Lottie check, that no static
 copy of a JSON is written, the rebuild that skips, the three helpers' nulls.
 
-### 11.13 The one question for the owner
+### 11.13 The one question for the owner — answered 2026-12-31: `ja`
 
 **Lottie through a pass-through type: `ja` or `später`?**
 A Lottie file is not a picture but a description that a script of the project draws. The framework can
@@ -1202,3 +1204,26 @@ one area that needs a Lottie file would have to give up its list — and with it
 - A plain film in the picker is one request; a pieces transport for it is later.
 - The mark «Typ passt nicht zum Ordner» on a passed file comes from a changed config, never from a move:
   a move the list does not take is refused.
+
+### 11.15 As built
+
+Not seen in a browser. Every rule below was proven by switching it off in the code (the named check went red) and on again.
+
+#### Stage 6a — 2026-12-31
+
+The five classes of `Passes/`, the third family in `Types/*`, the byte paths of `SaveService`, `mediaFile()`. Harnesses:
+`dms-folder-types` (A, P), `dms-upload-types`, `content-area-folder` (H), `content-media-blocks`. Where it differs:
+
+- **The one rule is `FolderTypeList::passTypeFor($ext, $still)`,** not `routeFor()`: null = the image and video types judge the
+  file. Whether a picture stands still is read from its content, only where it decides. `Imaging\Probe` reads no GIF; its frames are
+  counted by the metadata stripper (`GifStripper::strip()` returns them), so a GIF whose public copy could not be made does not pass.
+- **A still GIF beside image types is refused** (§11.4). A move of one is refused too.
+- **What a document was passed through as is read from the partition, not from the folder's list**
+  (`DocumentService::passTypeOf()`): such a file is not computed either in a folder without a list or after the list has lost the type.
+- **A replaced file must be one the entry's own type takes;** also a JPG on the entry of an animation is refused.
+- **A move into a list with image types** takes a passed still JPG / PNG / WebP: its type goes, the picture is computed as an image type.
+  The other way round the image record goes; the files of the old sizes stay in the store and are not shown.
+- **A kept GIF clicked in the picker** gets the pass-through type and loses its mark; no byte changes.
+- **`UploadTypes::PAGE` became public:** the config error for `svg` / `html` / `js` names its reason from that one list.
+- `ImageAdjustService`, `UploadService::copyFrom()` and `MediaSources` know the third family too: a passed file is neither adjusted nor
+  offered in «Aus dem Drive».

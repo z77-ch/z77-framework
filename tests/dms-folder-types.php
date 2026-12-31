@@ -21,6 +21,9 @@
  *       without a list all of it is taken; the record `transparent`;
  *   (F) one document moved, restored; the type it has stays while the list has it; one slug across
  *       pictures and films;
+ *   (P) pass-through types (DMS-PASS-TYPE-001, content-area-folder-bauplan §11): stored as it came or
+ *       refused with nothing stored, a still picture and a film beside their own types judged by them,
+ *       replaced, rebuilt, moved; which helper answers; a list that lost the type. Config and rule in (A);
  *   (G) a folder renamed or moved: refused where a folder with documents would get another list,
  *       named; free when empty or when the list stays the same.
  *
@@ -39,21 +42,28 @@ require_once $repo . '/packages/kernel/core/src/autoload/prod/php/Helper.php';
 require __DIR__ . '/support/real-flow-site.php';
 require_once __DIR__ . '/support/TestJpeg.php';
 require_once __DIR__ . '/support/TestMp4.php';
+require_once __DIR__ . '/support/TestAnimation.php';
 
 use Z77\Core\Config\Config;
 use Z77\Core\DI;
 use Z77\Module\Dms\Entities\Document;
 use Z77\Module\Dms\Images\ImageProfile;
 use Z77\Module\Dms\Images\ImageProfileRegistry;
+use Z77\Module\Dms\Images\MediaSrcset;
+use Z77\Module\Dms\Passes\MediaFile;
+use Z77\Module\Dms\Passes\PassType;
+use Z77\Module\Dms\Passes\PassTypeRegistry;
 use Z77\Module\Dms\Services\DocumentService;
 use Z77\Module\Dms\Services\FolderService;
 use Z77\Module\Dms\Services\SaveRequest;
+use Z77\Module\Dms\Services\SaveService;
 use Z77\Module\Dms\Services\UploadService;
 use Z77\Module\Dms\Services\VariantRebuild;
 use Z77\Module\Dms\Types\FolderRule;
 use Z77\Module\Dms\Types\FolderRules;
 use Z77\Module\Dms\Types\FolderTypeList;
 use Z77\Module\Dms\Types\FolderTypeRegistry;
+use Z77\Module\Dms\Videos\MediaVideo;
 use Z77\Module\Dms\Videos\VideoInfo;
 use Z77\Module\Dms\Videos\VideoRefusal;
 use Z77\Module\Dms\Videos\VideoType;
@@ -201,6 +211,100 @@ $message = refusal(static fn () => FolderTypeRegistry::fromConfig(
     new VideoTypeRegistry(['front' => ['doppelt' => VideoType::fromConfig('doppelt', $videos['shopvideo'])]]),
 ));
 check('A. a name in both registries handed in throws too', str_contains($message, "'doppelt' is defined twice"), $message);
+
+// ── pass-through types (DMS-PASS-TYPE-001, content-area-folder-bauplan §11.3) ───────────
+$passes = ['animation' => ['label' => 'Animation', 'ext' => ['gif', 'webp'], 'maxBytes' => 3 * 1024 * 1024], 'roh-film' => ['ext' => ['mp4']]];
+$listed  = static function (mixed $front, mixed $lists = []) use ($configs, $load): FolderTypeRegistry {
+    $configs->files['App/Config/passTypesConfig'] = ['front' => $front];
+
+    return $load($lists);
+};
+$types = static function (mixed $front) use ($configs): PassTypeRegistry {
+    $configs->files['App/Config/passTypesConfig'] = ['front' => $front];
+
+    return PassTypeRegistry::fromConfig();
+};
+$list = $listed($passes, ['home/teasers' => ['kachel-hoch', 'kachel-video', 'animation'], 'kontakt/film' => ['roh-film']])->listFor('front', ['home', 'teasers']);
+check('A. a list names image, video and pass-through types beside each other', array_keys($list?->imageTypes ?? []) === ['kachel-hoch'] && array_keys($list->videoTypes) === ['kachel-video'] && array_keys($list->passTypes) === ['animation'] && $list->has('animation') && !$list->has('roh-film'));
+check('A. … what a person reads: the family line and the refusal', $list?->passTypes['animation']->line() === 'Animation · GIF, WEBP · bis 3 MB' && $types($passes)->get('front', 'roh-film')?->line() === 'Roh film · MP4'
+    && $list->refusal('Zu gross.') === 'Dieser Ordner nimmt: Kachel hoch, Kachel video, Animation (GIF, WEBP). Zu gross.', ($list?->refusal('Zu gross.') ?? '') . ' / ' . $types($passes)->get('front', 'roh-film')?->line());
+check('A. two lists that differ in a pass-through type are not the same', !FolderTypeList::same($list, $listed($passes, ['x' => ['kachel-hoch', 'kachel-video']])->listFor('front', ['x']))
+    && FolderTypeList::same($list, $listed($passes, ['x' => ['animation', 'kachel-video', 'kachel-hoch']])->listFor('front', ['x'])));
+$filmList = $listed($passes, ['x' => ['roh-film']])->listFor('front', ['x']);
+check('A. by the name alone (an upload in pieces): a film may begin where a type passes it, a GIF where one names it, a PDF nowhere',
+    $filmList?->takesName('a.MP4') === true && !$filmList->takesName('a.gif') && $list?->takesName('a.gif') === true && $list->takesName('a.mp4') && !$listed($passes, ['x' => ['animation']])->listFor('front', ['x'])?->takesName('a.jpg')
+    && $list->takes('a.gif', 'image/gif') && !$list->takes('a.gif', 'text/html') && !$filmList->takes('a.pdf', 'application/pdf'));
+check('A. `jpeg` is the kind `jpg`', $types(['b' => ['ext' => ['jpeg']]])->get('front', 'b')?->kinds === ['jpg']);
+foreach ([
+    'a partition that is no array'  => ['x', "partition 'front' must be an array"],
+    'a type that is no array'       => [['a' => 'gif'], "'a' must be a config array"],
+    'the name `admin`'              => [['admin' => ['ext' => ['gif']]], "'admin' is a reserved"],
+    'the name `default`'            => [['default' => ['ext' => ['gif']]], "'default' is a reserved"],
+    'a name with a space'           => [['a b' => ['ext' => ['gif']]], "'a b'"],
+    'a name with a line break'      => [["ab\n" => ['ext' => ['gif']]], 'letters, digits'],
+    'the name of an image type'     => [['shopbild' => ['ext' => ['gif']]], "'shopbild' is already an image profile"],
+    'the name of a legacy profile'  => [['alt' => ['ext' => ['gif']]], "'alt' is already an image profile"],
+    'the name of a video type'      => [['shopvideo' => ['ext' => ['gif']]], "'shopvideo' is already a video type"],
+    'a key that belongs elsewhere'  => [['a' => ['ext' => ['gif'], 'sizes' => []]], "unknown key 'sizes'"],
+    'no `ext`'                      => [['a' => []], "'ext' must be a list"],
+    'an empty `ext`'                => [['a' => ['ext' => []]], "'ext' must be a list"],
+    '`ext` as a word'               => [['a' => ['ext' => 'gif']], "'ext' must be a list"],
+    '`ext` with keys'               => [['a' => ['ext' => ['x' => 'gif']]], "'ext' must be a list"],
+    'an extension that is no string' => [['a' => ['ext' => [7]]], 'by a string, got int'],
+    'a kind twice (jpg and jpeg)'   => [['a' => ['ext' => ['jpg', 'jpeg']]], "names 'jpg' twice"],
+    'an empty label'                => [['a' => ['ext' => ['gif'], 'label' => ' ']], "'label'"],
+    'a limit that is no number'     => [['a' => ['ext' => ['gif'], 'maxBytes' => '3 MB']], "'maxBytes'"],
+    'a limit of nothing'            => [['a' => ['ext' => ['gif'], 'maxBytes' => 0]], "'maxBytes'"],
+    'SVG'                           => [['a' => ['ext' => ['svg']]], "'svg' (a browser runs it as a page or script)"],
+    'HTML'                          => [['a' => ['ext' => ['HTML']]], "'HTML' (a browser runs it as a page or script)"],
+    'JavaScript'                    => [['a' => ['ext' => ['js']]], '(a browser runs it as a page or script)'],
+    'PHP'                           => [['a' => ['ext' => ['php']]], "'php' (a web server may run it)"],
+    'PDF'                           => [['a' => ['ext' => ['pdf']]], "cannot name 'pdf' — possible are gif, webp, jpg, png, mp4"],
+    'a zipped animation'            => [['a' => ['ext' => ['lottie']]], "cannot name 'lottie'"],
+] as $label => [$front, $needle]) {
+    $message = refusal(static fn () => $types($front));
+    check("A. a pass-through type, {$label}: throws, the key named", str_starts_with($message, 'passTypesConfig') && str_contains($message, $needle) && str_contains($message, 'front'), $message);
+}
+$both = $passes + ['foto' => ['ext' => ['gif', 'jpg']], 'bild' => ['ext' => ['png']], 'nur-webp' => ['ext' => ['webp']]];
+foreach ([
+    'a video type beside a type that names mp4'  => [['kachel-video', 'roh-film'], ["'roh-film'", 'mp4', "'kachel-video'", 'always judged by the video type']],
+    '… also in the other order'                  => [['roh-film', 'kachel-video'], ["'roh-film'", 'mp4', "'kachel-video'"]],
+    'an image type beside a type that names jpg' => [['kachel-hoch', 'foto'], ["'foto'", 'jpg', "'kachel-hoch'"]],
+    'an image type beside a type that names png' => [['kachel-hoch', 'bild'], ["'bild'", 'png', "'kachel-hoch'"]],
+    'two pass-through types with one kind'       => [['animation', 'nur-webp'], ["'animation'", "'nur-webp'", 'webp']],
+    'an unknown name'                            => [['animatoin'], ["'animatoin'", 'imageProfilesConfig', 'videoTypesConfig', 'passTypesConfig']],
+] as $label => [$names, $needles]) {
+    $message = refusal(static fn () => $listed($both, ['home/teasers' => $names]));
+    check("A. a list, {$label}: throws, path and names in it", str_contains($message, "'home/teasers'") && array_filter($needles, static fn (string $n): bool => !str_contains($message, $n)) === [], $message);
+}
+check('A. … allowed: webp and gif beside an image type, jpg beside a video type', refusal(static fn () => $listed($both, ['a' => ['kachel-hoch', 'animation'], 'b' => ['kachel-video', 'foto', 'bild']])) === '');
+
+/** Where a file of each kind goes: the pass-through type's name, or null = the image and video types judge it. */
+$route = static fn (array $names, string $ext, bool $still): ?string => $listed(
+    $passes + ['alles' => ['ext' => ['gif', 'webp', 'jpg', 'png', 'mp4']]],
+    ['x' => $names],
+)->listFor('front', ['x'])?->passTypeFor($ext, static fn (): bool => $still)?->name;
+foreach ([
+    'a moving GIF beside image and video types passes'        => [['kachel-hoch', 'kachel-video', 'animation'], 'gif', false, 'animation'],
+    'a moving WebP beside image types passes'                 => [['kachel-hoch', 'animation'], 'webp', false, 'animation'],
+    'a still WebP beside image types is a matter of them'     => [['kachel-hoch', 'animation'], 'webp', true, null],
+    'a still GIF beside image types does not pass'            => [['kachel-hoch', 'animation'], 'gif', true, null],
+    'a JPG beside image types is a matter of them'            => [['kachel-hoch', 'animation'], 'jpg', true, null],
+    'an MP4 beside a video type is judged by it'              => [['kachel-video', 'animation'], 'mp4', false, null],
+    'a still WebP without image types passes'                 => [['kachel-video', 'animation'], 'webp', true, 'animation'],
+    'a still GIF without image types passes'                  => [['animation'], 'gif', true, 'animation'],
+    'a JPG with a pass-through type alone passes'             => [['alles'], 'JPEG', true, 'alles'],
+    'an MP4 with a pass-through type alone passes'            => [['roh-film'], 'MP4', false, 'roh-film'],
+    'an MP4 beside image types and a type that names it'      => [['kachel-hoch', 'roh-film'], 'mp4', false, 'roh-film'],
+    'a PDF is nobody\'s'                                      => [['alles'], 'pdf', false, null],
+] as $label => [$names, $ext, $still, $want]) {
+    $got = $route($names, $ext, $still);
+    check("A. the rule: {$label}", $got === $want, var_export($got, true));
+}
+// Such a list is a config error; the rule holds without the config too.
+$direct = new FolderTypeList('x', [VideoType::fromConfig('film', $videos['shopvideo']), PassType::fromConfig('roh', ['ext' => ['mp4']])]);
+check('A. the rule: a video type beside a type that names mp4, past the config: the video type judges', $direct->passTypeFor('mp4', static fn (): bool => false) === null);
+unset($configs->files['App/Config/passTypesConfig']);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "\nB. The resolver\n";
@@ -372,6 +476,14 @@ foreach ([
         'projekte/*/bilder' => ['inhalt'],
         'archiv/*/kachel'   => ['film', 'quer', 'hoch'],
         'filme'             => ['film'],
+        'teaser'            => ['hoch', 'film', 'animation'],
+        'kontakt'           => ['roh'],
+        'bunt'              => ['alles'],
+    ],
+    'passTypesConfig'   => [
+        'animation' => ['label' => 'Animation', 'ext' => ['gif', 'webp'], 'maxBytes' => 4096],
+        'roh'       => ['label' => 'Kontaktfilm', 'ext' => ['mp4']],
+        'alles'     => ['ext' => ['gif', 'webp', 'jpg', 'png']],
     ],
 ] as $name => $front) {
     file_put_contents("{$site}/project-override/src/App/Config/{$name}.inc.php", "<?php\nreturn " . var_export(['front' => $front], true) . ";\n");
@@ -380,6 +492,7 @@ foreach ([
 // 1 Drive › 2 front (key; its slug is another) › 3 projekte › 4 see › 5 kachel › 6 tief, 7 bilder; 8 berg › 9 kachel (empty)
 //   10 archiv; 11 filme; 12 frei › 13 innen (profile alt); 14 alttyp (profile hoch, no list); 15 filmtyp (profile film, listed no more)
 //   16 schon (profile hoch, a list: projekte/see/kachel/schon); 17 intern (another partition) › 18 projekte
+//   19 teaser (image, video and pass-through type); 20 kontakt, 21 bunt (a pass-through type alone)
 $folder = static fn (int $id, ?int $parent, string $name, array $extra = []): array => $extra + ['id' => $id, 'name' => $name, 'active' => true, 'slug' => strtolower($name), 'delivery_mode' => null, 'sort_key' => $id, 'parent_id' => $parent, 'system' => false];
 mkdir($site . '/data/documents', 0777, true);
 file_put_contents($site . '/data/documents/folders.json', json_encode([
@@ -401,6 +514,9 @@ file_put_contents($site . '/data/documents/folders.json', json_encode([
     $folder(16, 5, 'Schon', ['profile' => 'hoch']),
     $folder(17, 1, 'Intern'),
     $folder(18, 17, 'Filme'),
+    $folder(19, 2, 'Teaser'),
+    $folder(20, 2, 'Kontakt'),
+    $folder(21, 2, 'Bunt'),
 ], JSON_PRETTY_PRINT));
 $documentsFile = $site . '/data/documents/documents.json';
 file_put_contents($documentsFile, '[]');
@@ -416,17 +532,21 @@ final class FolderTypesFakeAuth
         return new \Z77\Shared\Auth\AuthUser(['id' => 9, 'user_name' => 'chef', 'roles' => ['superUser'], 'realm' => \Z77\Shared\Auth\AuthUser::REALM_BACKEND]);
     }
 }
-DI::getInstance(true)
-    ->set('CacheManager', \Z77\Core\Libraries\CacheManager::class, true)
-    ->set('FileFinder', fn ($c) => new \Z77\Core\Libraries\FileFinder($c->get('CacheManager')), true)
-    ->set('ConfigManager', fn ($c) => new \Z77\Core\Libraries\ConfigManager($c->get('FileFinder'), $c->get('CacheManager')), true)
-    ->set('ModuleManager', fn ($c) => new \Z77\Core\Services\ModuleManager($c->get('ConfigManager')), true)
-    ->set('I18n', fn ($c) => new \Z77\Core\Services\I18n($c->get('ConfigManager')), true)
-    ->set('Translator', fn () => new \Z77\Core\Services\Translator(), true)
-    ->set('DataSourceResolver', fn () => new \Z77\Persistence\Resolver\DataSourceResolver(['file' => 'File']), true)
-    ->set('UnifiedEntityManager', fn ($c) => new \Z77\Persistence\Resolver\UnifiedEntityManager($c->get('DataSourceResolver')), true)
-    ->set('AuthService', fn () => new FolderTypesFakeAuth(), true);
-DI::getCacheManager()->setCacheDir($site . '/var/cache');
+function bootTypes(): void
+{
+    DI::getInstance(true)
+        ->set('CacheManager', \Z77\Core\Libraries\CacheManager::class, true)
+        ->set('FileFinder', fn ($c) => new \Z77\Core\Libraries\FileFinder($c->get('CacheManager')), true)
+        ->set('ConfigManager', fn ($c) => new \Z77\Core\Libraries\ConfigManager($c->get('FileFinder'), $c->get('CacheManager')), true)
+        ->set('ModuleManager', fn ($c) => new \Z77\Core\Services\ModuleManager($c->get('ConfigManager')), true)
+        ->set('I18n', fn ($c) => new \Z77\Core\Services\I18n($c->get('ConfigManager')), true)
+        ->set('Translator', fn () => new \Z77\Core\Services\Translator(), true)
+        ->set('DataSourceResolver', fn () => new \Z77\Persistence\Resolver\DataSourceResolver(['file' => 'File']), true)
+        ->set('UnifiedEntityManager', fn ($c) => new \Z77\Persistence\Resolver\UnifiedEntityManager($c->get('DataSourceResolver')), true)
+        ->set('AuthService', fn () => new FolderTypesFakeAuth(), true);
+    DI::getCacheManager()->setCacheDir(ABS_BASE_PATH . '/var/cache');
+}
+bootTypes();
 
 $n    = 0;
 $temp = static function (string $name, string $bytes) use ($base, &$n): UploadedFile {
@@ -559,6 +679,117 @@ $docs()->recomputeImage((int) $wide->getId());
 check('F. a picture keeps its type while the list has it, whatever its shape', $row((int) $wide->getId())['profile'] === 'hoch' && isset($row((int) $wide->getId())['variants']['h60']) && !isset($docs()->imageMarks($docs()->get((int) $wide->getId()))['type-changed']));
 check('F. a film and a picture of one name do not share a slug', $save('Zwei.jpg', 'image/jpeg', $jpeg(121, 160), 5)->getSlug() === 'zwei' && $save('Zwei.mp4', 'video/mp4', TestMp4::bytes(640, 360, 'zwei'), 5)->getSlug() === 'zwei-2');
 check('F. … in a folder without a list they may', $save('Zwei.jpg', 'image/jpeg', $jpeg(121, 160), 12)->getSlug() === 'zwei' && $save('Zwei.mp4', 'video/mp4', TestMp4::bytes(640, 360, 'zwei'), 12)->getSlug() === 'zwei');
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "\nP. Pass-through types\n";
+$moving   = TestAnimation::gif(48, 27);
+$teaser   = 'Dieser Ordner nimmt: Hoch, Film, Animation (GIF, WEBP)';
+$sha      = static fn (int $id): string => hash_file('sha256', glob("{$site}/data/blobs/0/{$id}/orig.*")[0]);
+$expected = static fn (Document $d, string $type, string $kind, string $mime, array $variants): bool => $d->getProfile() === $type && $d->getKind() === $kind && $d->getMimeType() === $mime
+    && array_keys($d->getVariants()) === $variants && $d->getImage() === [] && !$d->isDisplayVideo() && $d->getTransparent() === null && !$d->showOriginal();
+$stored = [];
+foreach ($saves as $path => $put) {
+    $n0  = $path === 'uploaded' ? 1 : 0; // two sources of the same bytes are a duplicate for an upload
+    $gif = TestAnimation::gif(48 + $n0, 27);
+    $doc = $put("{$path}-tanz.gif", 'image/gif', $gif, 19);
+    check("P. {$path}: a moving GIF beside image and video types is stored as it came, under its type", $expected($doc, 'animation', 'image', 'image/gif', ['s', 'm']) && $doc->getWidth() === 48 + $n0 && $sha((int) $doc->getId()) === hash('sha256', $gif), json_encode($row((int) $doc->getId())));
+    $stored[$path] = $doc;
+    $doc = $put("{$path}-tanz.webp", 'image/webp', TestAnimation::webp(40 + $n0, 30), 19);
+    check("P. {$path}: a moving WebP too", $doc->getProfile() === 'animation' && $doc->getMimeType() === 'image/webp' && $doc->getImage() === [] && !isset($doc->getVariants()['h60']));
+    $doc = $put("{$path}-still.webp", 'image/webp', $png(90 + $n0, 120, false, 'imagewebp'), 19);
+    check("P. {$path}: a still WebP there becomes the image type", $doc->getProfile() === 'hoch' && isset($doc->getVariants()['h60']));
+    $doc = $put("{$path}-t.jpg", 'image/jpeg', $jpeg(90 + $n0, 120), 19);
+    check("P. {$path}: a JPG there becomes the image type", $doc->getProfile() === 'hoch');
+    $doc = $put("{$path}-t.mp4", 'video/mp4', TestMp4::bytes(640, 360, "p{$path}"), 19);
+    check("P. {$path}: a film there is a display video", $doc->isDisplayVideo() && $doc->getProfile() === 'film');
+    $doc = $put("{$path}-roh.mp4", 'video/mp4', $film = TestMp4::bytes(320, 180, "r{$path}"), 20);
+    check("P. {$path}: a film of any size in a folder with a pass-through type alone: as it came, its size read", $expected($doc, 'roh', 'video', 'video/mp4', []) && [$doc->getWidth(), $doc->getHeight()] === [320, 180] && $sha((int) $doc->getId()) === hash('sha256', $film), json_encode($row((int) $doc->getId())));
+    check("P. {$path}: an HEVC film passes there", ($got = $ends(static fn () => $put("{$path}-hevc.mp4", 'video/mp4', TestMp4::bytes(320, 180, "h{$path}", codec: 'hvc1'), 20))) === '', $got);
+    $doc = $put("{$path}-foto.jpg", 'image/jpeg', $photo = $jpeg(70 + $n0, 50), 21);
+    check("P. {$path}: a still JPG where no image type is: as it came", $expected($doc, 'alles', 'image', 'image/jpeg', ['s', 'm']) && $sha((int) $doc->getId()) === hash('sha256', $photo), json_encode($row((int) $doc->getId())));
+    $before = $count();
+    foreach ([
+        'a film that fits no size does not fall through' => ['x.mp4', 'video/mp4', TestMp4::bytes(320, 180, "n{$path}"), 19, "{$teaser}. Gross: 320 × 180, verlangt mindestens 640 × 360."],
+        'an HEVC film neither'                  => ['y.mp4', 'video/mp4', TestMp4::bytes(640, 360, "n{$path}", codec: 'hvc1'), 19, $teaser],
+        'a still GIF beside image types'        => ['s.gif', 'image/gif', TestAnimation::stillGif(20, 20 + $n0), 19, "{$teaser}. Ein GIF ohne Bewegung geht hier nicht durch: bitte als JPG, PNG oder WebP hochladen."],
+        'a GIF above the limit'                 => ['g.gif', 'image/gif', $moving . str_repeat("\0", 5000), 19, "{$teaser}. Animation: grösser als 4 KB."],
+        'text named .mp4'                       => ['t.mp4', 'video/mp4', "nothing of a film {$path}", 20, 'Dieser Ordner nimmt: Kontaktfilm (MP4)'],
+        'a QuickTime film named .mp4'           => ['q.mp4', 'video/mp4', TestMp4::bytes(320, 180, "q{$path}", brand: 'qt  '), 20, 'Dieser Ordner nimmt: Kontaktfilm (MP4)'],
+        'text named .gif'                       => ['t.gif', 'image/gif', "GIF89a but no picture {$path}", 19, $teaser],
+        'a JPG named .gif'                      => ['j.gif', 'image/gif', $jpeg(30 + $n0, 30), 21, 'Dieser Ordner nimmt: Alles (GIF, WEBP, JPG, PNG)'],
+        'a page named .gif'                     => ['h.gif', 'image/gif', "<html><script>1</script>{$path}</html>", 21, 'Dieser Ordner nimmt: Alles'],
+        'a GIF among films'                     => ['f.gif', 'image/gif', $gif, 20, 'Dieser Ordner nimmt: Kontaktfilm (MP4)'],
+        'an SVG'                                => ['a.svg', 'image/svg+xml', $svg, 21, 'Dieser Ordner nimmt: Alles'],
+        'a PDF'                                 => ['a.pdf', 'application/pdf', "%PDF-1.4\n%%EOF {$path}", 21, 'Dieser Ordner nimmt: Alles'],
+    ] as $label => [$name, $mime, $bytes, $folderId, $want]) {
+        $got = $ends(static fn () => $put($name, $mime, $bytes, $folderId));
+        check("P. {$path}: {$label}: refused, nothing stored", str_starts_with($got, $want) && $count() === $before, $got);
+    }
+}
+check('P. the reason stands behind what the folder takes', str_ends_with($ends(static fn () => $save('t.mp4', 'video/mp4', 'no film', 20)), 'Das ist kein MP4-Video.') && str_contains($ends(static fn () => $save('j.gif', 'image/gif', $jpeg(30, 30), 21)), 'Das ist kein lesbares Bild im Format GIF.'));
+$both = [$save('see.jpg', 'image/jpeg', $jpeg(91, 120), 19)->getSlug(), $save('see.gif', 'image/gif', $moving, 19)->getSlug()];
+check('P. a picture and an animation of one name do not share a slug', $both === ['see', 'see-2'], json_encode($both));
+
+$public = (string) file_get_contents((string) $docs()->publicOriginalPath($docs()->get((int) $stored['generated']->getId())));
+check('P. what a visitor gets of a GIF: both frames and the loop, without its comment', substr_count($public, "\x21\xF9\x04") === 2 && str_contains($public, 'NETSCAPE2.0') && !str_contains($public, 'made by the harness') && str_contains($moving, 'made by the harness'));
+
+// Replace, rebuild, marks.
+$id     = (int) $stored['generated']->getId();
+$files  = static fn (int $id): array => array_map(static fn (string $f): string => hash_file('sha256', $f), glob("{$site}/data/blobs/0/{$id}/*") ?: []);
+$other  = TestAnimation::gif(52, 30);
+$over   = static fn (int $id, string $name, string $mime, string $bytes, int $folder): Document => UploadService::create()->saveAssembled($temp($name, $bytes), $folder, false, 9, true);
+$got    = $ends(static fn () => $over($id, 'generated-tanz.gif', 'image/gif', $other, 19));
+check('P. replaced by another animation: the same entry, the new bytes, its type', $got === '' && $row($id)['profile'] === 'animation' && $row($id)['width'] === 52 && $sha($id) === hash('sha256', $other), $got . json_encode($row($id)));
+$got = $ends(static fn () => SaveService::create()->replace($docs()->get($id), TestAnimation::gif(54, 30), new SaveRequest(originalName: 'generated-tanz.gif', mimeType: 'image/gif', folderId: 19)));
+check('P. … the same from the framework\'s own bytes', $got === '' && $row($id)['profile'] === 'animation' && $row($id)['width'] === 54 && array_keys($row($id)['variants']) === ['s', 'm'] && $sha($id) === hash('sha256', TestAnimation::gif(54, 30)), $got . json_encode($row($id)));
+$state = [$row($id), $files($id)];
+$got   = $ends(static fn () => $over($id, 'generated-tanz.gif', 'image/gif', TestAnimation::stillGif(20, 20), 19));
+check('P. … by a still one: refused, the old file stays', str_contains($got, 'Der Eintrag behält seinen Typ') && [$row($id), $files($id)] === $state, $got);
+$svc = $docs();
+check('P. nothing waits for a computation, no mark', !$svc->waitsForImages($svc->get($id)) && $svc->passMarks($svc->get($id)) === [] && $svc->imageMarks($svc->get($id)) === []);
+check('P. «Neu rechnen» says it was passed through and writes nothing', ($re = $svc->recomputeImage($id))['status'] === 'skipped' && $re['reason'] === 'passed through: nothing to compute' && [$row($id), $files($id)] === $state, json_encode($re));
+foreach ([['--apply'], ['--apply', '--reencode'], ['--apply', '--reencode', "--id={$id}"]] as $args) {
+    $out = $cli(...$args);
+    check('P. the rebuild ' . implode(' ', $args) . ' skips it, nothing written', preg_match("/^\s*{$id}\s+skipped\s.*passed through/m", $out) === 1 && [$row($id), $files($id)] === $state, $out);
+}
+
+// Moves: judged as an upload into the target would be.
+$animation = $save('zug.gif', 'image/gif', TestAnimation::gif(50, 33), 12);
+$aid       = (int) $animation->getId();
+check('P. a GIF in a folder without a list has no type; moved into one that passes it, it gets it', $animation->getProfile() !== 'animation' && $ends(static fn () => $docs()->move($aid, 19)) === '' && $row($aid)['profile'] === 'animation' && $row($aid)['image'] === []);
+check('P. … into a list that does not: refused and it stays', $ends(static fn () => $docs()->move($aid, 5)) === $all && $row($aid)['folder_id'] === 19);
+check('P. … into a folder without a list: as it is, the name stays', $ends(static fn () => $docs()->move($aid, 12)) === '' && $row($aid)['profile'] === 'animation');
+check('P. … into another pass-through type of its kind: that name, no byte changed', ($h = $sha($aid)) !== '' && $ends(static fn () => $docs()->move($aid, 21)) === '' && $row($aid)['profile'] === 'alles' && $sha($aid) === $h);
+$still = (int) $save('ruhe.jpg', 'image/jpeg', $jpeg(95, 120), 21)->getId();
+check('P. a passed JPG moved where image types are: computed as one', $ends(static fn () => $docs()->move($still, 19)) === '' && $row($still)['profile'] === 'hoch' && isset($row($still)['variants']['h60']), json_encode($row($still)));
+check('P. … and back where only a pass-through type is: its record names that, the image record goes', $ends(static fn () => $docs()->move($still, 21)) === '' && $row($still)['profile'] === 'alles' && $row($still)['image'] === []);
+$ruhe = (int) $save('halt.gif', 'image/gif', TestAnimation::stillGif(21, 22), 12)->getId();
+check('P. a still GIF does not move beside image types', str_contains($ends(static fn () => $docs()->move($ruhe, 19)), 'Dieser Ordner nimmt') && $row($ruhe)['folder_id'] === 12);
+$plain = (int) $save('kurz.mp4', 'video/mp4', TestMp4::bytes(320, 180, 'kurz'), 12)->getId();
+check('P. a plain film moved: not where a video type judges, but where one passes it', str_contains($ends(static fn () => $docs()->move($plain, 19)), 'Dieser Ordner nimmt') && $ends(static fn () => $docs()->move($plain, 20)) === '' && $row($plain)['profile'] === 'roh');
+
+// The helpers' answers: exactly one of the three knows a document.
+$answers = static fn (int $id): array => [(new MediaSrcset($docs()))->of($id) !== null, (new MediaVideo($docs()))->of($id) !== null, (new MediaFile($docs()))->of($id) !== null];
+$ids     = array_column(json_decode((string) file_get_contents($documentsFile), true), null, 'id');
+$by      = static fn (string $name): int => (int) current(array_filter($ids, static fn (array $d): bool => $d['original_name'] === $name))['id'];
+check('P. a picture answers mediaSrcset() alone, a display video mediaVideo(), a passed file mediaFile()', [$answers($by('generated-t.jpg')), $answers($by('generated-t.mp4')), $answers($id), $answers($by('generated-roh.mp4')), $answers($by('generated-foto.jpg'))]
+    === [[true, false, false], [false, true, false], [false, false, true], [false, false, true], [false, false, true]], json_encode([$answers($by('generated-t.jpg')), $answers($by('generated-t.mp4')), $answers($id), $answers($by('generated-roh.mp4')), $answers($by('generated-foto.jpg'))]));
+$file = (new MediaFile($docs()))->of($by('generated-roh.mp4'));
+check('P. mediaFile(): address, type, mime, size of a film', $file !== null && str_starts_with($file['url'], '/media/webseite/kontakt/generated-roh.mp4?v=') && [$file['type'], $file['mime'], $file['ext'], $file['width'], $file['height']] === ['roh', 'video/mp4', 'mp4', 320, 180], json_encode($file));
+
+// A changed list: the file stays, the Drive says so.
+$config = $site . '/project-override/src/App/Config/folderTypesConfig.inc.php';
+$was    = (string) file_get_contents($config);
+$change = static function (string $code) use ($config, $site): void {
+    file_put_contents($config, $code);
+    removeTree($site . '/var/cache');
+    bootTypes();
+};
+$change(str_replace("2 => 'animation',", '', $was));
+$svc = $docs();
+check('P. the type taken out of the list: the mark, the file as it was, still answered', $svc->passMarks($svc->get($id)) === ['type-changed' => 'Typ passt nicht zum Ordner'] && $row($id) === $state[0] && (new MediaFile($svc))->of($id) !== null, json_encode($svc->passMarks($svc->get($id))));
+check('P. … and a rebuild still leaves it alone', $svc->recomputeImage($id)['status'] === 'skipped' && [$row($id), $files($id)] === $state);
+$change($was);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "\nG. A folder renamed or moved\n";

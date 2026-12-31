@@ -1967,7 +1967,7 @@ trait DriveControllerTrait
             'publicHint'   => $svc->publicOriginalWithheld($doc, build: false) ? self::PUBLIC_WITHHELD_HINT : null,
             // The marks of a picture or a display video: derived from the record and what the folder
             // takes now, never stored; empty for every other file.
-            'marks'        => array_values($svc->imageMarks($doc) + $svc->videoMarks($doc)),
+            'marks'        => array_values($svc->imageMarks($doc) + $svc->videoMarks($doc) + $svc->passMarks($doc)),
             'isActive'     => $id === $selectedDoc,
             'sortToken'    => DI::getCsrfService()->generateEntityToken('document', $id), // drag & drop → sortAction
         ];
@@ -2011,7 +2011,7 @@ trait DriveControllerTrait
             // The preview also names a file the stripper judged malformed (it makes the public
             // copy when missing, as the first public hit would).
             'publicHint'   => $svc->publicOriginalWithheld($doc) ? self::PUBLIC_WITHHELD_HINT : null,
-            'marks'        => array_values($svc->imageMarks($doc) + $svc->videoMarks($doc)),
+            'marks'        => array_values($svc->imageMarks($doc) + $svc->videoMarks($doc) + $svc->passMarks($doc)),
             // The image type and what was computed («Bildtyp» · «Fassungen»); a display video: videoDetails().
             'imageType'    => $type !== null ? $this->imageTypeLine($type) : null,
             'imageOutput'  => $type !== null ? $this->imageOutputLine($doc, $type) : null,

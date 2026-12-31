@@ -33,6 +33,7 @@ require __DIR__ . '/support/real-flow-site.php';
 require_once __DIR__ . '/support/TestJpeg.php';
 require_once __DIR__ . '/support/TestPng.php';
 require_once __DIR__ . '/support/TestMp4.php';
+require_once __DIR__ . '/support/TestAnimation.php';
 
 use Z77\Core\DI;
 use Z77\Module\Dms\Content\AreaRefused;
@@ -475,6 +476,32 @@ AreaFakeAuth::$roles = ['superUser'];
 $orig = $store('gross.jpg', 3, $photo, 'image/jpeg', ['showOriginal' => true]);
 ContentAreas::create()->adopt($orig, 'start', 'slider');
 check('H. «Originalbild unverändert ausliefern» from before: gone with the choice, as at an upload there', $compute($orig, $sliderId) === '' && isset($row($orig)['variants']['b400']) && $row($orig)['show_original'] === false, json_encode($row($orig)));
+
+// Pass-through types (DMS-PASS-TYPE-001).
+$kept = $store('wipp.gif', 3, TestAnimation::gif(44, 33), 'image/gif');
+ContentAreas::create()->adopt($kept, 'start', 'slider');
+$bytes = $blobs($kept);
+check('H. a moving GIF taken over: marked; where no type passes it the choice is refused', ($row($kept)['kept'] ?? null) !== null && str_contains($compute($kept, $sliderId), 'Dieser Ordner nimmt: '));
+$passTypes = static function (array $front, array $content, array $slider) use ($site): void {
+    $dir = $site . '/project-override/src/App/Config/';
+    file_put_contents($dir . 'passTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => $front, 'content' => $content], true) . ";\n");
+    file_put_contents($dir . 'folderTypesConfig.inc.php', "<?php\nreturn " . var_export(['front' => ['kachel' => ['kachel'], 'nurda' => ['nurda'], 'archiv' => ['animation']], 'content' => ['start/slider' => $slider]], true) . ";\n");
+    removeTree($site . '/var/cache');
+    boot();
+};
+$anim = ['animation' => ['ext' => ['gif']]];
+$passTypes($anim, [], ['breit']);
+$passed = $store('dreh.gif', 7, TestAnimation::gif(45, 33), 'image/gif');
+$why    = $refused(fn () => ContentAreas::create()->adopt($passed, 'start', 'slider'));
+check('H. a passed-through file whose type the content partition does not have: refused, the config file and the partition named', $row($passed)['profile'] === 'animation' && str_contains($why, 'passTypesConfig') && str_contains($why, "'content'") && (int) $row($passed)['folder_id'] === 7, $why);
+$passTypes($anim, ['animation' => ['ext' => ['webp']]], ['breit', 'animation']);
+check('H. … also when the type of that name does not take its kind', str_contains($refused(fn () => ContentAreas::create()->adopt($passed, 'start', 'slider')), 'passTypesConfig'));
+$passTypes($anim, $anim, ['breit', 'animation']);
+$state = $blobs($passed);
+check('H. … with it: taken over as it is, marked «Alter Stand»', $refused(fn () => ContentAreas::create()->adopt($passed, 'start', 'slider')) === '' && $blobs($passed) === $state && $row($passed)['profile'] === 'animation'
+    && DocumentService::create()->passMarks(DocumentService::create()->get($passed)) === [ImageMarks::KEPT => 'Alter Stand']);
+check('H. the kept GIF, now that a type of the folder passes it: chosen without a computation, its bytes untouched, the mark gone',
+    $compute($kept, $sliderId) === '' && $row($kept)['profile'] === 'animation' && ($row($kept)['kept'] ?? null) === null && $blobs($kept) === $bytes, json_encode($row($kept)));
 
 SaveService::create()->replace(DocumentService::create()->get($typed), TestJpeg::quadrants(300, 300), new SaveRequest(originalName: 'typ.jpg', mimeType: 'image/jpeg', folderId: (int) $row($typed)['folder_id']));
 check('H. a replaced file ends the mark, in a folder without types with its old record', ($row($typed)['kept'] ?? null) === null && ($row($typed)['image'] ?? null) === [] && ($row($typed)['profile'] ?? null) === null && !isset($row($typed)['variants']['t300']), json_encode($row($typed)));

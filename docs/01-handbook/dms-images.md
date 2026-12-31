@@ -1,7 +1,7 @@
 # DMS Images and Videos in a Project
 
 **Status:** `[CURRENT]`
-**Last updated:** 2026-12-30
+**Last updated:** 2026-12-31
 
 Consumer guide for client projects: how to define **image sizes and video sizes** for DMS uploads,
 which folder takes what, how a form chooses an element, and how to **display** DMS-managed images and
@@ -11,19 +11,20 @@ what a project needs day-to-day.
 The workflow:
 
 ```text
-1  define the types        imageProfilesConfig, videoTypesConfig        once, developer
+1  define the types        imageProfilesConfig, videoTypesConfig, passTypesConfig   once, developer
 2  say where they apply    folderTypesConfig (folder path → types)      once, developer
 3  upload or choose        in the Drive, or in the form's media field   editor
-4  render                  mediaSrcset() / mediaVideo() in templates    developer
+4  render                  mediaSrcset() / mediaVideo() / mediaFile()   developer
 ```
 
 | File, all in `<project>/override/z77/module/dms/src/App/Config/` | Says |
 |---|---|
 | `imageProfilesConfig.inc.php` | what an image type **is**: sizes, format, quality, sharpening |
 | `videoTypesConfig.inc.php` | what a video type **is**: one finished MP4 per size, `media`, `fit` |
+| `passTypesConfig.inc.php` | what a pass-through type **is**: the file kinds it takes unchanged, a size limit |
 | `folderTypesConfig.inc.php` | **where** which types are allowed, by folder path |
 
-The framework ships none of the three. Without `folderTypesConfig` every folder takes every file, as
+The framework ships none of the four. Without `folderTypesConfig` every folder takes every file, as
 always. A project from before image types can keep its profiles without `format`; they are assigned
 in the Drive (below) and behave as they always did.
 
@@ -212,6 +213,60 @@ return [
   `s`, `m`, `l`, `xl`, `orig…`, `poster…`.
 - A type name must not also be an image profile of the same partition.
 
+### Pass-through types (`passTypesConfig`)
+
+A **pass-through type** takes a file unchanged: no crop, no sizes, nothing computed. For what the other two
+families refuse and a page uses all the same: an animated GIF, a film without configured sizes.
+
+```php
+<?php
+// passTypesConfig.inc.php
+namespace Z77\Module\Dms\App;
+
+return [
+    'content' => [                            // partition, as in the other two files
+        'animation' => ['label' => 'Animation', 'ext' => ['gif', 'webp'], 'maxBytes' => 3 * 1024 * 1024],
+        'film'      => ['label' => 'Film',      'ext' => ['mp4'],         'maxBytes' => 40 * 1024 * 1024],
+    ],
+];
+```
+
+```php
+// folderTypesConfig.inc.php
+return [
+    'content' => [
+        'home/teasers' => ['teaser-bild', 'teaser-video', 'animation'], // pictures and films checked, animations pass
+        'kontakt/film' => ['film'],                                     // the film comes in unchecked
+    ],
+];
+```
+
+| Key | Meaning |
+|---|---|
+| `ext` | required: the file kinds, from a fixed set: `gif`, `webp`, `jpg` (= `jpeg`), `png`, `mp4` |
+| `label` | optional: the name on the screen, else the name as words |
+| `maxBytes` | optional: the largest file in bytes; absent = the server's upload limit |
+
+**Which file goes where.** The server decides by the content, a person cannot choose:
+
+| File | The folder's list has … | Result |
+|---|---|---|
+| MP4 | a video type | the video type judges it; what fits no size is refused, it never passes as something else |
+| MP4 | no video type, a pass-through type with `mp4` | passes, also in HEVC |
+| JPG, PNG, still WebP | an image type | becomes that image type |
+| JPG, PNG, still WebP | no image type, a pass-through type of its kind | passes |
+| animated GIF or WebP | a pass-through type of its kind | passes |
+| still GIF | an image type | refused; upload it as JPG, PNG or WebP |
+| still GIF | no image type, a pass-through type with `gif` | passes |
+
+- **A list that claims otherwise is a config error** at the first request: a type with `mp4` beside a video type, one with
+  `jpg` or `png` beside an image type, two pass-through types of one list with the same kind. That is why the example has two types.
+- **The upload rules stay in force.** The set of kinds is the framework's; `svg`, `html`, `js`, `pdf` and every other extension in `ext`
+  is a config error. The file must be what its extension says: text named `.mp4` is refused.
+- «Unchanged» means the stored file. The public copy of a picture is without metadata (EXIF, comments), as for every picture; frames and loop stay.
+- Moving, replacing: the file must be one the folder takes, as with an upload. «Neu rechnen» and the command below skip these files.
+- Taken out of the list later: the file stays and the page still shows it; the Drive marks it «Typ passt nicht zum Ordner».
+
 ### Which folder takes which types (`folderTypesConfig`)
 
 Types are assigned in the config only, by the folder's path:
@@ -261,13 +316,13 @@ What the folders get:
   `mediaSrcset('front/projekte/…')`. `*` stands for exactly one folder; no `**`, no `haus-*`.
 - A written-out name beats `*`, compared from the left. Subfolders inherit; an entry of their own
   replaces the list, it does not add to it.
-- Only image types (profiles WITH `format`) and video types of the same partition may be listed, not
+- Only image types (profiles WITH `format`), video types and pass-through types of the same partition may be listed, not
   `default`, `admin` or a profile without `format`. Every mistake stops with an error naming the path.
 
 **What a list does**
 
-- **What is not in it is refused**, on every way in, also a PDF, an SVG, a GIF, a plain video, and
-  also for an importer. The sentence names what the folder takes. Plain files go into a folder without a list.
+- **What is not in it is refused**, on every way in, also a PDF, an SVG, and without a pass-through type a GIF
+  or a plain video; also for an importer. The sentence names what the folder takes. Plain files go into a folder without a list.
 - **The server picks the type**: a picture by its shape (upright, landscape, square, then the nearest
   aspect), a film by its orientation and the sizes it passes. A person can change the image type in
   «Bild anpassen» and, where several fit equally well, the video type in «Video zuordnen».
@@ -400,7 +455,7 @@ php vendor/z77/module-dms/bin/dms-rebuild-variants.php --id=42    one document o
 - It compares bytes: a second `--apply` reports every image as `unchanged` and writes nothing.
 - The public address of a variant keeps its path; its `?v=` token changes when — and only when —
   the variant's bytes changed, so a browser that cached the old file for a year fetches the new one.
-- Not recomputed: videos and their posters, a picture in a folder that lists video types only, and an image too large for the memory limit of
+- Not recomputed: videos and their posters, a passed-through file, a picture in a folder that lists video types only, and an image too large for the memory limit of
   the PHP that runs the command (listed as `skipped`; its variants stay as they are).
 - A picture taken over as it is (section «Taking over the pictures of an existing site») is listed as `kept` and never
   computed, also with `--reencode` and `--id`.
@@ -510,7 +565,8 @@ In a folder without types the click only chooses the picture; the mark stays. A 
 that does not exist, lies in the trash, is sealed or under retention; a document that already belongs to another area;
 and a picture or film **with a type** the content partition does not know with the same sizes. For the last one,
 define the type under the content partition's key too, and leave it in the config as long as pictures «Alter Stand» use
-it: the templates read the sizes there.
+it: the templates read the sizes there. The same holds for a file that passed through: its type must exist under the content
+partition's key and take its kind.
 
 **One picture on two pages.** A document belongs to one area. Take it over into the first one; the second one then
 gets its own copy, computed new:
@@ -536,6 +592,9 @@ $copy   = $drive->saveGenerated($drive->read($id), new SaveRequest(
 - **Types stand on the path, not on the folder.** The name of a profile with `format` stored in the Drive
   as «Bildprofil» no longer has an effect; the rebuild's trial run and the health check `dms.imaging` list such
   folders with the line to write. Profiles without `format` stay as they are.
+- **Pass-through types change nothing until a project defines one.** To use one: write `passTypesConfig.inc.php`, name the type in the
+  folder's list, and let the template ask `mediaFile()` after the other two helpers. A film through the picker is limited by the server's
+  upload limit (`upload_max_filesize`, `post_max_size`); a larger one is uploaded in the Drive.
 - **`label` is a reserved key** of a profile and a video type: a size of that name must be renamed.
 - **A project with its own role list for the Drive** (an overridden `backendConfig`) adds, all
   `AuthRole::EDITOR`: `pickCopyAction`, `pickChunkBeginAction`, `pickChunkAppendAction`,
@@ -721,6 +780,30 @@ configured size, see «Video types»). A video in a folder without a list is a p
 - Returns **`null`** when the path or id names no display video that `/media` hands out (not uploaded, not
   public, inactive, deleted, a plain video, an image).
 - The browser picks the source once, when the element loads: turning the phone does not swap the file.
+- Values are raw: **`e()`-escape every one.**
+
+### `mediaFile()` — a file that passed through
+
+For a document that a **pass-through type** took (`passTypesConfig.inc.php`). A field that may hold any of the three
+families asks the three helpers in this order; each answers `null` for what is not its own:
+
+```php
+<?php if ($img = mediaSrcset($id)): ?>          <img …>
+<?php elseif ($v = mediaVideo($id)): ?>         <video …><source …></video>
+<?php elseif ($f = mediaFile($id)): ?>
+    <?php if (str_starts_with($f['mime'], 'image/')): ?>
+    <img src="<?= e($f['url']) ?>" alt="<?= e($f['alt']) ?>"
+         <?php if ($f['width']): ?>width="<?= e((string) $f['width']) ?>" height="<?= e((string) $f['height']) ?>"<?php endif; ?>>
+    <?php elseif ($f['mime'] === 'video/mp4'): ?>
+    <video src="<?= e($f['url']) ?>" muted autoplay loop playsinline></video>
+    <?php endif; ?>
+<?php endif; ?>
+```
+
+- Signature: `mediaFile(int|string $document): ?array` — the id or the path, as for the other two.
+- Returns `{url, type, mime, ext, width, height, bytes, alt, caption}`: `type` = the name from `passTypesConfig`, `width` / `height`
+  `null` where the file states none. How the file is shown is the template's matter.
+- Returns **`null`** for a computed picture, a display video, a plain file in a folder without a list, and everything `/media` does not hand out.
 - Values are raw: **`e()`-escape every one.**
 
 ### Do NOT

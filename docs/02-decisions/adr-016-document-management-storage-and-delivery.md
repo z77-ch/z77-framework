@@ -379,6 +379,8 @@ the folder in the Drive. That covers neither the choice of kinds nor the folder 
    browser, scaled by the server, not kept as a source. A missing size has none. The backend makes no statement about how
    the website shows a video; at delivery a missing size is filled by a stored one (`mediaVideo()`).
 10. **Editors reach videos through the picker's own actions only;** the Drive's chunk and video actions stay ADMIN.
+11. **A list may name pass-through types** (owner 2026-12-31, DMS-PASS-TYPE-001): a file of a kind from a closed set is stored and
+    delivered unchanged. Where a list has a video type every MP4 is judged by it, where it has an image type every still picture.
 
 ## Placement (package layout)
 

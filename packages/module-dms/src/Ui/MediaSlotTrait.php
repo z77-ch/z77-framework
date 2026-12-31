@@ -242,9 +242,9 @@ trait MediaSlotTrait
     private function pickKeptRefusal(Document $doc): ?string
     {
         return match (true) {
-            $this->docService()->keptType($doc) === null                           => 'Kein Typ dieses Ordners',
-            !Authz::create()->allows('folder', (int) $doc->getFolderId(), 'write') => 'Alter Stand, neu berechnen braucht das Schreibrecht in diesem Ordner',
-            default                                                                => null,
+            $this->docService()->keptType($doc) === null && !$this->docService()->keptPasses($doc) => 'Kein Typ dieses Ordners',
+            !Authz::create()->allows('folder', (int) $doc->getFolderId(), 'write')                 => 'Alter Stand, neu berechnen braucht das Schreibrecht in diesem Ordner',
+            default                                                                                => null,
         };
     }
 
@@ -258,7 +258,7 @@ trait MediaSlotTrait
     {
         return match (true) {
             !MediaField::accepts($state['accept'], 'image')  => 'Dieses Feld nimmt nur Videos.',
-            $list !== null && $list->imageTypes === []       => 'Dieser Ordner nimmt nur Videos.',
+            $list !== null && $list->imageTypes === []       => $list->passTypes === [] ? 'Dieser Ordner nimmt nur Videos.' : 'Dieser Ordner nimmt nichts aus dem Drive.',
             default                                          => null,
         };
     }
@@ -268,7 +268,7 @@ trait MediaSlotTrait
     {
         $docs = $this->docService();
 
-        return UploadService::isCopySource($source, $list) && $docs->isActiveChain($source) && $docs->effectiveDeliveryMode($source) !== 'sealed';
+        return UploadService::isCopySource($source, $list) && $docs->passTypeOf($source) === null && $docs->isActiveChain($source) && $docs->effectiveDeliveryMode($source) !== 'sealed';
     }
 
     /**

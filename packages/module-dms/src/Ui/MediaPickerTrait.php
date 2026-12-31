@@ -454,7 +454,11 @@ trait MediaPickerTrait
                 'dims'      => ($doc->getWidth() && $doc->getHeight()) ? $doc->getWidth() . ($slot ? ' × ' : '×') . $doc->getHeight() : null,
                 'choosable' => $reason === null,
                 'reason'    => $reason,
-                'note'      => $kept && $reason === null ? 'Alter Stand: wird beim Wählen neu berechnet' : null,
+                'note'      => match (true) {
+                    !$kept || $reason !== null => null,
+                    $docs->keptPasses($doc)    => 'Alter Stand',
+                    default                    => 'Alter Stand: wird beim Wählen neu berechnet',
+                },
             ];
         }
 
