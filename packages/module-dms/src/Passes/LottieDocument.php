@@ -10,8 +10,8 @@ namespace Z77\Module\Dms\Passes;
  *
  *  - `x` as a string (or a list with one): an expression, run as JavaScript by the full player;
  *  - `fPath` of a font, `u` of an asset, `p` as a string that is no embedded picture, `segments`, an asset
- *    of the type «data source»: files the player loads. A list with a string counts as one: a player joins
- *    it to an address;
+ *    of the type «data source»: files the player loads. Anything but null and '' is refused there, whatever
+ *    its JSON type: a player joins `true`, a number or a list to an address as well;
  *  - `tg`: the HTML element the HTML renderer creates for a layer;
  *  - any other string that is an address, a CSS `url(…)` or markup. Only the words of a text layer and the
  *    `meta` block may name an address.
@@ -67,7 +67,7 @@ final class LottieDocument
                 return false;
             }
         }
-        if (!is_array($root->layers ?? null) || (isset($root->v) && !is_string($root->v))) {
+        if (!is_array($root->layers ?? null) || !is_array($root->assets ?? []) || (isset($root->v) && !is_string($root->v))) {
             return false;
         }
         foreach ($root->layers as $layer) {
@@ -84,9 +84,10 @@ final class LottieDocument
         if (($root->segments ?? null) !== null && $root->segments !== []) {
             throw new \RuntimeException(self::ADDRESS);
         }
-        foreach (is_array($root->assets ?? null) ? $root->assets : [] as $asset) {
-            if ($asset instanceof \stdClass && ($asset->t ?? null) == 3) {
-                throw new \RuntimeException(self::ADDRESS); // a data source: a further JSON
+        foreach ($root->assets ?? [] as $asset) {
+            // A data source is a further JSON; `p` is no number here, as it is in a shape.
+            if ($asset instanceof \stdClass && (($asset->t ?? null) == 3 || (isset($asset->p) && !is_string($asset->p)))) {
+                throw new \RuntimeException(self::ADDRESS);
             }
         }
         foreach (get_object_vars($root) as $name => $value) {
@@ -100,7 +101,7 @@ final class LottieDocument
         if ($name === 'x' && self::holdsString($value)) {
             throw new \RuntimeException('Die Animation enthält Skript (Expressions).');
         }
-        if ((($name === 'fPath' || $name === 'u') && self::holdsString($value)) || ($name === 'p' && is_array($value) && self::holdsString($value))) {
+        if ((($name === 'fPath' || $name === 'u') && $value !== null && $value !== '') || ($name === 'p' && is_array($value) && self::holdsString($value))) {
             throw new \RuntimeException(self::ADDRESS);
         }
         if ($name === 'tg' && $value !== null && $value !== '') {

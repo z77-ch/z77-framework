@@ -1261,3 +1261,7 @@ The sources were read 2026-12-31: the specification (lottie.github.io/lottie-spe
   entry's type reads the new file on both byte paths and refuses what it does not take. Where the partition does not know the
   recorded name (another partition, a type gone from the config), the file is stored and the name goes. A move into a
   folder with a list judges the file as before; `adopt()` takes a file whose name no type knows as a plain file.
+- **An address in a Lottie file was refused only as text.** `fPath` and `u` with `true`, a number, a list or an object passed; a player
+  joins them to an address too. Now anything but null and the empty text is refused, also an asset's `p` that is no
+  text, and `assets` that are no list.
+- **«Animated» is a claim of the file** and stays so: DMS-PASS-CLAIM-001 in [`documents.md`](../topics/documents.md).

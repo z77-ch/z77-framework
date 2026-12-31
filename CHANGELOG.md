@@ -22,7 +22,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   Where a list has a video type every MP4 is still judged by it, where it has an image type every still picture becomes one; a
   list that claims otherwise is a config error at load. The upload rules are not widened: SVG, HTML and every kind outside the set
   are config errors. `json` takes Lottie animations only; one that carries
-  script (expressions), an address or HTML is refused. A file that replaces a passed-through one is read by the same type, in every folder. New template helper `mediaFile()`. The picker and the Drive's upload
+  script (expressions), an address of any form or HTML is refused. A file that replaces a passed-through one is read by the same type, in every folder. New template helper `mediaFile()`. The picker and the Drive's upload
   window show a third line, «Unverändert: …»; the kernel's `ImageHint` has a new optional list `skip`. A project without such a type notices nothing. No migration. How to:
   [`dms-images.md`](docs/01-handbook/dms-images.md).
 - **module-dms — the folder of a content area.** `Content\ContentAreas` knows the folder of one slot of a content blueprint,
