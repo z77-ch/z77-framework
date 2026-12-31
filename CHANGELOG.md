@@ -435,6 +435,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **kernel (`upload.js`) — «Abbrechen» stops a file that is not sent yet.** A video cancelled at «wird vorbereitet» was uploaded all the same, and so was a file
+  cancelled at the question «Überschreiben?» when «Ja» was clicked afterwards. A cancelled file is no longer sent, its row stays «abgebrochen» and the
+  closing line counts it so. No migration.
 - **module-frontend, module-backend — the page editor closes one layer per click or Esc.** With the media picker open in the editor on the website, the ×
   at the top right and an Esc after a click beside the editor closed the whole editor, and the changed text was lost. They now close what stands in front
   (the dialog, then the picker), and the editor only when nothing stands above its form. No migration.

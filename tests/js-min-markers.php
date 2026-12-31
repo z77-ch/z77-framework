@@ -109,6 +109,7 @@ const MARKERS = [
         'popup.find',               // bind-upload binds the popup in front (POPUP-STACK-001, 2026-12-30)
         'data-upload-closing',      // the line beside the bar at the end of a run (UPLOAD-RUN-001, 2026-12-30)
         'js.upload.closingNothing',
+        '.prompt.remove',           // a cancelled file is never sent, also not by a late «Ja» (UPLOAD-CANCEL-001, 2026-12-31)
     ],
     'packages/module-backend/res/assets/js/content/slot.js' => [
         'popoverOpen',              // Esc closes the page editor only when nothing stands above the form (CE-SLOT-ESC-001, 2026-12-30)

@@ -16,6 +16,10 @@
  *      scripts and templates (`tests/support/dms-dialogs.php`): chosen at once, or after «Bild anpassen»;
  *      several files choose nothing; a refused one says why in its row.
  *
+ *   E  «Abbrechen» before the file is sent (UPLOAD-CANCEL-001): while a field provider prepares it, while it
+ *      waits for its turn, at the question «Überschreiben?», in a module's transport that does not stop —
+ *      the file is not sent (again), its row stays «abgebrochen», the run counts it so.
+ *
  * What it cannot prove: any answer of the real endpoints (`tests/dms-media-picker.php` does); in A to C
  * the commands are probes.
  *
@@ -45,6 +49,8 @@ function partial(policy) {
 const page = (policy) => '<!DOCTYPE html><html lang="de" class="be"><head><meta charset="utf-8"><meta name="csrf-token" content="x"><link rel="stylesheet" href="/base.css"></head>'
     + '<body><div id="flash-messages"></div><main>' + partial({ endpoint: '/run', accept: ['.png'], maxBytes: 20971520, ...policy }) + '</main>'
     + '<script src="/core.js"></script><script src="/upload.js"></script><script src="/probe.js"></script></body></html>';
+const held = (attributes) => page({}).replace('data-upload="drop"', 'data-upload="drop" ' + attributes).replace('<script src="/probe.js">', '<script src="/hold.js"></script><script src="/probe.js">');
+const posted = [];   // the names that reached the endpoint
 const FILES = {
     '/core.js':     ['application/javascript', readFileSync(join(ROOT, 'packages/kernel/shared/res/assets/js/core.js'))],
     '/upload.js':   ['application/javascript', readFileSync(join(ROOT, 'packages/kernel/shared/res/assets/js/upload.js'))],
@@ -56,6 +62,13 @@ const FILES = {
     '/drop.html':   ['text/html; charset=utf-8', page({})],
     '/single.html': ['text/html; charset=utf-8', page({ multiple: false })],
     '/cell.html':   ['text/html; charset=utf-8', page({ shape: 'cell', label: 'Bild hochladen' })],
+    // E: a field provider that is through when the test says so, and a transport that ignores its signal.
+    '/hold.js':     ['application/javascript', `window.__held = {}; window.__carried = {};
+        _Z77.upload.provider('hold', function (file) { return new Promise(function (go) { __held[file.name] = function () { go({ poster: new Blob(['x'], { type: 'image/jpeg' }) }); }; }); });
+        _Z77.upload.transport('deaf', { accepts: function () { return true; }, max: function () { return 20971520; }, send: function (file) { return new Promise(function (go) {
+            __carried[file.name] = function () { go({ status: 'ok', commands: [{ action: 'probe', name: file.name }] }); }; }); } });`],
+    '/extra.html':  ['text/html; charset=utf-8', held('data-upload-extra="hold"')],
+    '/deaf.html':   ['text/html; charset=utf-8', held('data-upload-transport="deaf" data-upload-transport-config="{}"')],
 };
 // D: the picker over a page, its answers with the commands of the PHP actions.
 const DMS_BASE = '/backend/documents/drive/';
@@ -122,6 +135,7 @@ const server = createServer((req, res) => {
         req.on('error', () => { /* cancelled */ });
         req.on('end', () => setTimeout(() => {
             const name = (/filename="([^"]*)"/.exec(Buffer.concat(parts).toString('latin1')) || [])[1] || '?';
+            posted.push(name);
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify(ANSWERS.find(([like]) => like.test(name))[1](name)));
         }, wait));
@@ -354,6 +368,56 @@ try {
     s = await ended('1 von 1');
     const why = await ev(`(function(){var r=${ROW('verweigert.png')}, m=r.querySelector('.z77-upload-row__message'); return [r.querySelectorAll('.z77-upload-row__status > span')[1].textContent, m.getClientRects().length ? m.textContent : ''];})()`);
     check('one the server does not let him use: the row keeps its text and says why, nothing is chosen', same(why, ['identisch, schon vorhanden', REASON]) && await ev(VALUE) === '' && await ev(PICKER), [why, await seen()]);
+    console.log('E. «Abbrechen» before the file is sent');
+    const SAYS = (name) => `${ROW(name)}.querySelectorAll('.z77-upload-row__status > span')[1].textContent`;
+    const GONE = (name) => `${ROW(name)}.classList.contains('z77-upload-row--cancelled') && !${ROW(name)}.classList.contains('z77-upload-row--done') && ${SAYS(name)} === 'abgebrochen'`;
+    const cancel = (name) => click(ROW(name) + `.querySelector('.z77-upload-row__status .z77-upload-row__cancel')`);
+    const through = async (...names) => { for (const name of names) await ev(`__held[${JSON.stringify(name)}](); true`); };
+    await open('/extra.html');
+    posted.length = 0;
+    await choose(file('film.png'));
+    check('a file is being prepared, nothing is sent yet', await until(`!!__held['film.png'] && ${SAYS('film.png')} === 'wird vorbereitet'`) && same(posted, []), posted);
+    await cancel('film.png');
+    s = await ended('1 von 1');
+    check('cancelled: the run ends at once, the line counts it as cancelled, no flash', s.there && s.bar === '100%' && s.line === 'Nichts Neues hochgeladen: 1 abgebrochen' && same(s.flashes, []), s);
+    await through('film.png');
+    await sleep(300);
+    s = await ev(STATE);
+    check('… the preparation is through: the file is not sent, its row and the line stay', same(posted, []) && await ev(GONE('film.png')) && s.line === 'Nichts Neues hochgeladen: 1 abgebrochen' && same(s.ran, []) && same(s.flashes, []), [posted, await ev(SAYS('film.png')), s]);
+    const five = ['a.png', 'b.png', 'c.png', 'd.png', 'e.png'];
+    await choose(...five.map((name) => file(name)));
+    await until(`Object.keys(__held).length > 1`);
+    await sleep(150);
+    const first = (await ev(`Object.keys(__held)`)).filter((name) => five.includes(name));
+    const waiting = five.filter((name) => !first.includes(name));
+    check('five files: some are prepared, the others wait for their turn', first.length > 0 && waiting.length > 1, [first, waiting]);
+    await cancel(waiting[waiting.length - 1]);
+    await cancel(first[0]);
+    check('… one cancelled while it is prepared gives its turn to the next', await until(`!!__held[${JSON.stringify(waiting[0])}]`, 1000), await ev(`Object.keys(__held)`));
+    const rest = five.filter((name) => name !== first[0] && name !== waiting[waiting.length - 1]);
+    await through(first[0]);
+    for (const name of rest) { await until(`!!__held[${JSON.stringify(name)}]`, 1500); await ev(`__held[${JSON.stringify(name)}] && __held[${JSON.stringify(name)}](); true`); }
+    s = await ended('5 von 5');
+    await sleep(200);
+    check('… the two cancelled ones are not sent, the three others are', same([...posted].sort(), rest) && same([...s.ran].sort(), rest), [posted, s]);
+    check('… line, flash and rows say so', s.line === '3 hochgeladen, 2 abgebrochen' && same(s.flashes, ['success: 3 Dateien hochgeladen']) && await ev(GONE(first[0])) && await ev(GONE(waiting[waiting.length - 1])), s);
+    await open('/drop.html');
+    posted.length = 0;
+    await choose(file('vergeben.png'));
+    await until(`!!document.querySelector('.z77-upload-row__prompt')`);
+    await cancel('vergeben.png');
+    s = await ended('1 von 1');
+    check('«Abbrechen» at the question «Überschreiben?»: the question goes with it', await ev(GONE('vergeben.png')) && await ev(`!document.querySelector('.z77-upload-row__prompt')`) && s.line === 'Nichts Neues hochgeladen: 1 abgebrochen', s);
+    await click(`document.querySelector('.z77-upload-row__prompt button')`);
+    await sleep(300);
+    check('… so no «Ja» can send it after all', same(posted, ['vergeben.png']) && await ev(GONE('vergeben.png')), [posted, await ev(SAYS('vergeben.png'))]);
+    await open('/deaf.html');
+    await choose(file('teil.png'));
+    await until(`!!__carried['teil.png']`);
+    await cancel('teil.png');
+    await ev(`__carried['teil.png'](); true`);
+    s = await ended('1 von 1');
+    check('a transport that answers after the cancel: the row stays «abgebrochen», its command does not run', await ev(GONE('teil.png')) && same(s.ran, []) && s.line === 'Nichts Neues hochgeladen: 1 abgebrochen', s);
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));
