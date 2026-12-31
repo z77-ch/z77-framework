@@ -321,7 +321,7 @@ function dmsRoute(req, res, u) {
         const field = (name) => { const m = new RegExp('name="' + name + '"\\r\\n\\r\\n([^\\r]*)').exec(raw); return m ? m[1] : null; };
         const body = raw[0] === '{' ? JSON.parse(raw) : {};
         if (action === 'pick' && req.method === 'GET') {
-            html(dmsHtml(dmsTpl({ tpl: 'pick', target, origin: q.get('_origin') || '' }), [...['image-adjust', 'media-pick', 'chunk-upload', 'video-assign'].map((n) => dmsLoad(n)), { action: 'bind-upload', selector: '#dms-pick-' + target }]));
+            html(dmsHtml(dmsTpl({ tpl: 'pick', target, origin: q.get('_origin') || '', drive: q.get('view') === 'drive' }), [...['image-adjust', 'media-pick', 'chunk-upload', 'video-assign'].map((n) => dmsLoad(n)), { action: 'bind-upload', selector: '#dms-pick-' + target }]));
         } else if (action === 'pick') {
             const f = '#' + field('target'), origin = field('_origin');
             json({ commands: [{ action: 'close-modal' }, { action: 'set-value', target: f + ' [data-media-field-input]', value: field('doc'), origin },
@@ -329,6 +329,9 @@ function dmsRoute(req, res, u) {
         } else if (action === 'pick-upload') {
             const id = ++dms.id, region = 'dms-pick-' + field('target') + '-list', adjust = field('adjust_each') === '1';
             json({ commands: [{ action: 'dms-pick-fresh', region, id, adjust }, ...(adjust ? [{ action: 'dms-adjust', id, url: '/backend/documents/drive/adjust?region=' + region }] : [])] });
+        } else if (action === 'pick-copy') {
+            const id = ++dms.id, region = 'dms-pick-' + field('target') + '-list';
+            json({ commands: [{ action: 'dms-pick-fresh', region, id, adjust: true }, { action: 'dms-adjust', id, url: '/backend/documents/drive/adjust?region=' + region }] });
         } else if (action === 'adjust') {
             html(dmsHtml(dmsTpl({ tpl: 'adjust', ids: q.get('ids').split(','), pos: Number(q.get('pos') || 0), region: q.get('region') }), [dmsLoad('image-adjust', { init: 'dms-image-adjust', scope: '[data-z77-popup-body]' })]));
         } else if (action === 'adjust-preview') {
@@ -1323,6 +1326,17 @@ try {
         await until(`!!(document.querySelector('#dms-pick-${id} form.is-scripted') && _Z77.dmsMediaPick && _Z77.dms && _Z77.dms.collect && window.Z77ChunkUpload && _Z77.scriptInit['dms-video-assign'])`);
         if (each) await click('#dms-pick-' + id + ' .be-switch__track');
     };
+    /* The second tab, and «Übernehmen» in the enlargement of one of its tiles. */
+    const driveTab = async (id) => {
+        await click('#dms-pick-' + id + ' .dms-pick__tabs a:last-child');
+        await until(`!!document.querySelector('#dms-pick-${id} [data-dms-pick-source]')`);
+    };
+    const take = async (id, source) => {
+        const zoom = '#dms-pick-' + id + '-zoom-' + source;
+        await click('[data-dms-pick-tile="' + zoom.slice(1) + '"] .dms-pick__take');
+        await until(`document.querySelector('${zoom}').matches(':popover-open')`);
+        await click(zoom + ' [name=doc]');
+    };
     const formOpen = async () => {
         Object.assign(dms, { stored: 0, applyNext: [], windowFails: false, wait: {}, log: [] });
         await send('Page.navigate', { url: BASE + '/dms.html' });
@@ -1380,11 +1394,11 @@ try {
     check('… a further upload in the same open picker asks for its dialog again', await isLayers('2/1/1/0') && await until(READY), await layers());
     await esc();
     await isLayers('1/1/0/0');
-    await ev(`(function(){ var w = document.querySelector('[data-z77-window]').getAttribute('data-z77-window'), r = 'dms-pick-tile-list'; _Z77.core.fetch.handleEnvelope({ status: 'success', commands: [
-        { action: 'dms-pick-fresh', region: r, id: 77, adjust: true }, { action: 'dms-adjust', id: 77, url: '/backend/documents/drive/adjust?region=' + r }] }, '/x', { window: w }); })()`);
-    check('«Aus dem Drive» → «Übernehmen» (the answer of that action, from the window): the dialog in front', await isLayers('2/1/1/0') && await until(READY), await layers());
+    await driveTab('tile');
+    await take('tile', 11);
+    check('«Aus dem Drive» → «Übernehmen», standing on that tab: the dialog in front', await isLayers('2/1/1/0') && await until(READY), await layers());
     await click('[data-adjust-apply]');
-    check('… applied: that picture is in the field', await until(`${VALUE('tile')} === '77'`, 1500) && await isLayers('1/0/0/0') && await ev(DFORM_KEPT), [await ev(VALUE('tile')), await layers()]);
+    check('… applied: that picture is in the field', await until(`${VALUE('tile')} === '${dms.id}'`, 1500) && await isLayers('1/0/0/0') && await ev(DFORM_KEPT), [await ev(VALUE('tile')), await layers()]);
 
     await formOpen();
     await pickOpen('tile');
@@ -1696,11 +1710,11 @@ try {
     check('two pictures for a second field: the next one in the same dialog', await until(`String(${ADJUST_TITLE}).indexOf('2 von 2') > 0 && ${READY}`) && await layers() === '1/1/1/0' && await ev(SLOT_KEPT), await state());
     await click('dialog[open] .be-modal__close');
     check('… × closes it only, the picker stays', await isLayers('0/1/0/0') && await editorIs(1) && await ev(SLOT_KEPT), await state());
-    await ev(`(function(){ var w = document.querySelector('[data-z77-window]').getAttribute('data-z77-window'), r = 'dms-pick-tile2-list'; _Z77.core.fetch.handleEnvelope({ status: 'success', commands: [
-        { action: 'dms-pick-fresh', region: r, id: 77, adjust: true }, { action: 'dms-adjust', id: 77, url: '/backend/documents/drive/adjust?region=' + r }] }, '/x', { window: w }); })()`);
-    check('«Aus dem Drive» → «Übernehmen» (the answer of that action): the dialog in front', await isLayers('1/1/1/0') && await until(READY) && await ev(SLOT_KEPT), await state());
+    await driveTab('tile2');
+    await take('tile2', 11);
+    check('«Aus dem Drive» → «Übernehmen», standing on that tab: the dialog in front', await isLayers('1/1/1/0') && await until(READY) && await ev(SLOT_KEPT), await state());
     await click('[data-adjust-apply]');
-    check('… applied: that picture is in the field, the first field keeps its own', await until(`!!document.querySelector('#tile2') && ${VALUE('tile2')} === '77'`, 1500) && await isLayers('0/0/0/0') && await ev(`!!${VALUE('tile')}`) && await ev(SLOT_KEPT), await state());
+    check('… applied: that picture is in the field, the first field keeps its own', await until(`!!document.querySelector('#tile2') && ${VALUE('tile2')} === '${dms.id}'`, 1500) && await isLayers('0/0/0/0') && await ev(`!!${VALUE('tile')}`) && await ev(SLOT_KEPT), await state());
 
     await editorOpen();
     await pickOpen('tile');

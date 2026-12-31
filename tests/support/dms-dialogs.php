@@ -6,7 +6,7 @@
  * for and not a copy of it. Reads one JSON object from stdin, writes the HTML:
  *
  *   {tpl: 'field', id, slot}                        partials/mediaField
- *   {tpl: 'pick', target, origin, video}            _pickSlot, its grid a stand-in with the same hooks
+ *   {tpl: 'pick', target, origin, drive}            _pickSlot, its grid a stand-in with the same hooks; `drive` = the tab «Aus dem Drive» with two tiles
  *   {tpl: 'adjust', ids, pos, region, known, notice}  _adjust of the picture `ids[pos]`; the last two may be left out
  *   {tpl: 'video', uploads, doc, url, name}         _video; `doc` = a stored video that plays `url`
  *   {tpl: 'video-parts', uploads, name}             the three parts of _videoPart as a JSON list
@@ -23,6 +23,9 @@ require __DIR__ . '/TestTranslator.php';
 
 use Z77\Core\Services\TemplateRenderer;
 use Z77\Module\Dms\Entities\Document;
+use Z77\Shared\Listing\Column;
+use Z77\Shared\Listing\ListDefinition;
+use Z77\Shared\Listing\Parsers;
 use Z77\Shared\Upload\UploadPolicy;
 
 define('ABS_BASE_PATH', __DIR__ . '/no-installation'); // the translator looks for a runtime layer there: none
@@ -67,12 +70,18 @@ if ($in['tpl'] === 'bare') {
 } elseif ($in['tpl'] === 'pick') {
     $target = (string) $in['target'];
     $keep   = ['target' => $target, 'slot' => '21', '_origin' => (string) $in['origin']];
+    $find   = (new ListDefinition('dms-pick-source', [Column::search('f_name', 'Dateiname', '1fr', 'newest', Parsers::text())], 'newest', 200))->read([]);
     echo $renderer->partial('Documents/DriveController/_pickSlot', [
         'target' => $target, 'keep' => $keep, 'pickUrl' => DRIVE . '/pick', 'rootDomId' => 'dms-pick-' . $target, 'region' => 'dms-pick-' . $target . '-list',
-        'formId' => 'dms-pick-' . $target . '-form', 'window' => true, 'title' => 'Bild auswählen', 'refusal' => null, 'drive' => false, 'sourceTab' => true, 'uploadNote' => null,
+        'formId' => 'dms-pick-' . $target . '-form', 'window' => true, 'title' => 'Bild auswählen', 'refusal' => null, 'drive' => !empty($in['drive']), 'sourceTab' => true, 'uploadNote' => null,
         'folder' => ['id' => 21, 'name' => 'Kachel', 'up' => [], 'mode' => 'public'], 'imageLine' => ['Kachel · 1100 × 1600 · JPG'], 'videoLine' => ['Kachel Video'], 'videoNote' => null,
         'uploadPolicy' => new UploadPolicy(endpoint: DRIVE . '/pick-upload', field: 'files', multiple: true), 'videoTransport' => $chunks($target, false),
         'grid' => ['region' => 'dms-pick-' . $target . '-list'], 'csrfToken' => 'x',
+        'sources' => empty($in['drive']) ? null : [
+            'items'  => array_map(static fn (int $id): array => ['id' => $id, 'name' => 'quelle-' . $id . '.jpg', 'ext' => 'JPG', 'thumbUrl' => null, 'largeUrl' => null, 'dims' => '2200 × 3200', 'path' => 'Fotos', 'protected' => false], [11, 12]),
+            'nodes'  => [], 'in' => null, 'list' => $find, 'paging' => $find->paging(2), 'domId' => 'dms-pick-' . $target, 'formId' => 'dms-pick-' . $target . '-copy',
+            'pickUrl' => DRIVE . '/pick', 'keep' => $keep + ['view' => 'drive'],
+        ],
     ]);
 } elseif ($in['tpl'] === 'adjust') {
     $ids = array_map(intval(...), $in['ids']);
