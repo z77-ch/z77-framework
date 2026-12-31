@@ -906,11 +906,11 @@ Both boards on the developer canvas (`project/PickerSlot.dc.html`, `project/Vide
 
 - **Q3 = A.** The host record stores the chosen entry's id, as today; the folder decides nothing about which entry counts. No cardinality in the config.
 - **Q4 = A.** Existing videos are not offered for choosing; videos enter by upload only. Later, if needed: offer only videos that pass the target type's sizes (the owner's idea).
-- **Picker, «Aus dem Drive»:** a click on a picture opens the enlargement; only «Übernehmen» takes it (each take makes a copy).
+- **Picker, «Aus dem Drive»:** a click on a picture opens the enlargement; only «Übernehmen» takes it. (As built: the same picture taken twice into one folder is ONE copy, by checksum; since 2026-12-31 with «Bilder einzeln anpassen» on the copy is made by «Übernehmen» of «Bild anpassen» — DMS-DRIVE-TAKE-001 in [`documents.md`](../topics/documents.md).)
 - **Picker, upload:** a single freshly uploaded file is chosen at once (the picker closes, the field is filled); with several files one click chooses.
 - **Type names on screen:** an optional `label` per type in the config; without it the derived name.
 - **Drive menu entry for a stored display video:** «Video anpassen …» (not «Grösse ergänzen …»), for every display video.
-- The picker has two tabs, «In diesem Ordner» and «Aus dem Drive»; the upload zone stands above the folder's entries.
+- The picker has two tabs, «In diesem Ordner» (since 2026-12-31 «Hochladen») and «Aus dem Drive»; the upload zone stands above the folder's entries.
 - **«Poster ändern» shows each file whole** (owner, later the same evening: «the config defines which formats exist, and every
   video has its poster»). Replaces D5 of the video plan («the stage shows the film as the website shows it»); its D5a has the
   detail: the file's own shape, a tab only for a size that has a file, no stand-in, one moment for all files. The backend says

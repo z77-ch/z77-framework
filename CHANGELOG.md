@@ -281,6 +281,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-dms — media picker of one folder: one file, one way.** The first tab is named «Hochladen» (was «In diesem Ordner»), with the same content. The
+  switch «Bilder einzeln anpassen» stands on both tabs and holds for both: a picture of the Drive opens «Bild anpassen» only with it, without it the
+  picture is computed as the type its shape gives and stands in the field at once. The copy is stored by «Übernehmen» of that dialog; closed without it
+  nothing stays in the folder. `UploadService::copyFrom()` takes an optional `ImageAdjustment`. Nothing to configure, no migration.
 - **module-backend, module-dms, kernel — a picture of a page goes into the folder of its area.** «Auswählen …» in the content form and in the
   page editor opens the folder of the area being edited (`<content partition>/<page slug>/<slot key>`, without a blueprint
   `<content partition>/<slug>`), with «In diesem Ordner» and «Aus dem Drive», no folder tree; opening a form makes no folder. The save
@@ -444,6 +448,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **module-dms — media picker: «Übernehmen» on «Aus dem Drive» did nothing visible.** «Bild anpassen» did not open, the picker stayed open and a copy lay in
+  the folder. It opens again, also in the page editor. A picture that is in the folder already now warns there that a change shows wherever it is used, and
+  a Lottie animation or passed-through film uploaded again is put into the field like a picture. No migration.
 - **module-debtor — Zahlungseingänge: a matched payment shows its invoice number.** The field «Re-Nr.» of a matched row was empty and looked as if
   nothing had been found; it now holds the number, and overtyping it assigns another invoice. «Zuordnen» without a valid number answers
   «Rechnungsnummer eingeben.» instead of «Rechnung 0 gibt es nicht.», and the column «Status» no longer cuts «nicht zugeordnet». No migration.

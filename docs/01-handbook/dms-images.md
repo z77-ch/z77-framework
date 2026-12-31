@@ -409,12 +409,17 @@ before: `root` and `accept` (`image`, `video` or empty) limit the choice.
 
 | Tab | Shows | A choice |
 |---|---|---|
-| «In diesem Ordner» | the upload zone and what lies in the element's folder | one click puts it into the field; a single fresh upload is chosen at once, and so is a picture that was already there |
-| «Aus dem Drive» | pictures from every folder the person may read, only those large enough for a type of this folder (all of them when it has no types) | «Übernehmen» stores a COPY in the element's folder and opens «Bild anpassen» for its own crop |
+| «Hochladen» | the upload zone and what lies in the element's folder | one click puts it into the field; a single fresh upload is chosen at once, and so is a picture that was already there |
+| «Aus dem Drive» | pictures from every folder the person may read, only those large enough for a type of this folder (all of them when it has no types) | «Übernehmen» puts a COPY into the element's folder and into the field |
 
-- A field or a folder that takes videos only has no «Aus dem Drive»: the picker shows «In diesem Ordner» alone, without tabs.
+- A field or a folder that takes videos only has no «Aus dem Drive»: the picker shows «Hochladen» alone, without tabs.
+- **A field holds one file.** Once one is uploaded or taken from the Drive it is in the field and the picker closes. Several files
+  dropped at once are stored; a click then chooses one.
+- The switch «Bilder einzeln anpassen» stands on both tabs and is one switch. On: «Bild anpassen» (crop, sharpening) opens first, its
+  «Übernehmen» fills the field. Off: the type follows from the shape, the crop is the centre. A picture of the Drive is copied by
+  that «Übernehmen» only: closed without it there is no copy. It is not shown where the folder has no image type.
 - The original stays where and how it is; the copy brings its alt text and caption. The same picture
-  taken twice into one folder is one entry.
+  taken twice into one folder is one entry; adjusting it changes it wherever it is used, and the dialog says so.
 - A picture uploaded again (same name, same bytes) is not stored twice: the one in the folder goes into the
   field. With «Bilder einzeln anpassen» on, «Bild anpassen» opens for it first. **Its new crop shows wherever
   this picture is used**; the dialog says so. Adjusting takes «verwalten», which the uploader has; without
@@ -523,7 +528,7 @@ list would refuse the next PDF. Move one use at a time:
    `projekte/*/bilder`). The mixed folder keeps no list and goes on as today.
 2. **Bring the pictures in**, one of two ways:
    - by hand: open the element's form, «Aus dem Drive», «Übernehmen». The original stays, the copy is
-     cropped for its slot;
+     cropped for its slot («Bilder einzeln anpassen» on: by hand);
    - by a one-off script of the project, for many: `ModuleDrive::saveGenerated()` with the stored
      original's bytes into the new folder (centre crop, marked «Ausschnitt automatisch»), then the new id
      on the record. Videos: `VideoTypeService::store()` with one finished MP4 per size and optional JPEG frames.
