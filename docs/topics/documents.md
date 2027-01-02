@@ -1,6 +1,6 @@
 # documents
 
-2026-12-30
+2027-01-02
 
 > **Access model superseded (2026-06-17, revised 2026-06-20):** the access/routing design below
 > (visibility + publicPath, admin-only management, `/media` via NavigationAlias) is replaced by
@@ -645,6 +645,7 @@ purge is one directory removal. Images get **eager, config-profile-driven** deri
 
 ## pending
 
+- **META-PREVIEW-IMAGE-001 — a second fixed place: the folder of the metadata's preview pictures** (owner 2027-01-02; plan [`../03-development/meta-preview-image-bauplan.md`](../03-development/meta-preview-image-bauplan.md) §3.3, stage 1; the feature itself: [`metadata.md`](metadata.md) `## pending`). **Planned, nothing built.** What it asks of the DMS: the three verbs the picker uses of `Content\ContentAreas` (`look()`, `open()`, `claims()`) become an interface `Places\FixedPlaces` with a closed map of families in code (`content`, `seo-preview`), so a folder found by a rule and made with the first file has ONE mechanism; the picker's way in `pick-area` takes the family's name (`place`), never a folder id; the folder `<partition of module key seo>/vorschaubilder` is two constants, with no config key; its list (the one image type `preview`, JPG, 1200 × 630) and that type are built into `FolderTypeRegistry` / `ImageProfileRegistry` as `admin` is, because the framework ships no `imageProfilesConfig` / `folderTypesConfig` and a project's file replaces a shipped one as a whole; a project sets the size alone, `dmsConfig['previewImageSize']`. Don't assume a rule of this topic changes before stage 1 is built.
 - **DMS-PUBLIC-CLEAN-001 — tests and live check owed** (built 2026-12-26, nothing run): the group `dms` on the merged tree (with the stripper build), especially `dms-variant-quality` (section E new), `dms-active-content`, `dms-active-content-flow`, `dms-activity`, `dms-media-invalidate`, `content-media-blocks`, `dms-media-picker`, plus `module-newsletter` (its mail images read `publicFileForPath()`). Then the live check on a host: a phone photo with GPS uploaded into a public folder — `/media` original without GPS and upright, variants upright, the Drive download with GPS; a HEIC in a public folder answers 404 and shows the hint, an SVG is still delivered; `php vendor/z77/module-dms/bin/dms-rebuild-variants.php` (trial run, then `--apply`) on an installation with older photos.
 - **DMS-PUBLIC-CLEAN-001 — ICC profile in GD variants** (owner decision 4): the clean copy keeps the ICC profile, GD variants drop it (as before). Re-inject a small profile into the variants: open, not built.
 

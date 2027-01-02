@@ -1,6 +1,6 @@
 # metadata
 
-2026-12-19
+2027-01-02
 
 ## entry
 
@@ -90,6 +90,7 @@ A `MetaData` record holds the SEO data (title, description, theme color, JSON-LD
 
 ## pending
 
+- **META-PREVIEW-IMAGE-001 — the preview picture of a page (`og:image`) in the metadata, chosen with the media picker** (owner order and decisions 2027-01-02; plan [`../03-development/meta-preview-image-bauplan.md`](../03-development/meta-preview-image-bauplan.md)). **Planned, nothing built, no test run.** Today the picture comes only from the module config `site.image`; nobody can set it in the backend and there is none per page. Decided: an image type «Vorschaubild», 1200 × 630, JPG, shipped by the framework (a project overrides the size only); ONE fixed folder for all preview pictures, its path a rule and never a parameter; the order page → metadata entry → start page's entry → `site.image`. The plan settles: two fields on `MetaData` (`imageId`, `imageAlt`); the kernel knows no DMS (an interface, declared by module-dms, as `DocumentReferences`); the order in one kernel class, resolved on first read and cached; the start page from the module's default route, no name hard-coded; four stages with their harnesses. The rule above that a preview image MUST come from `site` changes with stage 4. No owner question open; the points the plan settled are listed in its §9 for the owner's look.
 - **SEO-NOINDEX-001 v2 — per-view-area scoping (decided direction, design open).** v1 is one site-wide switch. v2 blocks each public view area individually, steered per module like `'public' => true` (`ModuleManager::getPublicViewAreaKeys()`, ADR-022); `SEO_NOINDEX` stays the coarse global override; `head/meta.tpl.php` decides from the current request's view area; the backend Störer names the blocked areas. Open (owner): where the per-area state lives — a deploy-controlled but invisible config flag, or a runtime toggle per area that keeps the Störer safeguard.
 - **SEO-NOINDEX-001 v2 — stronger staging riegel (later).** Add `X-Robots-Tag: noindex` (covers non-HTML too) and a `robots.txt` `Disallow: /` while the (per-area) block is active — v1's meta tag is only seen once a page is crawled. Optional: seed the initial flag from `composer.json` `extra` on a fresh install (convenience only; the Störer is the forgotten-flag safeguard).
 - **Structured JSON-LD editor** — `application_ld` is a raw JSON textarea (v1). A schema-aware editor (like the content block editor) is a possible later improvement.
