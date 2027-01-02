@@ -5,6 +5,7 @@ use Z77\Core\DI,
     Z77\Core\Http\RequestMode,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Http\Response\FetchResponse,
+    Z77\Core\Libraries\Seo\PagePreview,
     Z77\Core\Services\LayoutManager,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
     Z77\Persistence\Cleaning\BodyCleaner,
@@ -36,6 +37,10 @@ use Z77\Core\DI,
  */
 class MetaDataController extends BackendAbstractController
 {
+    /** The media field's script and its namespace (module-dms), loaded only where a store for the pictures is declared. */
+    private const MEDIA_FIELD_JS = 'documents/media-field';
+    private const MEDIA_FIELD_NS = 'Z77\\Module\\Dms';
+
     private function repo(): MetaDataRepository
     {
         return $this->em()->getRepository(MetaData::class);
@@ -196,7 +201,10 @@ class MetaDataController extends BackendAbstractController
 
     private function edit(MetaData $meta, bool $isNew): HtmlResponse|FetchResponse
     {
-        $rawLd = '';
+        $rawLd         = '';
+        $store         = PagePreview::store();
+        $storedImageId = $meta->getImageId();
+        $storedAlt     = $meta->getImageAlt();
 
         if (DI::getRequest()->isPost()) {
             $body  = DI::getRequest()->getJsonBody();
@@ -223,9 +231,14 @@ class MetaDataController extends BackendAbstractController
                 // language follows the editing mode, never the (read-only) form field
                 $meta->setLanguage($this->contentEditLanguage());
             }
+            if ($store === null) {
+                // The window has no picture field: nobody could judge an id sent anyway.
+                $meta->setImageId($storedImageId);
+                $meta->setImageAlt($storedAlt);
+            }
         }
 
-        $validator = new MetaDataValidator($meta, $this->repo(), $this->navRepo(), $isNew, $rawLd);
+        $validator = new MetaDataValidator($meta, $this->repo(), $this->navRepo(), $isNew, $rawLd, $store, $storedImageId);
 
         if (DI::getRequest()->isPost() && $validator->isValid()) {
             $this->em()->persist($meta);
@@ -251,7 +264,7 @@ class MetaDataController extends BackendAbstractController
         // The page this metadata belongs to — for the form header / locked identity.
         $page = $meta->getNavigationId() ? $this->navRepo()->find($meta->getNavigationId()) : null;
 
-        $this->help->attach('Content/MetaDataController/edit.help', self::NAMESPACE, [], 'Hilfe: Metadaten');
+        $this->help->attach('Content/MetaDataController/edit.help', self::NAMESPACE, ['withImage' => $store !== null], 'Hilfe: Metadaten');
         $response = $this->html([
             'meta'       => $meta,
             'page'       => $page,
@@ -259,8 +272,16 @@ class MetaDataController extends BackendAbstractController
             'entityCsrf' => $entityCsrf,
             'validator'  => $validator,
             'rawLd'      => $rawLd,
+            'withImage'  => $store !== null,
         ]);
         $this->layoutManager->addPartials('edit', 'Content/MetaDataController', self::NAMESPACE);
+        if ($store !== null) {
+            $response->addCommand('load-script', [
+                'src'   => $this->layoutManager->resolveJsPath(self::MEDIA_FIELD_JS, self::MEDIA_FIELD_NS),
+                'init'  => 'dms-media-field',
+                'scope' => '[data-z77-popup-body]',
+            ]);
+        }
         return $response;
     }
 

@@ -12,9 +12,14 @@
  *       passed over; the address is absolute behind the configured origin and escaped;
  *   (D) the answer is cached, «none» too, and a write of the metadata ends it; the store is not asked by a
  *       page that prints no link preview;
- *   (E) without a store: the tags of `site.image` byte for byte, and no lookup.
+ *   (E) without a store: the tags of `site.image` byte for byte, no lookup, no field in the window, and a
+ *       save stores no id;
+ *   (F) with module-dms, through the real metadata window, picker and website: a picture is uploaded, saved
+ *       and printed with an address that answers; a picture of another folder, a protected one, one in another
+ *       type or without its size is refused by the save and passed over by the page; a dead id does not block
+ *       the save of another field; no GET makes the folder.
  *
- * The store here is a double with a fixed answer per id.
+ * The store of A to D is a double with a fixed answer per id.
  *
  * Run: php tests/run.php meta-preview-image
  */
@@ -24,10 +29,15 @@ if (!is_file($root . '/vendor/autoload.php')) {
     fwrite(STDERR, "meta-preview-image: vendor/autoload.php missing — run `composer install` in the monorepo root first.\n");
     exit(2);
 }
+if (!extension_loaded('gd')) {
+    fwrite(STDERR, "meta-preview-image: GD is needed (section F computes a picture).\n");
+    exit(2);
+}
 require $root . '/vendor/autoload.php';
 require_once $root . '/packages/kernel/core/src/autoload/prod/php/Helper.php';
 require_once __DIR__ . '/support/real-flow-site.php';
 require_once __DIR__ . '/support/real-flow-server.php';
+require_once __DIR__ . '/support/TestPng.php';
 
 use Z77\Core\DI;
 use Z77\Core\Libraries\Seo\PagePreview;
@@ -132,7 +142,7 @@ $image = ['path' => '/assets/frontend/images/og.jpg', 'width' => 800, 'height' =
 /** @param array<string, mixed> $config on top of the website's config */
 $makeSite = static function (string $name, array $config) use ($base, $root, $write, $double, $probe): string {
     $site = $base . '/' . $name;
-    realFlowSite($site, $root, []);
+    realFlowSite($site, $root, [['id' => 7, 'username' => 'adina', 'name' => 'Adina Muster', 'email' => 'adina.muster@example.ch', 'password_hash' => password_hash('Passwort-Sehr-Lang-1', PASSWORD_BCRYPT, ['cost' => 4]), 'roles' => ['admin'], 'sort_key' => 1]]);
     $write($site . '/config/i18n.inc.php', "<?php\nreturn ['defaultLanguage' => 'de', 'languages' => ['de', 'fr']];\n");
     foreach (glob($root . '/packages/kernel/core/data/content/*.default.json') as $seed) {
         $write($site . '/data/content/' . str_replace('.default.json', '.json', basename($seed)), (string) file_get_contents($seed));
@@ -359,6 +369,137 @@ $none = $makeSite('none', ['site' => []]);
 $records($none, [4, 'de', 2, 'Uns']);
 $web  = new RealFlowBrowser(realFlowServer($none, $base . '/sessions-none', $base . '/server-none.log', $noApcu));
 check('E4 neither store nor config: no picture tag, the small card', $tags($about) === ['twitter:card' => 'summary'], $tags($about));
+
+/** The metadata window of a page, as the admin's browser uses it. */
+$admin = static function (RealFlowBrowser $b): string {
+    $b->go('/backend/system/login/login', ['csrf_token' => $b->pageToken('/login'), 'username' => 'adina', 'password' => 'Passwort-Sehr-Lang-1']);
+
+    return $b->pageToken('/backend/content/meta-data/list');
+};
+$meta   = '/backend/content/meta-data/';
+$window = static function (int $record) use (&$web, $meta): string {
+    return $web->fetchGet($meta . 'edit?id=' . $record)[2];
+};
+/** Posts the window of a record with $fields changed; the answer's text. */
+$save = static function (int $record, array $fields) use (&$web, &$token, $meta): string {
+    preg_match('/name="entity_csrf" value="([^"]+)"/', $web->fetchGet($meta . 'edit?id=' . $record)[2], $m);
+
+    return $web->fetchPost($meta . 'edit?id=' . $record, $fields + ['entity_csrf' => $m[1] ?? '', 'title' => 'T', 'description' => '', 'theme_color' => '', 'application_ld' => ''], $token)[2];
+};
+$stored = static function (string $site, int $record): array {
+    $row = array_column(json_decode((string) file_get_contents($site . '/data/framework/seo/metadata.json'), true), null, 'id')[$record] ?? [];
+
+    return [$row['image_id'] ?? null, $row['image_alt'] ?? ''];
+};
+$words = static fn (string $html): string => (string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($html)));
+
+$records($none, [4, 'de', 2, 'Uns'], [3, 'de']);
+$token  = $admin($web);
+$html   = $window(1);
+check('E5 the window has no picture field, no script for it, and its help none of it', str_contains($html, 'name="title"') && !str_contains($html, 'image_id') && !str_contains($html, 'image_alt') && !str_contains($html, 'media-field') && !str_contains($html, 'Vorschaubild'), substr($words($html), 0, 300));
+$answer = $save(1, ['image_id' => '77', 'image_alt' => 'x', 'title' => 'Neu']);
+check('E6 a save sends an id anyway: the record keeps what it had, the rest is saved', $stored($none, 1) === [2, 'Uns'] && str_contains((string) file_get_contents($none . '/data/framework/seo/metadata.json'), 'Neu'), $answer);
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "F. With module-dms\n";
+$drive = $makeSite('dms', ['site' => ['name' => 'Beispiel AG', 'image' => $image]]);
+$write($drive . '/config/fileFinder.inc.php', str_replace("'Z77\\\\Module\\\\Backend\\\\'  => \$entry('module-backend'),", "'Z77\\\\Module\\\\Backend\\\\'  => \$entry('module-backend'),\n        'Z77\\\\Module\\\\Dms\\\\' => \$entry('module-dms'),", (string) file_get_contents($drive . '/config/fileFinder.inc.php')));
+$modules = require $drive . '/config/moduleManager.inc.php';
+$modules['modules']['dms'] = [];
+$write($drive . '/config/moduleManager.inc.php', "<?php\nreturn " . var_export($modules, true) . ";\n");
+foreach (glob($root . '/packages/module-dms/res/assets/js/documents/*.js') ?: [] as $asset) {
+    $write($drive . '/public/assets/dms/js/documents/' . basename($asset), (string) file_get_contents($asset));
+}
+$foldersFile = $drive . '/data/documents/folders.json';
+$docsFile    = $drive . '/data/documents/documents.json';
+$write($foldersFile, (string) json_encode([['id' => 1, 'name' => 'Drive', 'active' => true, 'slug' => 'drive', 'key' => 'drive', 'delivery_mode' => null, 'sort_key' => 1, 'parent_id' => null, 'system' => true]]));
+$write($docsFile, '[]');
+$write($drive . '/data/documents/access_control.json', '[]');
+$rows = static fn (string $file): array => json_decode((string) file_get_contents($file), true) ?: [];
+$records($drive, [4, 'de'], [3, 'de']);
+$web    = new RealFlowBrowser(realFlowServer($drive, $base . '/sessions-dms', $base . '/server-dms.log', $noApcu));
+$token  = $admin($web);
+
+$html = $window(1);
+check('F1 the window: picture field, its description, between description and colour', preg_match('/name="description".*name="image_id" value="".*name="image_alt".*name="theme_color"/s', $html) === 1, substr($html, 0, 800));
+check('F1 … «Auswählen …» names the place and no folder; the script comes along', preg_match('/data-window-open="([^"]+)"/', $html, $m) === 1 && str_contains($m[1], 'pick-area?') && str_contains($m[1], 'place=seo-preview') && !preg_match('/[?&;](slot|root|folder|area)=/', $m[1])
+    && str_contains($html, 'documents/media-field') && str_contains($html, 'dms-media-field'), $m[1] ?? '');
+check('F1 … the help has a section for each', str_contains($html, 'data-help-field="image_id"') && str_contains($html, 'data-help-field="image_alt"'));
+$add = $web->fetchGet($meta . 'add?navigation_id=5')[2];
+check('F2 neither window made the folder', str_contains($add, 'name="image_id"') && count($rows($foldersFile)) === 1);
+check('F3 a page without any picture asks and makes nothing', $tags($about) === $config('Aus der Konfiguration') && count($rows($foldersFile)) === 1, $tags($about));
+$answer = $save(1, ['image_id' => '900']);
+check('F4 an id while there is no folder: refused, and the save makes none', str_contains($words($answer), 'nennt kein Dokument') && $stored($drive, 1) === [null, ''] && count($rows($foldersFile)) === 1, substr($words($answer), 0, 400));
+
+$boundary = 'z77' . bin2hex(random_bytes(8));
+$body     = '';
+foreach (['target' => 'pic', 'place' => 'seo-preview', 'accept' => 'image', 'label' => 'Vorschaubild', 'public' => '1'] as $name => $value) {
+    $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$name}\"\r\n\r\n{$value}\r\n";
+}
+$body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"titel.png\"\r\nContent-Type: application/octet-stream\r\n\r\n" . TestPng::bytes(1400, 800) . "\r\n--{$boundary}--\r\n";
+// RealFlowBrowser sends a string as JSON, and the server takes the first of two Content-Type lines.
+$context = stream_context_create(['http' => ['method' => 'POST', 'ignore_errors' => true, 'timeout' => 60, 'content' => $body, 'header' => implode("\r\n", [
+    'Cookie: ' . implode('; ', array_map(static fn ($k, $v): string => "{$k}={$v}", array_keys($web->cookies), $web->cookies)),
+    'Sec-Fetch-Mode: cors', 'X-Requested-With: XMLHttpRequest', "X-CSRF-Token: {$token}", "Content-Type: multipart/form-data; boundary={$boundary}",
+])]]);
+$port   = (new ReflectionProperty(RealFlowBrowser::class, 'port'))->getValue($web);
+$answer = (string) file_get_contents("http://127.0.0.1:{$port}/backend/documents/drive/pick-upload", false, $context);
+$id     = (int) (json_decode($answer, true)['data']['id'] ?? 0);
+check('F5 a picture uploaded in the picker', $id > 0, $answer);
+
+$answer = $save(1, ['image_id' => (string) $id, 'image_alt' => 'Das Haus am See']);
+check('F6 saved with the page', $stored($drive, 1) === [$id, 'Das Haus am See'], substr($words($answer), 0, 400));
+$got  = $tags($about);
+$url  = $got['og:image'] ?? '';
+$want = static fn (string $alt): array => ['og:image' => $url, 'og:image:width' => '1200', 'og:image:height' => '630'] + ($alt !== '' ? ['og:image:alt' => $alt] : []) + ['twitter:card' => 'summary_large_image', 'twitter:image' => $url];
+check('F7 the page prints it: the computed JPG, 1200 × 630, behind the configured origin', $got === $want('Das Haus am See') && preg_match('#^https://kunde\.example\.ch/media/seo/vorschaubilder/[^?]+\.jpg\?v=\w+$#', $url) === 1, $got);
+[$status, $head, $bytes] = (new RealFlowBrowser($port))->go(substr($url, strlen($origin)));
+$size = @getimagesizefromstring($bytes) ?: [0, 0, 'mime' => ''];
+check('F8 … the address answers anybody with that picture', $status === 200 && [$size[0], $size[1], $size['mime']] === [1200, 630, 'image/jpeg'], "{$status} " . json_encode($size));
+check('F9 the window shows it', str_contains($html = $window(1), 'name="image_id" value="' . $id . '"') && str_contains($html, "id={$id}&amp;variant=s") && str_contains($html, 'value="Das Haus am See"'));
+
+// Siblings of that picture that differ in one thing each.
+$good  = array_column($rows($docsFile), null, 'id')[$id];
+$other = ['id' => 50, 'name' => 'Webseite', 'active' => true, 'slug' => 'webseite', 'key' => 'web', 'delivery_mode' => 'public', 'sort_key' => 50, 'parent_id' => 1, 'system' => false];
+$write($foldersFile, (string) json_encode([...$rows($foldersFile), $other]));
+$acl = $drive . '/data/documents/access_control.json';
+$write($acl, (string) json_encode([...$rows($acl), ['id' => 99, 'resource_type' => 'folder', 'resource_id' => 50, 'subject_type' => 'role', 'subject_id' => 'admin', 'rights' => 'manage']]));
+$odd = [
+    900 => ['of another folder', ['folder_id' => 50], 'liegt nicht im Ordner'],
+    901 => ['that is protected', ['delivery_mode' => 'protected'], 'Nicht öffentlich'],
+    902 => ['without its size', ['variants' => array_diff_key($good['variants'], ['og' => 1])], 'hat noch nicht die Grösse'],
+    903 => ['of another type', ['profile' => 'eigenes'], 'Kein Typ dieses Ordners'],
+    904 => ['taken over as it was', ['kept' => '2026-12-01T00:00:00+01:00'], 'hat noch nicht die Grösse'],
+    905 => ['in the trash', ['deleted_at' => '2026-12-01T00:00:00+01:00'], 'nennt kein Dokument'],
+    906 => ['that is none', ['kind' => 'file', 'mime_type' => 'application/pdf', 'ext' => 'pdf'], 'ist kein Bild'],
+];
+$with = static function (array ...$extra) use ($docsFile, $good, $write): void {
+    $write($docsFile, (string) json_encode([$good, ...array_map(static fn (array $row): array => $row + $good, $extra)]));
+};
+$with(...array_map(static fn (int $n, array $o): array => ['id' => $n, 'slug' => "b{$n}"] + $o[1], array_keys($odd), $odd));
+foreach ($odd as $n => [$what, , $reason]) {
+    $answer = $save(1, ['image_id' => (string) $n]);
+    $text   = $words($answer);
+    check("F10 a picture {$what}: refused at the field, the stored one stays", str_contains($text, 'Vorschaubild ') && str_contains($text, $reason) && str_contains($answer, 'aria-invalid="true"') && $stored($drive, 1)[0] === $id, substr($text, 0, 500));
+    $records($drive, [4, 'de', $n, 'Nie'], [3, 'de', $id, 'Start']);
+    check('F11 … stored all the same: the page shows the start page\'s', $tags($about) === $want('Start'), $tags($about));
+    $answer = $save(1, ['image_id' => (string) $n, 'title' => "Titel {$n}"]);
+    check('F12 … and does not block the save of the title', str_contains((string) file_get_contents($drive . '/data/framework/seo/metadata.json'), "Titel {$n}") && $stored($drive, 1)[0] === $n, substr($words($answer), 0, 300));
+    $records($drive, [4, 'de', $id, 'Das Haus'], [3, 'de', $id, 'Start']);
+}
+$answer = $save(1, ['image_id' => '12345']);
+check('F13 an id nobody has: refused', str_contains($words($answer), 'nennt kein Dokument') && $stored($drive, 1)[0] === $id);
+
+$with(['id' => 910, 'slug' => 'b910', 'alt' => ['de' => 'Aus dem Drive'], 'variants' => array_replace($good['variants'], ['og' => ['w' => 800, 'h' => 420] + $good['variants']['og']])]);
+$answer = $save(1, ['image_id' => '910', 'image_alt' => '']);
+$got    = $tags($about);
+check('F14 a smaller picture: its real size; no text in the record: the one in the Drive', [$got['og:image:width'] ?? '', $got['og:image:height'] ?? '', $got['og:image:alt'] ?? ''] === ['800', '420', 'Aus dem Drive'] && str_contains($got['og:image'] ?? '', '/b910'), $got);
+$got = $tags('/fr' . $about);
+check('F15 in another language the picture, not the German text', str_contains($got['og:image'] ?? '', '/b910') && !isset($got['og:image:alt']), $got);
+$answer = $save(1, ['image_id' => '', 'image_alt' => '']);
+check('F16 «Entfernen» and save: none, the page shows the start page\'s', $stored($drive, 1) === [null, ''] && $tags($about) === $want('Start'), [$stored($drive, 1), $tags($about)]);
+$log = (string) file_get_contents($base . '/server-dms.log') . file_get_contents($base . '/server-none.log');
+check('F17 no PHP error in the server logs', preg_match('/PHP (Fatal|Warning|Notice|Deprecated)/', $log) === 0, substr($log, -600));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

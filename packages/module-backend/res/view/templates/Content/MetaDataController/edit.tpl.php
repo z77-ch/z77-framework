@@ -5,6 +5,7 @@
 /** @var string $entityCsrf */
 /** @var \Z77\Persistence\Validation\EntityValidator $validator */
 /** @var string $rawLd */
+/** @var bool $withImage a store for the preview pictures is declared (module-dms) */
 // Labels only (backend-screen.md §5, hint sweep 2026-12-08): the fields are explained in `edit.help`.
 
 $fieldError = function (string $name) use ($validator): string {
@@ -68,6 +69,22 @@ $pageLabel = $page !== null
                       aria-invalid="<?= $validator->hasFieldError('description') ? 'true' : 'false' ?>"><?= e($meta->getDescription()) ?></textarea>
             <?= raw($fieldError('description')) ?>
         </div>
+
+        <?php if ($withImage): ?>
+        <?= $this->partial('partials/mediaField', [
+            'name'  => 'image_id',
+            'value' => $meta->getImageId(),
+            'place' => 'seo-preview',
+            'label' => 'Vorschaubild',
+            'error' => $validator->hasFieldError('image_id') ? $validator->getFieldError('image_id') : '',
+        ], 'Z77\\Module\\Dms') ?>
+        <div class="be-form__field" data-z77-field-wrapper>
+            <label>Bildbeschreibung</label>
+            <input type="text" name="image_alt" value="<?= e($meta->getImageAlt()) ?>" autocomplete="off"
+                   aria-invalid="<?= $validator->hasFieldError('image_alt') ? 'true' : 'false' ?>">
+            <?= raw($fieldError('image_alt')) ?>
+        </div>
+        <?php endif; ?>
 
         <div class="be-form__field" data-z77-field-wrapper>
             <label>Theme-Color</label>

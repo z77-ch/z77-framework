@@ -13,6 +13,6 @@
     <li><strong>⋮</strong>: <strong>Metadaten anlegen</strong>, wo sie fehlen; sonst <strong>Bearbeiten</strong> und <strong>Löschen</strong>.</li>
     <li>Werkzeugleiste: die <strong>Bearbeitungssprache</strong> (bei mehreren Sprachen) und die Reiter <strong>Alle</strong> / je Bereich (bei mehreren öffentlichen Bereichen).</li>
 </ul>
-<p>Ohne Metadaten zeigt die Seite als Titel den Namen der Webseite und keine Beschreibung. Metadaten fallen nicht auf eine andere Sprache zurück: jede Sprache braucht ihre eigenen.</p>
+<p>Ohne Metadaten zeigt die Seite als Titel den Namen der Webseite und keine Beschreibung. Metadaten fallen nicht auf eine andere Sprache zurück: jede Sprache braucht ihre eigenen. Nur das Vorschaubild für geteilte Links gilt, wo es fehlt, aus der Hauptsprache weiter.</p>
 <p>Alle Seiten mit derselben Adresse und einem Rest dahinter (z.B. Detailseiten) teilen sich die Metadaten ihres Menüeintrags. Noch nicht verfügbar: eigene Metadaten pro Detailseite. Das folgt.</p>
 <p>Nur für Administratoren.</p>

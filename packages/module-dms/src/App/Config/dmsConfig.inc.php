@@ -14,6 +14,9 @@ return [
     // the save's check of a chosen id and the picker's root — the partition of module key
     // `content`, which a project remaps through `moduleFolders` like any module's.
     'contentDocuments' => \Z77\Module\Dms\Content\ContentDocuments::class,
+    // The DMS behind the preview picture of the SEO metadata (META-PREVIEW-IMAGE-001). Without this
+    // line the metadata window has no picture field and every page shows the picture of `site`.
+    'seoPreviewImages' => \Z77\Module\Dms\Seo\PreviewImages::class,
     'defaultGroup'  => 'media',
     'groupDefaults' => [
         'media' => 'output',
@@ -74,8 +77,8 @@ return [
     // The size in pixels of the preview pictures of the SEO metadata (`og:image`, META-PREVIEW-IMAGE-001):
     // the one thing a project sets about the built-in image type «Vorschaubild» ({@see
     // \Z77\Module\Dms\Seo\PreviewFolder}). `w` and `h`, positive integers, nothing else. Pictures already
-    // stored follow with `bin/dms-rebuild-variants.php`; until then they are not served. Without the key:
-    // 1200 × 630.
+    // stored follow with `bin/dms-rebuild-variants.php`; until then they are served in the size they have.
+    // Without the key: 1200 × 630.
     'previewImageSize' => ['w' => 1200, 'h' => 630],
 
     // Whether the Drive offers and starts the recomputation of WAITING pictures by itself («Typ passt

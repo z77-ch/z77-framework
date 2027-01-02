@@ -26,5 +26,6 @@
 
 <h4>3. Übernehmen oder verwerfen</h4>
 <p>Die Werkzeugzeile zählt die markierten Einträge. <strong>Übernehmen</strong> schreibt sie; bei mehr als 50 läuft das als Job im Hintergrund («Übernehmen (als Job)»). <strong>Verwerfen</strong> wirft den Plan weg, ohne etwas zu schreiben. Danach zeigt «Letzte Übernahme», was geschrieben wurde und was scheiterte.</p>
+<p>Metadaten einer anderen Installation: das <strong>Vorschaubild</strong> (<code>image_id</code>) ist eine Nummer aus deren Drive und nennt hier ein anderes oder gar kein Bild. Nach dem Übernehmen in den Metadaten der Seite neu wählen.</p>
 <p>Hat sich seit dem Berechnen etwas geändert, ist der Plan nicht mehr gültig: <strong>Plan verwerfen</strong> und neu berechnen.</p>
 <p>Nur Super-User sehen diese Seite.</p>
