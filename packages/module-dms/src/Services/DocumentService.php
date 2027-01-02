@@ -10,7 +10,7 @@ use Z77\Core\Libraries\Cache\DataCache;
 use Z77\Module\Dms\Blob\BlobStorage;
 use Z77\Module\Dms\Blob\LocalBlobStorage;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
-use Z77\Module\Dms\Content\ContentAreas;
+use Z77\Module\Dms\Places\PlaceFamilies;
 use Z77\Module\Dms\Images\DocumentKind;
 use Z77\Module\Dms\Images\GdImageProcessor;
 use Z77\Module\Dms\Images\ImageMarks;
@@ -126,7 +126,7 @@ final class DocumentService
             $uem->getRepository(AccessControlEntry::class),
             Authz::create(),
             DI::getCacheManager()->data(),
-            static fn (Folder $folder): ?string => ContentAreas::create()->claims($folder),
+            static fn (Folder $folder): ?string => PlaceFamilies::claims($folder),
         );
         // The grants modules declare on their partitions (`dmsPartitionGrants`), applied once
         // per installation — on the first DMS use after a deploy, so an existing installation
@@ -320,7 +320,8 @@ final class DocumentService
         $folder->setParentId($this->driveRoot()->getId()); // partitions are root children (ADR-021)
         $folder->setSystem(true);
         $folder->setOwnerId(null);
-        $folder->setSlug($this->uniqueRootSlug($name ?? $key));
+        // A name that is the key in other capitals takes the key: «SEO» is /media/seo, not /media/s-e-o.
+        $folder->setSlug($this->uniqueRootSlug(strcasecmp($name ?? $key, $key) === 0 ? $key : $name));
         $folder->setSortKey($this->nextRootSortKey());
         $this->em->persist($folder);
         $this->em->flush();
@@ -382,9 +383,9 @@ final class DocumentService
     }
 
     /** The partition key a module writes into: its own key unless `dmsConfig['moduleFolders']` remaps it. */
-    public function moduleTargetKey(string $moduleKey): string
+    public static function moduleTargetKey(string $moduleKey): string
     {
-        $map = DI::getModuleManager()->getModuleConfig('dms')?->get('moduleFolders', []) ?? [];
+        $map = DI::getConfigManager()->getArrayConfig('App/Config/dmsConfig', 'Z77\\Module\\Dms')->get('moduleFolders', []);
 
         return (is_array($map) ? ($map[$moduleKey] ?? null) : null) ?? $moduleKey;
     }
@@ -1624,7 +1625,7 @@ final class DocumentService
 
     /**
      * Take a stored document over into a folder AS IT IS: moved, nothing recomputed, marked as kept stock
-     * ({@see Document::isKept()}). The trusted system path of {@see ContentAreas::adopt()}, which judges
+     * ({@see Document::isKept()}). The trusted system path of {@see \Z77\Module\Dms\Content\ContentAreas::adopt()}, which judges
      * document and target: no person's right is asked, and the folder's list of types refuses nothing.
      * One that lies there already is not moved; it is marked only when it does not follow the folder, so
      * a picture a person has chosen since is never marked again. Nothing to do = nothing written.
@@ -1932,7 +1933,7 @@ final class DocumentService
     /**
      * Whether a folder may be renamed, moved or (a partition) get another key: no folder of its subtree
      * that holds documents gets another list of types by it ({@see \Z77\Module\Dms\Types\FolderRules::changeRefusal()}),
-     * and it is not the folder of a content area, empty or not ({@see ContentAreas::claims()}).
+     * and its place is not fixed by a rule, empty or not ({@see PlaceFamilies::claims()}).
      * Asked by {@see FolderService::rename()}, {@see FolderService::move()} and {@see FolderService::setKey()}.
      *
      * @param Folder $changed the folder as it would be afterwards

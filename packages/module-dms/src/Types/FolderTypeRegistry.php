@@ -7,6 +7,7 @@ use Z77\Module\Dms\Images\ImageProfile;
 use Z77\Module\Dms\Images\ImageProfileRegistry;
 use Z77\Module\Dms\Passes\PassType;
 use Z77\Module\Dms\Passes\PassTypeRegistry;
+use Z77\Module\Dms\Seo\PreviewFolder;
 use Z77\Module\Dms\Videos\VideoSet;
 use Z77\Module\Dms\Videos\VideoType;
 use Z77\Module\Dms\Videos\VideoTypeRegistry;
@@ -15,7 +16,8 @@ use Z77\Module\Dms\Videos\VideoTypeRegistry;
  * Which image, video and pass-through types a folder allows — the folder is the key (DMS-FOLDER-KEY-001,
  * folder-key-bauplan §2): `partitionIdent => folder path => list of type names` from the DMS
  * `App/Config/folderTypesConfig.inc.php`, which the PROJECT provides through the override tree (the
- * framework ships none; a missing file = no folder has a list). The file holds names only; what a
+ * framework ships none; a missing file = no folder of the project has a list). One entry is built in and
+ * cannot be redefined: the folder of the SEO preview pictures ({@see PreviewFolder}). The file holds names only; what a
  * type IS stands in `imageProfilesConfig`, `videoTypesConfig` or `passTypesConfig` of the same partition.
  *
  * A path is the folder's slug path below its partition, segments joined by `/`; the segment `*`
@@ -34,7 +36,7 @@ final class FolderTypeRegistry
      * Read and check the project's config; every violation throws with the name of its key.
      *
      * @param ImageProfileRegistry|null $images the image types the names are looked up in; null = read
-     *                                          from the project when there is an entry
+     *                                          from the project
      * @param VideoTypeRegistry|null    $videos the video types, likewise
      * @param PassTypeRegistry|null     $passes the pass-through types, likewise
      */
@@ -46,7 +48,9 @@ final class FolderTypeRegistry
             throwError: false,
         );
 
-        $byPartition = [];
+        $images     ??= ImageProfileRegistry::fromConfig();
+        $previewIdent = PreviewFolder::ident();
+        $byPartition  = [];
         foreach ($config->getAll() as $partitionIdent => $entries) {
             $partitionIdent = (string) $partitionIdent;
             if (!is_array($entries)) {
@@ -56,10 +60,12 @@ final class FolderTypeRegistry
                 $path  = (string) $path; // PHP turns the key '2026' into an integer
                 $where = "folderTypesConfig ({$partitionIdent}): path '{$path}'";
                 self::assertPath($path, $where);
+                if ($path === PreviewFolder::FOLDER && $partitionIdent === $previewIdent) {
+                    throw new \InvalidArgumentException("{$where} is the framework's folder of the preview pictures; its types are fixed.");
+                }
                 if (!is_array($names) || !array_is_list($names) || $names === []) {
                     throw new \InvalidArgumentException("{$where} must name its types as a list with at least one name.");
                 }
-                $images ??= ImageProfileRegistry::fromConfig();
                 $videos ??= VideoTypeRegistry::fromConfig($images);
                 $passes ??= PassTypeRegistry::fromConfig($images, $videos);
 
@@ -76,6 +82,11 @@ final class FolderTypeRegistry
                 self::assertOneWay($types, $where);
                 $byPartition[$partitionIdent][$path] = new FolderTypeList($path, array_values($types));
             }
+        }
+
+        $preview = $images->get($previewIdent, PreviewFolder::TYPE);
+        if ($preview !== null) { // a registry built by hand may be without it
+            $byPartition[$previewIdent][PreviewFolder::FOLDER] = new FolderTypeList(PreviewFolder::FOLDER, [$preview]);
         }
 
         return new self($byPartition);

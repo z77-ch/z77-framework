@@ -3,6 +3,7 @@
 namespace Z77\Module\Dms\Images;
 
 use Z77\Core\DI;
+use Z77\Module\Dms\Seo\PreviewFolder;
 
 /**
  * Resolves image profiles (OPEN-8) **partition-scoped** from ONE project-owned config:
@@ -21,6 +22,9 @@ use Z77\Core\DI;
  * The `admin` profile is **framework-fixed**, not project config: it provides the
  * management tool's list-thumbnail + preview-pane sizes and is generated for every image
  * so the tool is universally browsable. A project cannot remove or override it.
+ *
+ * So is the image type `preview` in the partition of the SEO preview pictures
+ * ({@see PreviewFolder::imageType()}); its size alone is the project's (`dmsConfig['previewImageSize']`).
  *
  * Not a DI singleton (placement decision B): the consumer (save path / Drive UI) builds
  * it via {@see fromConfig()} at the boundary. The plain constructor takes already
@@ -56,8 +60,9 @@ final class ImageProfileRegistry
 
     /**
      * @param array<string, array<string, ImageProfile>> $byPartition partitionIdent => (name => profile)
+     * @param ImageProfile|null                          $builtIn     the one in it that no project defined
      */
-    public function __construct(private array $byPartition = [])
+    public function __construct(private array $byPartition = [], private ?ImageProfile $builtIn = null)
     {
         $this->admin = ImageProfile::fromConfig(self::ADMIN, self::ADMIN_VARIANTS);
     }
@@ -66,7 +71,7 @@ final class ImageProfileRegistry
      * Build the registry from the project's DMS profile config
      * (`App/Config/imageProfilesConfig.inc.php` in the `Z77\Module\Dms` namespace — the
      * project override wins per FileFinder source order). A missing file simply means
-     * "no project profiles" (only `admin` resolves).
+     * "no project profiles" (only `admin` and the built-in `preview` resolve).
      */
     public static function fromConfig(): self
     {
@@ -76,7 +81,8 @@ final class ImageProfileRegistry
             throwError: false,
         );
 
-        $byPartition = [];
+        $previewIdent = PreviewFolder::ident();
+        $byPartition  = [];
         foreach ($config->getAll() as $partitionIdent => $profilesCfg) {
             if (!is_array($profilesCfg)) {
                 throw new \InvalidArgumentException(
@@ -95,6 +101,11 @@ final class ImageProfileRegistry
                         "imageProfilesConfig ({$partitionIdent}): 'admin' is a framework-fixed profile and cannot be redefined."
                     );
                 }
+                if ($profileName === PreviewFolder::TYPE && (string) $partitionIdent === $previewIdent) {
+                    throw new \InvalidArgumentException(
+                        "imageProfilesConfig ({$partitionIdent}): '" . PreviewFolder::TYPE . "' is the framework's image type for the preview pictures and cannot be redefined; its size is dmsConfig['previewImageSize']."
+                    );
+                }
                 $profiles[$profileName] = ImageProfile::fromConfig((string) $profileName, $profileCfg);
             }
             if ($profiles !== []) {
@@ -102,7 +113,10 @@ final class ImageProfileRegistry
             }
         }
 
-        return new self($byPartition);
+        $preview = PreviewFolder::imageType();
+        $byPartition[$previewIdent][PreviewFolder::TYPE] = $preview;
+
+        return new self($byPartition, $preview);
     }
 
     /**
@@ -144,14 +158,15 @@ final class ImageProfileRegistry
     }
 
     /**
-     * Whether any partition defines an image type (a profile with `format`) — the condition of
-     * the project check `dms.imaging` ({@see \Z77\Module\Dms\ProjectHealth\ImagingCheck}).
+     * Whether the PROJECT defines an image type (a profile with `format`) — the condition of
+     * the project check `dms.imaging` ({@see \Z77\Module\Dms\ProjectHealth\ImagingCheck}). The built-in
+     * one does not count: an installation that configured nothing gets no health line from it.
      */
     public function hasImageType(): bool
     {
         foreach ($this->byPartition as $profiles) {
             foreach ($profiles as $profile) {
-                if ($profile->isImageType()) {
+                if ($profile !== $this->builtIn && $profile->isImageType()) {
                     return true;
                 }
             }

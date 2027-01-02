@@ -15,10 +15,10 @@ use Z77\Core\DI,
     Z77\Shared\Listing\Parsers,
     Z77\Module\Dms\Content\AreaPlace,
     Z77\Module\Dms\Content\AreaRefused,
-    Z77\Module\Dms\Content\ContentAreas,
     Z77\Module\Dms\Entities\Document,
     Z77\Module\Dms\Entities\Folder,
     Z77\Module\Dms\Images\ComputationBusy,
+    Z77\Module\Dms\Places\PlaceFamilies,
     Z77\Module\Dms\Services\Authz,
     Z77\Module\Dms\Services\ChunkedUploadService,
     Z77\Module\Dms\Services\ImageAdjustRefused,
@@ -31,8 +31,8 @@ use Z77\Core\DI,
 
 /**
  * The media picker bound to ONE folder (DMS-FOLDER-KEY-001, folder-key-bauplan §4) — the half of
- * {@see MediaPickerTrait} a field with a `slot` or an `area` opens. The host names the folder of its
- * element, or the area of the content whose folder the server finds ({@see pickAreaAction()}); the
+ * {@see MediaPickerTrait} a field with a `slot`, an `area` or a `place` opens. The host names the folder of
+ * its element, or a fixed folder the server finds by a rule ({@see pickAreaAction()}); the
  * folder's list says what fits, a folder without one is plain storage; `accept` narrows either. The
  * window has no tree and offers no other target: the request names no type, and the folder it names is
  * judged again every time ({@see pickSlotFolder()}).
@@ -72,10 +72,15 @@ trait MediaSlotTrait
     private const PICK_VIEW_DRIVE = 'drive';
 
     /**
-     * The way in for a content area (CONTENT-AREA-FOLDER-001): `area` = the page slug, `area_slot` = the
-     * slot key (none for a content document without a blueprint), beside the field's `target`, `accept`,
-     * `public`, `label`, `value`. The window carries both names, never a folder id: every later request
-     * judges them again against what is declared and finds the folder by them ({@see pickArea()}).
+     * The way in for a folder whose place a rule fixes ({@see PlaceFamilies}), beside the field's `target`,
+     * `accept`, `public`, `label`, `value`:
+     *
+     *   - a content area (CONTENT-AREA-FOLDER-001): `area` = the page slug, `area_slot` = the slot key (none
+     *     for a content document without a blueprint);
+     *   - `place=seo-preview`, the preview pictures of the metadata: no further name, one sent is not read.
+     *
+     * The window carries the names, never a folder id: every later request judges them again and finds the
+     * folder by them ({@see pickArea()}).
      *
      * Makes nothing. The folder comes with the first file: the upload, «Übernehmen» of «Aus dem Drive» or
      * the first piece of a film ({@see pickMakeFolder()}).
@@ -95,26 +100,28 @@ trait MediaSlotTrait
     }
 
     /**
-     * The area a request names: the two names as it sent them, and where it stands or why it is none.
-     * Makes nothing.
+     * The fixed folder a request names: its family and the two names of a content area as it sent them, and
+     * where it stands or why it is none. Makes nothing.
      *
-     * @return array{slug: string, slot: string, place: AreaPlace|string}
+     * @return array{family: string, slug: string, slot: string, place: AreaPlace|string}
      */
-    private function pickArea(mixed $slug, mixed $slot): array
+    private function pickArea(mixed $family, mixed $slug, mixed $slot): array
     {
-        $slug = is_string($slug) ? $slug : '';
-        $slot = is_string($slot) ? $slot : '';
+        $family = is_string($family) ? $family : '';
+        $named  = $family === PlaceFamilies::CONTENT; // the only family that takes names
+        $slug   = $named && is_string($slug) ? $slug : '';
+        $slot   = $named && is_string($slot) ? $slot : '';
         try {
-            $place = ContentAreas::create()->look($slug, $slot !== '' ? $slot : null);
+            $place = PlaceFamilies::of($family)?->look($slug, $slot !== '' ? $slot : null) ?? 'Ablageort nicht gefunden.';
         } catch (AreaRefused $e) {
             $place = $e->getMessage();
         }
 
-        return ['slug' => $slug, 'slot' => $slot, 'place' => $place];
+        return ['family' => $family, 'slug' => $slug, 'slot' => $slot, 'place' => $place];
     }
 
     /**
-     * The folder a file goes into, made now when it is a content area's that has none yet; `$state` then
+     * The folder a file goes into, made now when it is a fixed one that does not exist yet; `$state` then
      * stands on it. Called by a POST only, after every check that can refuse the request.
      *
      * @param array<string, mixed> $state
@@ -125,7 +132,7 @@ trait MediaSlotTrait
         if ($folder instanceof AreaPlace) {
             $area = $state['area'];
             try {
-                $folder = ContentAreas::create()->open($area['slug'], $area['slot'] !== '' ? $area['slot'] : null);
+                $folder = PlaceFamilies::of($area['family'])?->open($area['slug'], $area['slot'] !== '' ? $area['slot'] : null);
             } catch (AreaRefused $e) {
                 return $e->getMessage();
             }

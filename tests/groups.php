@@ -38,7 +38,7 @@ return [
             'content-area-folder', 'content-media-blocks', 'content-media-editor', 'dms-active-content', 'dms-active-content-flow', 'dms-activity',
             'dms-chunked-upload', 'dms-folder-types', 'dms-image-adjust', 'dms-image-metadata', 'dms-image-types', 'dms-media-invalidate', 'dms-media-picker', 'dms-mp4-probe', 'dms-principal-roles', 'dms-seal-depth', 'dms-upload-types',
             'dms-variant-quality', 'dms-video-assign', 'dms-video-delivery', 'dms-video-poster', 'dms-video-types', 'dms-zip-bundle', 'dms-zip-layout', 'file-delivery-browser', 'file-delivery-policy', 'file-response-range',
-            'imaging', 'upload-component', 'zip-archiver-symlinks',
+            'imaging', 'meta-preview-folder', 'upload-component', 'zip-archiver-symlinks',
         ],
         // Structured content and the public frontend.
         'content' => [

@@ -71,6 +71,13 @@ return [
         'sharpen' => 'medium',
     ],
 
+    // The size in pixels of the preview pictures of the SEO metadata (`og:image`, META-PREVIEW-IMAGE-001):
+    // the one thing a project sets about the built-in image type «Vorschaubild» ({@see
+    // \Z77\Module\Dms\Seo\PreviewFolder}). `w` and `h`, positive integers, nothing else. Pictures already
+    // stored follow with `bin/dms-rebuild-variants.php`; until then they are not served. Without the key:
+    // 1200 × 630.
+    'previewImageSize' => ['w' => 1200, 'h' => 630],
+
     // Whether the Drive offers and starts the recomputation of WAITING pictures by itself («Typ passt
     // nicht zum Ordner», «Fassungen fehlen»). A recomputation drops the old variants: a project whose
     // website still reads the old variant names sets `false`. It switches exactly this:

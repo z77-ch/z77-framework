@@ -9,10 +9,10 @@ use Z77\Module\Dms\Entities\Folder;
 use Z77\Module\Dms\Images\ImageProfile;
 use Z77\Module\Dms\Images\ImageProfileRegistry;
 use Z77\Module\Dms\Passes\PassTypeRegistry;
-use Z77\Module\Dms\Services\Authz;
+use Z77\Module\Dms\Places\FixedFolder;
+use Z77\Module\Dms\Places\FixedPlaces;
 use Z77\Module\Dms\Services\DocumentService;
 use Z77\Module\Dms\Services\ModuleDrive;
-use Z77\Module\Dms\Services\ModuleGrants;
 use Z77\Module\Dms\Videos\VideoType;
 use Z77\Module\Dms\Videos\VideoTypeRegistry;
 use Z77\Shared\Content\Blueprint;
@@ -35,7 +35,7 @@ use Z77\Shared\Entities\Content;
  * rule beside the one of the type config. Every method that takes an area throws {@see AreaRefused} for
  * one that is not declared.
  */
-final class ContentAreas
+final class ContentAreas implements FixedPlaces
 {
     /** The Drive's name of the partition when it is created here. */
     private const PARTITION_NAME = 'Inhalte';
@@ -48,8 +48,11 @@ final class ContentAreas
 
     private ?ContentExtensions $extensions = null;
 
+    private FixedFolder $place;
+
     private function __construct(private DocumentService $documents)
     {
+        $this->place = new FixedFolder($documents, ContentDocuments::MODULE_KEY, self::PARTITION_NAME, self::PARTITION_GRANTS);
     }
 
     public static function create(): self
@@ -66,9 +69,7 @@ final class ContentAreas
      */
     public function folder(string $slug, ?string $slot = null): Folder
     {
-        $path = $this->path($slug, $slot);
-
-        return $this->partition()->folderAt(...$path);
+        return $this->place->make($this->path($slug, $slot));
     }
 
     /**
@@ -78,9 +79,7 @@ final class ContentAreas
      */
     public function find(string $slug, ?string $slot = null): ?Folder
     {
-        $path = $this->path($slug, $slot);
-
-        return $this->documents->findModule(ContentDocuments::MODULE_KEY)?->findAt(...$path);
+        return $this->place->find($this->path($slug, $slot));
     }
 
     /**
@@ -93,9 +92,7 @@ final class ContentAreas
      */
     public function open(string $slug, ?string $slot = null): ?Folder
     {
-        $place = $this->look($slug, $slot);
-
-        return $place->folder ?? ($place->mayMake ? $this->folder($slug, $slot) : null);
+        return $this->place->open($this->path($slug, $slot));
     }
 
     /**
@@ -105,54 +102,7 @@ final class ContentAreas
      */
     public function look(string $slug, ?string $slot = null): AreaPlace
     {
-        $path      = $this->path($slug, $slot);
-        $drive     = $this->documents->findModule(ContentDocuments::MODULE_KEY);
-        $partition = $this->documents->moduleTargetKey(ContentDocuments::MODULE_KEY);
-        if ($drive === null) {
-            // As {@see partition()} will set it up.
-            return new AreaPlace(null, null, $partition, $path, [self::PARTITION_NAME, ...$path], 'public', $this->newPartitionAllows('read'), $this->newPartitionAllows('write'));
-        }
-        $nearest = $drive->root();
-        $missing = $path;
-        while ($missing !== [] && ($next = $drive->findAt(...array_slice($path, 0, count($path) - count($missing) + 1))) !== null) {
-            $nearest = $next;
-            array_shift($missing);
-        }
-        $authz = Authz::create();
-
-        return new AreaPlace(
-            $missing === [] ? $nearest : null,
-            $nearest,
-            $partition,
-            $path,
-            $missing,
-            $this->documents->effectiveFolderDeliveryMode($nearest),
-            $authz->allows('folder', (int) $nearest->getId(), 'read'),
-            $authz->allows('folder', (int) $drive->root()->getId(), 'write'),
-        );
-    }
-
-    /**
-     * Whether the person would have the right in a partition that {@see partition()} creates: by the grants
-     * it sets, by the ones a module declares for it, or by a right on the drive above it.
-     */
-    private function newPartitionAllows(string $level): bool
-    {
-        $ladder = ['read' => 1, 'write' => 2, 'manage' => 3];
-        $authz  = Authz::create();
-        $drive  = DI::getUnifiedEntityManager()->getRepository(Folder::class)->findDriveRoot();
-        if ($authz->allows('folder', (int) $drive?->getId(), $level)) {
-            return true;
-        }
-        foreach ([self::PARTITION_GRANTS, ModuleGrants::declared()[ContentDocuments::MODULE_KEY] ?? []] as $grants) {
-            foreach ($grants as $role => $right) {
-                if ($ladder[$right] >= $ladder[$level] && in_array($role, $authz->current()->roles, true)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return $this->place->look($this->path($slug, $slot));
     }
 
     /**
@@ -206,7 +156,7 @@ final class ContentAreas
     /** The slug path of the area whose folder this is (partition first), or null: it is no area's. */
     private function areaOf(int $folderId): ?string
     {
-        $partition = $this->documents->findModule(ContentDocuments::MODULE_KEY)?->root();
+        $partition = $this->place->partitionFolder();
         $folders   = DI::getUnifiedEntityManager()->getRepository(Folder::class);
         $folder    = $folders->find($folderId);
         if ($partition === null || !$folder instanceof Folder) {
@@ -264,7 +214,7 @@ final class ContentAreas
     /** The name the type configs know the content partition by, also before it exists. */
     private function targetIdent(): string
     {
-        return $this->documents->findModule(ContentDocuments::MODULE_KEY)?->root()->getKey() ?? $this->documents->moduleTargetKey(ContentDocuments::MODULE_KEY);
+        return $this->place->partitionFolder()?->getKey() ?? DocumentService::moduleTargetKey(ContentDocuments::MODULE_KEY);
     }
 
     /**
@@ -273,7 +223,7 @@ final class ContentAreas
      */
     public function claims(Folder $folder): ?string
     {
-        $partition = $this->documents->findModule(ContentDocuments::MODULE_KEY)?->root()->getId();
+        $partition = $this->place->partitionFolder()?->getId();
         if ($partition === null || $folder->getParentId() === null) {
             return null;
         }
@@ -297,15 +247,7 @@ final class ContentAreas
      */
     public function partition(): ModuleDrive
     {
-        $drive = $this->documents->forModule(ContentDocuments::MODULE_KEY, self::PARTITION_NAME);
-        if ($drive->created()) {
-            $drive->ensurePublic();
-            foreach (self::PARTITION_GRANTS as $role => $right) {
-                $drive->grantRole($role, $right);
-            }
-        }
-
-        return $drive;
+        return $this->place->partition();
     }
 
     /** Whether a page slug or a slot key can name a folder. */

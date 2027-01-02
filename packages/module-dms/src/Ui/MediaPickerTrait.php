@@ -20,6 +20,7 @@ use Z77\Core\DI,
     Z77\Module\Dms\Content\AreaPlace,
     Z77\Module\Dms\Entities\Document,
     Z77\Module\Dms\Entities\Folder,
+    Z77\Module\Dms\Places\PlaceFamilies,
     Z77\Module\Dms\Services\Authz,
     Z77\Module\Dms\Services\ImageAdjustService,
     Z77\Module\Dms\Services\UploadService,
@@ -527,11 +528,12 @@ trait MediaPickerTrait
      * back), then the address; with a `slot` also the field's `label` and `value`, and no `root`.
      * Null when `accept` is one the picker does not know.
      *
-     * With an `area` the `slot` is the folder the server finds by it, 0 while there is none; a folder the
-     * request names beside it is not read.
+     * With a fixed folder (`area`, or a `place` of {@see \Z77\Module\Dms\Places\PlaceFamilies}) the `slot` is
+     * the folder the server finds by it, 0 while there is none; a folder the request names beside it is not
+     * read.
      *
-     * @param bool $area the way in for a content area: without the name it is an area nobody declared
-     * @return array{target: string, root: string, accept: string, public: bool, area: array{slug: string, slot: string, place: AreaPlace|string}|null, slot: ?int, label: string, value: ?int}|null
+     * @param bool $area the way in for a fixed folder: without a name it is an area nobody declared
+     * @return array{target: string, root: string, accept: string, public: bool, area: array{family: string, slug: string, slot: string, place: AreaPlace|string}|null, slot: ?int, label: string, value: ?int}|null
      */
     private function pickState(bool $area = false): ?array
     {
@@ -545,7 +547,7 @@ trait MediaPickerTrait
         if ($accept === null) {
             return null;
         }
-        $named = $area || $read('area') !== null ? $this->pickArea($read('area'), $read('area_slot')) : null;
+        $named = $area || $read('place') !== null || $read('area') !== null ? $this->pickArea($read('place') ?? PlaceFamilies::CONTENT, $read('area'), $read('area_slot')) : null;
         $slot  = $named === null
             ? MediaField::slot($read('slot'))
             : ($named['place'] instanceof AreaPlace ? (int) $named['place']->folder?->getId() : 0);
@@ -580,6 +582,7 @@ trait MediaPickerTrait
             'root'      => $state['root'],
             'accept'    => $state['accept'],
             'public'    => $state['public'] ? '1' : '',
+            'place'     => ($family = $state['area']['family'] ?? PlaceFamilies::CONTENT) === PlaceFamilies::CONTENT ? '' : $family,
             'area'      => $state['area']['slug'] ?? '',
             'area_slot' => $state['area']['slot'] ?? '',
             'slot'      => $state['area'] === null ? (string) $state['slot'] : '',

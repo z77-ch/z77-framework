@@ -152,7 +152,7 @@ $example = [
 echo "A. The config\n";
 
 check('A. no file: no folder has a list', FolderTypeRegistry::fromConfig()->listFor('front', ['projekte']) === null);
-check('A. no file: the definition files are not even read', $configs->read === ['App/Config/folderTypesConfig'], implode(', ', $configs->read));
+check('A. no file: the video and pass-through types are not even read (the image types are: the built-in folder «vorschaubilder» names one)', array_intersect(['App/Config/videoTypesConfig', 'App/Config/passTypesConfig'], $configs->read) === [], implode(', ', $configs->read));
 
 $list = $load($example['front'])->listFor('front', ['projekte', 'haus-am-see', 'kachel']);
 check('A. a name resolves to its definition, image and video apart', $list !== null

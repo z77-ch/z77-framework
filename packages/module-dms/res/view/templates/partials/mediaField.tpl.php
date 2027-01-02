@@ -20,6 +20,11 @@
  *
  *       'area'  => ['slug' => 'home', 'slot' => 'slider'],  // `slot` null: a content without a blueprint
  *
+ * A field whose folder a rule in code fixes alone names the family (`Places\PlaceFamilies`) — the preview
+ * picture of the metadata (META-PREVIEW-IMAGE-001); the host's save finds the folder by the same family:
+ *
+ *       'place' => 'seo-preview',
+ *
  * It shows the thumbnail (`document/preview`, variant `s`, domain-gated) or an empty frame,
  * «Auswählen …» and «Entfernen», and carries the id in a hidden input. «Auswählen …» opens the
  * picker as an ADR-047 window (`data-window-open`, core.js); the choice answers with commands
@@ -48,6 +53,7 @@
  * @var string|int|null $root     picker root: partition key / slug or folder id ('' = every readable partition)
  * @var int|null        $slot     id of the element's folder: the picker is bound to it
  * @var array{slug: string, slot: string|null}|null $area  the content area: before `slot` and `root`
+ * @var string|null     $place    the family of a fixed folder that takes no name: before `area`, `slot` and `root`
  * @var string|null     $locked   why nothing can be chosen yet: the sentence stands in place of «Auswählen …»
  * @var string|null     $accept   'image' (default), 'video' or '' (any kind)
  * @var bool|null       $public   only documents delivered publicly may be chosen (default true)
@@ -66,7 +72,9 @@ $public   = (bool) ($public ?? true);
 $docId    = is_numeric($value ?? null) && (int) $value > 0 ? (int) $value : null;
 $label    = (string) ($label ?? (['image' => 'Bild', 'video' => 'Video'][$accept] ?? 'Dokument'));
 $area     = is_array($area ?? null) ? $area : null;
-$pickUrl  = MediaField::url($base . ($area !== null ? '/drive/pick-area' : '/drive/pick'), ['target' => $fieldId] + match (true) {
+$place    = (string) ($place ?? '');
+$pickUrl  = MediaField::url($base . ($place !== '' || $area !== null ? '/drive/pick-area' : '/drive/pick'), ['target' => $fieldId] + match (true) {
+    $place !== ''            => ['place' => $place, 'accept' => $accept, 'label' => $label, 'value' => $docId],
     $area !== null           => ['area' => (string) ($area['slug'] ?? ''), 'area_slot' => $area['slot'] ?? null, 'accept' => $accept, 'label' => $label, 'value' => $docId],
     ($slot ?? null) !== null => ['slot' => (int) $slot, 'label' => $label, 'value' => $docId],
     default                  => ['root' => MediaField::root($root ?? ''), 'accept' => $accept],
