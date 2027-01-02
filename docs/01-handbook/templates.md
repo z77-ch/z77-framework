@@ -83,6 +83,7 @@ Every partial and action template receives these automatically — no manual pas
 | `$languageSwitch` | `array` | the language links (empty where the account decides the language, ADR-056) |
 | `$seo` | `SeoLinks` | canonical + alternate links, built on first read |
 | `$site` | site identity | name / logo of the installation for this language |
+| `$pagePreview` | `PagePreview` | the picture of a link preview; `->image()` has `url`, `width`, `height`, `alt`, or is `null` |
 | `$csrfToken` | `string` | the form token |
 | `$clientI18n` | `array` | the strings the client scripts need |
 
@@ -132,6 +133,8 @@ $metaData->getTitle()          // string
 $metaData->getDescription()    // string
 $metaData->getThemeColor()     // string
 $metaData->getApplicationLd()  // array (JSON-LD data)
+$metaData->getImageId()        // ?int — never print it, ask $pagePreview->image()
+$metaData->getImageAlt()       // string — likewise
 $metaData->getLanguage()       // string
 $metaData->getNavigationId()   // ?int
 ```

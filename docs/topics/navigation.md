@@ -1,6 +1,6 @@
 # navigation
 
-2026-12-18
+2027-01-02
 
 ## entry
 
@@ -86,6 +86,7 @@ urlFor(Navigation $entry): string                      // delegates to Navigatio
 // ── Routing / lookup ─────────────────────────────────────────────────────
 findByPath(string $path): ?Navigation                  // static fallback: matches the canonical 4-tuple path only; skips ref entries
 findById(int $id): ?Navigation                         // lookup by id via getAll() cache
+findStartPage(string $moduleKey): ?Navigation          // the entry of the page a module's bare address routes to, read from its config (defaultGroup, groupDefaults, defaultAction); null without such a route or entry. Used for the preview picture (metadata.md)
 getBySlot(string $slot): array                         // tree-roots carrying $slot; validates $slot against the ModuleManager registry and THROWS UnknownNavigationSlotException on miss; active-filtered, ordered by sortKey (id tie-break)
 iterateSections(string $slot): Generator               // yields {section, children[], active} per level-1 entry; active = uiCurrent is anywhere in section subtree
 iterateTree(Navigation $root): Generator               // yields {entry, depth, active} depth-first for all descendants
@@ -136,6 +137,7 @@ Matching rule (amended 2026-09-17): the full path is tried first, then each shor
 | `$navigation` | `?Navigation` | current matched entry; `null` on convention routes |
 | `$language` | `string` | extracted from URL prefix |
 | `$metaData` | `?MetaData` | resolved once in `html()`; `null` if no entry or convention route |
+| `$pagePreview` | `PagePreview` | the picture of the link preview, resolved on the first `->image()`; a page gives its own as `previewImage` in the `html()` context ([`metadata.md`](metadata.md)) |
 | `$navSlot` | `string` | render-slot slug for the topbar/sidebar — `'backend-main'` in `BackendAbstractController` |
 
 ## Navigation entity fields
@@ -206,7 +208,8 @@ share one entry (ADR-015 D2, key-by-URL, still deferred).
 `metaData` comes from the navigation id, `seo` from `currentCanonicalPath()` (canonical alias
 path + slugs). An action that passes its own `metaData`/`seo` for the entity it just resolved has
 them overwritten. All slug pages of one alias therefore share the navigation entry's title and
-description; only the canonical/hreflang URL differs. ADR-015 D4 (metadata override hook) is the
+description; only the canonical/hreflang URL differs. Its preview picture it CAN pass: the context key
+`previewImage` is the page's own and wins ([`metadata.md`](metadata.md)). ADR-015 D4 (metadata override hook) is the
 decided fix and is still unbuilt.
 
 The old `params` map and friendly `url` field were removed (Phase 4): dynamic discrimination is a

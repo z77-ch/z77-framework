@@ -16,6 +16,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **kernel, module-backend, module-dms — the preview picture of a page (`og:image`) is chosen in the metadata.** The window «Metadaten» has
+  «Vorschaubild» (the media picker: upload, or a copy from the Drive) and «Bildbeschreibung», per page and language. A page without a picture
+  shows the one of the same page in the default language, then the start page's, then `site.image` as before. A detail page passes its own as
+  `previewImage` in the `html()` context. The pictures lie in one fixed folder, `SEO › vorschaubilder`, made with the first one, as JPG of
+  1200 × 630; another size: `dmsConfig['previewImageSize']`. No migration, and nothing changes without module-dms. A project that overrides
+  `dmsConfig.inc.php` as a whole or `partials/head/social` adds a line, and the context key `pagePreview` is taken; see the upgrade notes in
+  [`dms-images.md`](docs/01-handbook/dms-images.md).
 - **module-dms — pass-through types: a listed folder can take a file unchanged.** A fourth file, `passTypesConfig.inc.php`: partition → name →
   `ext` (from a fixed set: `gif`, `webp`, `jpg`, `png`, `mp4`, `json`), `label`, `maxBytes`; the name stands in a folder's list beside image and
   video types. For an animated GIF, an animated WebP, a film without configured sizes or a Lottie animation: stored as it came, nothing computed, no crop.

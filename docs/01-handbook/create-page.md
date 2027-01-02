@@ -110,7 +110,7 @@ class IndexController extends AbstractFrontendController
   `$this->html($ctx)` · `->json($data)` · `->fetch()` · `->redirect($url)` · `->file(...)` · `->bytes(...)` · `->void()` · `->noContent()`
   (204 = success without content, e.g. revalidation "unchanged" — not for error cases).
 - `$this->html()` auto-injects `navigation`, `language`, `languageSwitch`, `seo`, `metaData`,
-  `csrfToken`, `clientI18n`, flashes — your `$context` layers on top.
+  `pagePreview`, `csrfToken`, `clientI18n`, flashes — your `$context` layers on top.
 - Optional hooks (do **not** call `parent`): `preExecute()` (auth/shared setup — throw to abort),
   `postExecute()` (controller-wide assets).
 

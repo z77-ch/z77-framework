@@ -1,9 +1,9 @@
 # Bauplan — the preview picture of a page (og:image) in the SEO metadata
 
-**Status:** plan of 2027-01-02, nothing built, no test run. Ordered by the owner 2027-01-02 («Baue den
+**Status:** built 2027-01-02, stages 1 to 4, not seen in a browser; where the code differs from the text
+below, «As built» (§10) holds. Ordered by the owner 2027-01-02 («Baue den
 picker in meta-data ein. dort kann man aus dem drive wählen oder hochladen.»). Recorded in
-[`metadata.md`](../topics/metadata.md) → `## pending` → META-PREVIEW-IMAGE-001 and
-[`documents.md`](../topics/documents.md) → `## pending`.
+[`metadata.md`](../topics/metadata.md) → META-PREVIEW-IMAGE-001 and [`documents.md`](../topics/documents.md).
 **Extends** (does not overturn): [`content-area-folder-bauplan.md`](content-area-folder-bauplan.md)
 (a fixed folder, found by a rule, made with the first file),
 [`folder-key-bauplan.md`](folder-key-bauplan.md) («the folder is the key»),
@@ -497,7 +497,7 @@ owner's answer.
    start page's entry has a picture.
 3. **Another size:** `dmsConfig['previewImageSize'] => ['w' => …, 'h' => …]` in the project's
    `override/z77/module/dms/src/App/Config/dmsConfig.inc.php`. Pictures stored before follow with
-   `bin/dms-rebuild-variants.php`; until then they are not served.
+   `bin/dms-rebuild-variants.php`; until then they are served in the size they have.
 4. **A project that overrides `dmsConfig.inc.php` as a whole** adds
    `'seoPreviewImages' => \Z77\Module\Dms\Seo\PreviewImages::class`. Without it: no field, the config
    picture as before.
@@ -505,13 +505,13 @@ owner's answer.
    on the partition «SEO» (in the Drive, or `dmsPartitionGrants`).
 6. **A project that overrides `head/social`** keeps working unchanged and keeps printing
    `$site->image*` — the config picture only. To show the page's picture it prints from
-   `$preview->image()` (`url`, `width`, `height`, `alt`; null = no tag) instead; the shipped partial
+   `$pagePreview->image()` (`url`, `width`, `height`, `alt`; null = no tag) instead; the shipped partial
    is the template. It must not resolve a document itself.
 7. **A detail page without a navigation entry** passes `'previewImage' => ['url' => …, 'width' => …,
    'height' => …, 'alt' => …]` to `html()`. It takes precedence over everything else.
 8. **Names that are now taken** in the partition of the module key `seo`: the image type `preview`
    and the folder path `vorschaubilder` in `imageProfilesConfig` / `folderTypesConfig` throw at load.
-9. **A controller that used the context key `preview`** for something of its own renames it
+9. **A controller that used the context key `pagePreview`** for something of its own renames it
    (`html()` overwrites it).
 
 ---
@@ -558,3 +558,25 @@ None. The points the plan settled and the owner may overrule at his look: the Dr
 `vorschaubilder` (§3.3), JPG quality 80 (§3.3), the picture of the default language's record for a
 language without one (§3.5), no mark in the list and no board before building (§3.4), the one line
 in an overridden `dmsConfig` (§3.2), ADMIN as the only role with a grant (§3.3).
+
+---
+
+## 10. As built (2027-01-02)
+
+Built as planned, except:
+
+| Plan | Built | Why |
+|---|---|---|
+| The resolver stands under the context key `preview` (§3.5) | `pagePreview` | Controllers of the creditor, debtor, financial, newsletter and DMS modules pass a `preview` of their own; `html()` would have overwritten it and broken those screens |
+| `PreviewImages::image(int)`, alt with the DMS's usual language fallback (§3.2, §3.5) | `image(int, string $language)`; the alt strictly in that language | The plan also says the text never crosses a language; the usual fallback does |
+| A changed size leaves stored pictures unserved until the rebuild (§3.3, §3.5) | They are served in the size they have, with its real width and height | The stored row exists; nothing in it says it belongs to an older size. An old preview is better than none |
+| The save asks `MediaField::refusal()` alone (§3.7) | After it, whether the picture can be shown at all | That gate lets through a picture whose size is missing or that is kept stock; the page would have shown nothing |
+| «No store» is forced back in the controller; the help is static (§3.4) | The same; the help gets one flag and leaves the two sections out without a store | It would have explained fields that are not there |
+| `FolderTypeRegistry` reads the image config only with a project list | It always reads it | The built-in list needs its type. One check of `tests/dms-folder-types.php` was changed to that |
+| — | The built-in type does not count for `ImageProfileRegistry::hasImageType()` | Otherwise every installation would get the health line `dms.imaging` without having configured anything |
+| — | `DocumentService::moduleTargetKey()` is static and reads the config itself | The registries need the partition's name without building a service |
+| — | A new partition whose name is its key in other capitals takes the key as its slug | «SEO» became `s-e-o`; the planned address is `/media/seo/…` |
+| The importer leaves the two fields out, if it can (§3.1) | It cannot; a sentence in the import's help | `ImportDescriptor` takes every property |
+
+Harnesses: `tests/meta-preview-folder.php` (group `dms`), `tests/meta-preview-image.php` (group `kernel`). 33 conditions were
+each taken out of the code once; the matching check turned red every time.

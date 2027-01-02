@@ -383,6 +383,26 @@ the folder in the Drive. That covers neither the choice of kinds nor the folder 
     delivered unchanged. Where a list has a video type every MP4 is judged by it, where it has an image type every still picture.
     A Lottie animation is in the set and is refused when it carries script or an address.
 
+**Addendum 2027-01-02 (metadata.md META-PREVIEW-IMAGE-001) — a built-in image type and a second fixed
+place.**
+
+> **Status: PROPOSED — owner approval pending.** The owner decided the feature (the type and its
+> default size, one common folder fixed by a rule, the order of the sources); the wording as an
+> addendum to this ADR is not yet his.
+
+1. **The framework may ship an image type of its own where it owns the place.** The addendum 2026-12-27
+   left every image type to the project. The preview pictures of the metadata belong to a framework
+   screen, so their type (`preview`, JPG, 1200 × 630) and the list of their folder are constants in code,
+   as the `admin` sizes are: a shipped config file would be replaced as a whole by the project's own. A
+   project sets the size (`dmsConfig['previewImageSize']`) and nothing else; defining the type or the
+   path itself throws.
+2. **A folder found by a rule has one mechanism.** What the folders of the content areas brought (found
+   by constants or a checked name, made by the POST of the first file, neither renamed nor moved) is the
+   interface `Places\FixedPlaces`; the families are a closed list in code. A request names a family,
+   never a folder.
+3. **The kernel asks for a picture through an interface**, and module-dms answers only for what anybody
+   may fetch from `/media`. A page without module-dms works as before.
+
 ## Placement (package layout)
 
 Derived from existing patterns, not invented: `z77/shared` holds the driver-agnostic

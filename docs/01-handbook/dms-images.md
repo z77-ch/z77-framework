@@ -24,7 +24,8 @@ The workflow:
 | `passTypesConfig.inc.php` | what a pass-through type **is**: the file kinds it takes unchanged, a size limit |
 | `folderTypesConfig.inc.php` | **where** which types are allowed, by folder path |
 
-The framework ships none of the four. Without `folderTypesConfig` every folder takes every file, as
+The framework ships none of the four; the one image type and folder built into it are those of the
+[preview pictures](#preview-pictures-of-the-metadata-ogimage). Without `folderTypesConfig` every folder takes every file, as
 always. A project from before image types can keep its profiles without `format`; they are assigned
 in the Drive (below) and behave as they always did.
 
@@ -613,8 +614,51 @@ $copy   = $drive->saveGenerated($drive->read($id), new SaveRequest(
 // then write $copy->getId() into the block of the second page
 ```
 
+### Preview pictures of the metadata (`og:image`)
+
+The picture a shared link shows is chosen in the backend, per page and language: **Webseiten ›
+Metadaten › a page › «Vorschaubild»**. All of them lie in one folder, `SEO › vorschaubilder`
+(`/media/seo/vorschaubilder/…`), made with the first picture. Folder and image type (JPG, 1200 × 630)
+are built in; neither is defined in the files above, and both names are taken: an image type `preview`
+or a folder path `vorschaubilder` of your own in the partition `seo` throws when the config is read.
+
+The first of these that has a picture wins:
+
+1. the page's own, passed by its controller (below),
+2. the page's metadata entry, in the page's language, else in the default language,
+3. the metadata entry of the start page,
+4. `site.image` of the module config.
+
+**Another size** is the one thing a project sets, in its `dmsConfig.inc.php`:
+
+```php
+'previewImageSize' => ['w' => 1600, 'h' => 900],
+```
+
+Pictures already stored keep their size, and are shown in it, until `dms-rebuild-variants.php` has run.
+
+**A detail page** (one product, one project) has no metadata entry. Its controller passes the picture:
+
+```php
+return $this->html([
+    'product'      => $product,
+    'previewImage' => ['url' => $image['src'], 'width' => $image['width'], 'height' => $image['height'], 'alt' => $image['alt']],
+]);
+```
+
+`url` is site-relative or absolute, the rest may be missing. `$image` can come from `mediaSrcset($id)`
+(`null` when there is none: then leave the key out). Use a JPG or PNG; not every platform reads WebP.
+
 ### Upgrade notes
 
+- **Preview pictures (`og:image`) in the metadata need no setup.** Look only when the project
+  - overrides `dmsConfig.inc.php` as a whole: add `'seoPreviewImages' => \Z77\Module\Dms\Seo\PreviewImages::class`,
+    otherwise the window has no field and the config picture stays;
+  - overrides `partials/head/social`: print `$pagePreview->image()` in place of `$site->image*`, as the shipped
+    partial does; until then it shows the config picture only;
+  - uses `pagePreview` as a context key of its own: rename it, `html()` overwrites it;
+  - lets editors edit metadata: give the role `write` on the partition «SEO» in the Drive.
+  `site.image` stays as the last fallback.
 - **A stock of old pictures whose templates still read the old variant names:** set
   `'recomputeWaitingImages' => false` before an editor finds «Neu rechnen» (section above). Without the
   key nothing changes.
